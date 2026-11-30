@@ -115,7 +115,7 @@ extension ReaderViewModel {
         }
 
         let title = book.book
-        let muallif = DatabaseManager.shared.getAuthor(book.muallif)
+        let muallif = LibraryDataManager.shared.getAuthor(book.muallif)
 
         if let page {
             let pageArb = String(page).convertToArabicDigits()

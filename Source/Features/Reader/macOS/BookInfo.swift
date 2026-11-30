@@ -12,11 +12,11 @@ class BookInfo: NSViewController {
     @IBOutlet weak var xBtn: NSButton!
     @IBOutlet weak var stackView: NSStackView!
     @IBOutlet weak var segmentedControl: NSSegmentedControl!
-    
+
     var bookData: BooksData?
 
     let db: DatabaseManager = .shared
-    
+
     var popOver = true
 
     override func viewDidLoad() {
@@ -51,7 +51,7 @@ class BookInfo: NSViewController {
     }
 
     func displayAuthor(_ id: Int) {
-        guard let author = db.getAuthor(id) else {
+        guard let author = LibraryDataManager.shared.getAuthor(id) else {
             return
         }
 

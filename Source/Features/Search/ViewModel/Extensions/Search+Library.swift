@@ -23,7 +23,7 @@ extension SearchViewModel {
     }
 
     func getCheckedTables(from categories: [CategoryData]) -> Set<String> {
-        ldm.getCheckedTables(categories)
+        LibrarySearchCoordinator.shared.getCheckedTables(categories)
     }
 
     func getBookTitle(for bookId: Int) -> String? {

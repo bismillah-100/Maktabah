@@ -99,6 +99,26 @@ struct ReaderStateModelTests {
         #expect(state1 != state2)
     }
 
+    @Test("BooksData.applyMetadata memperbarui properti in-place tanpa mengganti pointer instance")
+    func testBooksData_applyMetadataInPlace() {
+        let original = BooksData(id: 500, book: "الكتاب القديم", archive: 1, muallif: 10)
+        original.catId = 2
+        let alias = original
+
+        let updated = BooksData(id: 500, book: "الكتاب الجديد", archive: 3, muallif: 20, bithoqoh: "بطاقة", info: "معلومات")
+        updated.catId = 5
+        updated.pdfCs = 4
+
+        original.applyMetadata(from: updated)
+
+        #expect(original === alias)
+        #expect(alias.book == "الكتاب الجديد")
+        #expect(alias.archive == 3)
+        #expect(alias.muallif == 20)
+        #expect(alias.catId == 5)
+        #expect(alias.pdfCs == 4)
+    }
+
     @Test("TabStateSnapshot & WindowTabsSession: roundtrip Codable serialization")
     func testTabSnapshotAndSessionRoundtrip() throws {
         var viewerState = ReaderState()
