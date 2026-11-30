@@ -7,108 +7,79 @@ import Foundation
 @testable import Maktabah_Debug
 import Testing
 
-@Suite("IntegrationCache Tests", .serialized)
-final class IntegrationCacheTests {
-    let cache = IntegrationCache.shared
-    let updateManager = BookUpdateManager.shared
-    let archiveIntegrator = BookArchiveIntegrator.shared
-    private let previousBundleMode: Bool
-
-    init() {
-        previousBundleMode = AppConfig.isUsingBundleMode
-        // Simulasikan bundle mode aktif untuk menguji cache integrasi
-        AppConfig.isUsingBundleMode = true
-    }
-
-    deinit {
-        AppConfig.isUsingBundleMode = previousBundleMode
-    }
-
-    @Test("Tandai dan batalkan status integrasi buku di IntegrationCache")
-    func testMarkAndUnmarkIntegrated() {
+@Suite("IntegrationCache Tests")
+struct IntegrationCacheTests {
+    @Test("Tandai dan batalkan status integrasi buku di IntegrationCache (isolated)")
+    func testMarkAndUnmarkIntegrated() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
         let testArchiveId = 987
         let testBookId = 12345
 
-        // Reset state awal
-        cache.unmarkIntegrated(bookId: testBookId, archiveId: testArchiveId)
-        #expect(cache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == false)
+        #expect(isolatedCache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == false)
 
-        // Mark as integrated
-        cache.markIntegrated(bookId: testBookId, archiveId: testArchiveId)
-        #expect(cache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == true)
+        isolatedCache.markIntegrated(bookId: testBookId, archiveId: testArchiveId)
+        #expect(isolatedCache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == true)
 
-        // Unmark
-        cache.unmarkIntegrated(bookId: testBookId, archiveId: testArchiveId)
-        #expect(cache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == false)
+        isolatedCache.unmarkIntegrated(bookId: testBookId, archiveId: testArchiveId)
+        #expect(isolatedCache.isIntegrated(bookId: testBookId, archiveId: testArchiveId) == false)
     }
 
-    @Test("BookArchiveIntegrator.isBookIntegrated memetakan lookup O(1) ke IntegrationCache")
-    func testBookArchiveIntegrator_isBookIntegrated() {
+    @Test("IntegrationCache.isBookIntegrated memetakan lookup O(1) per mode Bundle vs Custom")
+    func testIntegrationCache_isBookIntegrated() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
         let testBook = BooksData(id: 54321, book: "كتاب تجريبي", archive: 988, muallif: 1)
 
-        cache.unmarkIntegrated(bookId: testBook.id, archiveId: testBook.archive)
-        #expect(archiveIntegrator.isBookIntegrated(testBook) == false)
+        isolatedCache.unmarkIntegrated(bookId: testBook.id, archiveId: testBook.archive)
+        #expect(isolatedCache.isBookIntegrated(testBook) == false)
 
-        cache.markIntegrated(bookId: testBook.id, archiveId: testBook.archive)
-        #expect(archiveIntegrator.isBookIntegrated(testBook) == true)
+        isolatedCache.markIntegrated(bookId: testBook.id, archiveId: testBook.archive)
+        #expect(isolatedCache.isBookIntegrated(testBook) == true)
 
-        // Cleanup
-        cache.unmarkIntegrated(bookId: testBook.id, archiveId: testBook.archive)
+        isolatedCache.unmarkIntegrated(bookId: testBook.id, archiveId: testBook.archive)
     }
 
-    @Test("BookUpdateManager.integrateBooks menandai kitab terintegrasi di IntegrationCache")
+    @Test("BookCacheCoordinator menandai kitab terintegrasi ke IntegrationCache saat .integrated diproses")
     @MainActor
-    func testBookUpdateManager_integrateBooks() {
-        let metadata = BookMetadata(
-            bkid: 77701,
-            cat: 1,
-            bk: "صحيح البخاري",
-            archive: 989,
-            betaka: nil,
-            authno: 1,
-            inf: nil,
-            tafseerNam: nil,
-            bVer: 1,
-            link: nil,
-            pdfCs: 0
+    func testBookCacheCoordinator_marksIntegrationCache() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
+        let coordinator = BookCacheCoordinator(
+            connectionPool: harness.connectionPool,
+            databaseManager: harness.databaseManager,
+            integrationCache: isolatedCache
         )
 
-        cache.unmarkIntegrated(bookId: metadata.bkid, archiveId: metadata.archive)
-        #expect(cache.isIntegrated(bookId: metadata.bkid, archiveId: metadata.archive) == false)
+        isolatedCache.unmarkIntegrated(bookId: 77701, archiveId: 989)
+        #expect(isolatedCache.isIntegrated(bookId: 77701, archiveId: 989) == false)
 
-        // Panggil integrateBooks dari BookUpdateManager
-        updateManager.integrateBooks(metadata: metadata)
+        coordinator.invalidateSynchronously(plan: .integrated(bookId: 77701, archiveId: 989))
 
-        // Verifikasi terintegrasi
-        #expect(cache.isIntegrated(bookId: metadata.bkid, archiveId: metadata.archive) == true)
-
-        // Cleanup
-        cache.unmarkIntegrated(bookId: metadata.bkid, archiveId: metadata.archive)
+        #expect(isolatedCache.isIntegrated(bookId: 77701, archiveId: 989) == true)
+        isolatedCache.unmarkIntegrated(bookId: 77701, archiveId: 989)
     }
 
     @Test("Race Condition & Concurrency: Multi-book concurrent mark/unmark pada archive yang sama")
-    func testConcurrentIntegration_sameArchive() async {
+    func testConcurrentIntegration_sameArchive() async throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
         let archiveId = 991
         let bookCount = 50
         let bookIds = (1 ... bookCount).map { 10000 + $0 }
-
-        // Pastikan bersih
-        for id in bookIds {
-            cache.unmarkIntegrated(bookId: id, archiveId: archiveId)
-        }
 
         // Jalankan operasi mark concurrently dengan TaskGroup
         await withTaskGroup(of: Void.self) { group in
             for id in bookIds {
                 group.addTask {
-                    self.cache.markIntegrated(bookId: id, archiveId: archiveId)
+                    isolatedCache.markIntegrated(bookId: id, archiveId: archiveId)
                 }
             }
         }
 
         // Verifikasi bahwa seluruh 50 buku terdaftar tanpa ada yang tertimpa/hilang karena race condition
         for id in bookIds {
-            #expect(cache.isIntegrated(bookId: id, archiveId: archiveId) == true)
+            #expect(isolatedCache.isIntegrated(bookId: id, archiveId: archiveId) == true)
         }
 
         // Jalankan unmark concurrently untuk separuh buku
@@ -118,27 +89,24 @@ final class IntegrationCacheTests {
         await withTaskGroup(of: Void.self) { group in
             for id in unmarkGroup {
                 group.addTask {
-                    self.cache.unmarkIntegrated(bookId: id, archiveId: archiveId)
+                    isolatedCache.unmarkIntegrated(bookId: id, archiveId: archiveId)
                 }
             }
         }
 
         // Verifikasi state akhir setelah operasi concurrent
         for id in unmarkGroup {
-            #expect(cache.isIntegrated(bookId: id, archiveId: archiveId) == false)
+            #expect(isolatedCache.isIntegrated(bookId: id, archiveId: archiveId) == false)
         }
         for id in retainGroup {
-            #expect(cache.isIntegrated(bookId: id, archiveId: archiveId) == true)
-        }
-
-        // Cleanup
-        for id in retainGroup {
-            cache.unmarkIntegrated(bookId: id, archiveId: archiveId)
+            #expect(isolatedCache.isIntegrated(bookId: id, archiveId: archiveId) == true)
         }
     }
 
     @Test("Race Condition: Integrasi paralel multi-buku lintas archive berbeda secara bersamaan")
-    func testConcurrentIntegration_multipleArchives() async {
+    func testConcurrentIntegration_multipleArchives() async throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
         let archives = [992, 993, 994, 995]
         let booksPerArchive = 20
 
@@ -154,20 +122,15 @@ final class IntegrationCacheTests {
         await withTaskGroup(of: Void.self) { group in
             for task in tasks {
                 group.addTask {
-                    self.cache.markIntegrated(bookId: task.bookId, archiveId: task.archiveId)
+                    isolatedCache.markIntegrated(bookId: task.bookId, archiveId: task.archiveId)
                 }
             }
         }
 
         // Verifikasi semua tercatat di archive masing-masing
         for task in tasks {
-            let isDone = cache.isIntegrated(bookId: task.bookId, archiveId: task.archiveId)
+            let isDone = isolatedCache.isIntegrated(bookId: task.bookId, archiveId: task.archiveId)
             #expect(isDone == true)
-        }
-
-        // Cleanup
-        for task in tasks {
-            cache.unmarkIntegrated(bookId: task.bookId, archiveId: task.archiveId)
         }
     }
 
@@ -195,5 +158,116 @@ final class IntegrationCacheTests {
         // Fase Data (90%)
         state.updateIntegrationPhase(.data)
         #expect(state.progress == 0.9)
+    }
+
+    @Test("resetInMemoryCache mengosongkan RAM lalu memuat ulang dari JSON tanpa kehilangan data")
+    func testResetInMemoryCache() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let isolatedCache = harness.integrationCache
+        let archiveId = 996
+        let bookId = 88001
+
+        isolatedCache.invalidate(archiveId: archiveId)
+        isolatedCache.markIntegrated(bookId: bookId, archiveId: archiveId)
+        #expect(isolatedCache.isIntegrated(bookId: bookId, archiveId: archiveId) == true)
+
+        isolatedCache.resetInMemoryCache()
+        #expect(isolatedCache.isIntegrated(bookId: bookId, archiveId: archiveId) == true)
+
+        isolatedCache.invalidate(archiveId: archiveId)
+    }
+
+    @Test("File JSON cache yang corrupt dihapus dan direbuild sekali tanpa infinite retry")
+    func testCorruptCacheFileTriggersCleanRebuild() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        try harness.seedBook(id: 101, title: "كتاب صحيح", archiveId: 1)
+
+        guard let cacheDir = harness.configProvider.current.integrationCacheDirectory else {
+            Issue.record("Missing integrationCacheDirectory")
+            return
+        }
+        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        let corruptFile = cacheDir.appendingPathComponent("1.json")
+        try Data("{corrupt-json".utf8).write(to: corruptFile)
+
+        let cache = harness.integrationCache
+        #expect(cache.isIntegrated(bookId: 101, archiveId: 1) == true)
+
+        // File JSON sekarang harus valid dan terbaca setelah reset RAM
+        let repairedData = try Data(contentsOf: corruptFile)
+        #expect(String(data: repairedData, encoding: .utf8)?.contains("101") == true)
+
+        cache.resetInMemoryCache()
+        #expect(cache.isIntegrated(bookId: 101, archiveId: 1) == true)
+    }
+
+    @Test("archiveId <= 0 langsung return false tanpa menulis 0.json")
+    func testNonPositiveArchiveIdSkipsDiskCache() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let cache = harness.integrationCache
+        let book = BooksData(id: 999, book: "كتاب", archive: 0, muallif: 1)
+
+        #expect(cache.isBookIntegrated(book) == false)
+        #expect(cache.isIntegrated(bookId: 999, archiveId: 0) == false)
+
+        if let cacheDir = harness.configProvider.current.integrationCacheDirectory {
+            let zeroFile = cacheDir.appendingPathComponent("0.json")
+            #expect(FileManager.default.fileExists(atPath: zeroFile.path) == false)
+        }
+    }
+
+    @Test("LibraryCatalogStore.filterIntegrated & filterNotIntegrated menghormati mode Custom vs Bundle")
+    func testCatalogStoreFilterIntegratedModes() async throws {
+        let customHarness = try TestMaktabahHarness(isUsingBundleMode: false)
+        try customHarness.seedBook(id: 1, title: "Custom Book", archiveId: 1)
+        let customStore = LibraryCatalogStore(
+            databaseManager: customHarness.databaseManager,
+            configProvider: customHarness.configProvider,
+            integrationCache: customHarness.integrationCache
+        )
+        await customStore.loadData()
+
+        let customFiltered = customStore.filterIntegrated()
+        #expect(customFiltered.flatMap(\.allBooks).map(\.id) == [1])
+        #expect(customStore.filterNotIntegrated().isEmpty)
+
+        let bundleHarness = try TestMaktabahHarness(isUsingBundleMode: true)
+        try bundleHarness.seedBook(id: 1, title: "Integrated", archiveId: 1)
+        try bundleHarness.seedBook(id: 2, title: "Not Integrated", archiveId: 2)
+        bundleHarness.integrationCache.markIntegrated(bookId: 1, archiveId: 1)
+        bundleHarness.integrationCache.unmarkIntegrated(bookId: 2, archiveId: 2)
+
+        let bundleStore = LibraryCatalogStore(
+            databaseManager: bundleHarness.databaseManager,
+            configProvider: bundleHarness.configProvider,
+            integrationCache: bundleHarness.integrationCache
+        )
+        await bundleStore.loadData()
+
+        let bundleIntegrated = bundleStore.filterIntegrated().flatMap(\.allBooks).map(\.id)
+        let bundleNotIntegrated = bundleStore.filterNotIntegrated().flatMap(\.allBooks).map(\.id)
+        #expect(bundleIntegrated == [1])
+        #expect(bundleNotIntegrated == [2])
+    }
+
+    @Test("LiveConfigurationProvider.isUsingBundleMode membaca langsung tanpa resolving bookmark")
+    func testLiveConfigurationProviderBundleFlag() {
+        let provider = LiveConfigurationProvider()
+        #expect(provider.isUsingBundleMode == AppConfig.isUsingBundleMode)
+    }
+
+    @Test("makeIntegratedBookPredicate memfilter 8000+ kitab dengan snapshot tunggal")
+    func testMakeIntegratedBookPredicateScale() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let cache = harness.integrationCache
+        cache.markIntegrated(bookId: 1, archiveId: 1)
+        cache.markIntegrated(bookId: 5000, archiveId: 20)
+
+        let predicate = cache.makeIntegratedBookPredicate(forArchiveIds: Set(1 ... 20))
+        let books = (1 ... 8500).map { id in
+            BooksData(id: id, book: "Book \(id)", archive: ((id - 1) % 20) + 1, muallif: 1)
+        }
+        let integratedIds = books.filter(predicate).map(\.id)
+        #expect(integratedIds == [1, 5000])
     }
 }
