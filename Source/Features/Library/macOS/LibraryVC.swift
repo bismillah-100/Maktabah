@@ -27,7 +27,7 @@ class LibraryVC: NSViewController {
     weak var bg: NSView!
     private var filterSegment: NSSegmentedControl?
 
-    private var observerTokens: [NotificationToken] = []
+    private var lifecycleSubscription: LifecycleSubscription?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -44,18 +44,14 @@ class LibraryVC: NSViewController {
             systemSymbolName: "line.3.horizontal.decrease.circle"
         )
 
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .libraryFolderChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+            guard let self else { return }
+            if case .libraryFolderChanged = event {
                 isDataLoaded = false
                 outlineView.deselectAll(nil)
                 setupUI()
             }
-        }))
+        }
 
         setupViewModelCallbacks()
     }

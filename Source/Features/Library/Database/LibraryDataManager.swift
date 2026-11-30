@@ -205,34 +205,3 @@ final class LibraryDataManager: Sendable {
         updateManager.checkBookUpdatesPeriodically(force: force, completion: completion)
     }
 }
-
-extension Notification.Name {
-    static let booksChanged = Notification.Name("booksChanged")
-    static let bookIntegrated = Notification.Name("bookIntegrated")
-    static let bookIdMigrated = Notification.Name("bookIdMigrated")
-}
-
-// MARK: - Type-safe Posting Helper
-
-extension NotificationCenter {
-    func postBooksChanged(
-        insertedBooks: [(categoryId: Int, book: BooksData)],
-        updatedBookIds: Set<Int>
-    ) {
-        let payload = BooksChangedNotification(
-            insertedBooks: insertedBooks,
-            updatedBookIds: updatedBookIds
-        )
-        post(name: .booksChanged, object: payload)
-    }
-}
-
-extension Notification {
-    var bookIdMigration: (oldId: Int, newId: Int)? {
-        guard let userInfo,
-              let oldId = userInfo["oldId"] as? Int,
-              let newId = userInfo["newId"] as? Int
-        else { return nil }
-        return (oldId, newId)
-    }
-}

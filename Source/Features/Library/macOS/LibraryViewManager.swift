@@ -26,6 +26,7 @@ class LibraryViewManager: NSObject {
     var isUpdatingOutline: Bool = false
 
     var cancellables = Set<AnyCancellable>()
+    var lifecycleSubscriptions: [LifecycleSubscription] = []
     let dataManager = LibraryDataManager.shared
     let historyManager = HistoryViewModel.shared
     private let selectionSubject = PassthroughSubject<Int, Never>()
