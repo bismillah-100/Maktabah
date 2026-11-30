@@ -71,6 +71,7 @@ class OptionSearchVC: NSViewController {
     }
 
     private var cancellables = Set<AnyCancellable>()
+    private var lifecycleSubscription: LifecycleSubscription?
     private var resultsLoadingTask: Task<Void, Never>?
     private let cellTasks = NSMapTable<NSTableCellView, CellTaskBox>.weakToStrongObjects()
     private var migrationButton: NSView?
@@ -109,8 +110,35 @@ class OptionSearchVC: NSViewController {
 
         bindViewModelPublishers()
         setupNearDistanceControl()
+        observeBookLifecycle()
     }
 
+    private func observeBookLifecycle() {
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+            self?.handleBookLifecycleEvent(event)
+        }
+    }
+
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .idChanged(oldId, newId, _, _):
+            let oldPrefixed = BookTableName.prefixedTableName(from: String(oldId))
+            if bkId == oldPrefixed {
+                bkId = BookTableName.prefixedTableName(from: String(newId))
+            } else if bkId == String(oldId) {
+                bkId = String(newId)
+            }
+
+        case .libraryFolderChanged, .bundledDataCleaned:
+            cleanUpState()
+            migrationButton?.removeFromSuperview()
+            migrationButton = nil
+            setupMigrationButtonIfNeeded()
+
+        case .deleted, .updated, .integrated:
+            break
+        }
+    }
     override func viewDidAppear() {
         super.viewDidAppear()
         if viewModel.state == .loaded { return }

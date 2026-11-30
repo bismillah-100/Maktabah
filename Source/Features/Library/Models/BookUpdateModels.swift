@@ -158,8 +158,3 @@ enum UpdateAction: Sendable {
     case updated
     case skipped
 }
-
-struct BooksChangedNotification: Sendable {
-    let insertedBooks: [(categoryId: Int, book: BooksData)]
-    let updatedBookIds: Set<Int>
-}

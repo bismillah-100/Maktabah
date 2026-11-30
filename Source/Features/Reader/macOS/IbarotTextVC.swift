@@ -100,6 +100,16 @@ class IbarotTextVC: NSViewController {
         viewModel.onError = { error in
             ReusableFunc.showAlert(title: "Error", message: error.localizedDescription, style: .critical)
         }
+        viewModel.onPresentationReset = { [weak self] kind in
+            guard let self else { return }
+            switch kind {
+            case .clearUI:
+                clearUI()
+            case .fullReset:
+                cleanUpState()
+                viewModel.tocViewModel.cleanUp()
+            }
+        }
     }
 
     private func bindTextViewAnnotationCallbacks() {
@@ -145,63 +155,6 @@ class IbarotTextVC: NSViewController {
                 handleNavigationToContent(viewModel.currentContentId)
             }
         }
-    }
-
-    private var observerTokens: [NotificationToken] = []
-
-    private func setupNotificationObservers() {
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .libraryFolderChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                cleanUpState()
-                viewModel.cleanUpState()
-                viewModel.tocViewModel.cleanUp()
-            }
-        }))
-
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .bookIntegrated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let bookId = notification.object as? Int else { return }
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                if viewModel.currentBook?.id == bookId {
-                    if !IntegrationCache.shared.isBookIntegrated(viewModel.currentBook!) {
-                        clearUI()
-                    }
-                }
-            }
-        }))
-
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .bookIdMigrated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let userInfo = notification.userInfo,
-                  let oldId = userInfo["oldId"] as? Int,
-                  let newId = userInfo["newId"] as? Int
-            else { return }
-
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-
-                if viewModel.currentBook?.id == oldId {
-                    // ReaderViewModel handleBookIdMigrated will update its currentBook.
-                    // We just need to make sure IbarotTextVC doesn't crash or holds onto stale state.
-                    // Re-rendering or updating title can be triggered here if necessary.
-                    if let newBookData = LibraryDataManager.shared.booksById[newId] {
-                        viewModel.currentBook = newBookData
-                    }
-                }
-            }
-        }))
     }
 
     // MARK: - State Accessors

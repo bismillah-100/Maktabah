@@ -16,21 +16,67 @@ extension LibraryViewManager {
             }
             .store(in: &cancellables)
 
-        NotificationCenter.default.publisher(for: .bookIntegrated)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                if let bookId = notification.object as? Int {
-                    self?.reloadParentCategory(ofBookId: bookId)
+        lifecycleSubscriptions.append(
+            BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+                self?.handleBookLifecycleEvent(event)
+            }
+        )
+    }
+
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .integrated(bookIds, _, insertedByCategory):
+            handleIntegratedLifecycleEvent(bookIds: bookIds, insertedByCategory: insertedByCategory)
+
+        case let .updated(bookIds, _, _):
+            if viewModel.isFlatMode {
+                refreshActiveFlatList()
+            }
+            if !bookIds.isEmpty {
+                reloadUpdatedBooks(bookIds)
+            }
+
+        case let .deleted(bookIds, _, removedFromCatalog):
+            for bookId in bookIds {
+                viewModel.selectedBookIds.remove(bookId)
+                if viewModel.showOnlyDownloaded || removedFromCatalog.contains(bookId) || dataManager.booksById[bookId] == nil {
+                    removeBookFromDisplayed(bookId: bookId)
+                } else {
+                    reloadParentCategory(ofBookId: bookId)
                 }
             }
-            .store(in: &cancellables)
 
-        NotificationCenter.default.publisher(for: .booksChanged)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleBooksChanged(notification)
+        case .idChanged, .libraryFolderChanged, .bundledDataCleaned:
+            break
+        }
+    }
+
+    private func handleIntegratedLifecycleEvent(bookIds: Set<Int>, insertedByCategory: [Int: [Int]]) {
+        guard !insertedByCategory.isEmpty else {
+            for bookId in bookIds {
+                reloadParentCategory(ofBookId: bookId)
             }
-            .store(in: &cancellables)
+            return
+        }
+        if viewModel.isFlatMode {
+            refreshActiveFlatList()
+        }
+        var handledInsertedIds = Set<Int>()
+        var insertedPairs: [(Int, BooksData)] = []
+        for (categoryId, ids) in insertedByCategory {
+            for id in ids {
+                if let book = dataManager.booksById[id] {
+                    insertedPairs.append((categoryId, book))
+                    handledInsertedIds.insert(id)
+                }
+            }
+        }
+        if !insertedPairs.isEmpty {
+            handleInsertedBooks(insertedPairs)
+        }
+        for bookId in bookIds where !handledInsertedIds.contains(bookId) {
+            reloadParentCategory(ofBookId: bookId)
+        }
     }
 
     func updateFlatList(
@@ -124,22 +170,6 @@ extension LibraryViewManager {
 
         if viewModel.isFlatMode, let selectedBook = viewModel.selectedBookName {
             restoreFlatSelection(byBookName: selectedBook)
-        }
-    }
-
-    private func handleBooksChanged(_ notification: Notification) {
-        guard let payload = notification.object as? BooksChangedNotification else { return }
-
-        if viewModel.isFlatMode {
-            refreshActiveFlatList()
-        }
-
-        if !payload.insertedBooks.isEmpty {
-            handleInsertedBooks(payload.insertedBooks)
-        }
-
-        if !payload.updatedBookIds.isEmpty {
-            reloadUpdatedBooks(payload.updatedBookIds)
         }
     }
 
