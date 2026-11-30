@@ -152,14 +152,4 @@ extension ReaderViewModel {
     func handleLibraryFolderChanged() {
         cleanUpState()
     }
-
-    func handleBookIntegrated(bookId: Int?) {
-        guard let bookId,
-              let currentBook,
-              currentBook.id == bookId,
-              !IntegrationCache.shared.isBookIntegrated(currentBook)
-        else { return }
-
-        cleanUpState()
-    }
 }

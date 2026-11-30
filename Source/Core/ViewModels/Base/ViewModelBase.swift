@@ -18,14 +18,10 @@ open class ViewModelBase {
     /// Token storage for notification observers
     private var observerTokens: [NotificationToken] = []
 
-    public init() {}
+    /// Subscriptions to BookLifecycleBus
+    private var lifecycleSubscriptions: [LifecycleSubscription] = []
 
-    deinit {
-        MainActor.assumeIsolated {
-            cancellables.removeAll()
-            removeNotificationObservers()
-        }
-    }
+    public init() {}
 
     // MARK: - Notification Observer Helpers
 
@@ -52,6 +48,18 @@ open class ViewModelBase {
         observerTokens.removeAll()
     }
 
+    func observeBookLifecycle(
+        phase: BookLifecyclePhase = .domainState,
+        bus: BookLifecycleBus = .shared,
+        handler: @escaping @MainActor (BookLifecycleEvent) -> Void
+    ) {
+        lifecycleSubscriptions.append(bus.subscribe(phase: phase, handler: handler))
+    }
+
+    func removeLifecycleObservers() {
+        lifecycleSubscriptions.removeAll()
+    }
+
     public func bind<P: Publisher>(
         _ publisher: P,
         on scheduler: some Scheduler = RunLoop.main,
@@ -61,18 +69,5 @@ open class ViewModelBase {
             .receive(on: scheduler)
             .sink { callback($0) }
             .store(in: &cancellables)
-    }
-
-    // MARK: - Book Migration Observer Helper
-
-    open func migrateBookId(from oldId: Int, to newId: Int) {}
-
-    public func enableBookIdMigrationObserver() {
-        addObserver(forName: .bookIdMigrated, object: nil, queue: .main) { [weak self] notification in
-            guard let migration = notification.bookIdMigration else { return }
-            MainActor.assumeIsolated { [weak self] in
-                self?.migrateBookId(from: migration.oldId, to: migration.newId)
-            }
-        }
     }
 }

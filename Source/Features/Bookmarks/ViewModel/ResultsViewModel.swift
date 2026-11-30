@@ -38,7 +38,7 @@ class ResultsViewModel {
     }
 
     var allResults: [ResultNode] {
-        folderResults.values.flatMap { $0 }
+        folderResults.values.flatMap(\.self)
     }
 
     /// Dipanggil setelah setiap operasi yang mengubah data.
@@ -50,6 +50,7 @@ class ResultsViewModel {
     }
 
     private var syncReloadTask: Task<Void, Never>?
+    private var lifecycleSubscription: LifecycleSubscription?
 
     private init() {
         NotificationCenter.default.addObserver(
@@ -59,16 +60,18 @@ class ResultsViewModel {
             object: nil
         )
 
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleBookIdMigrated(_:)),
-            name: .bookIdMigrated,
-            object: nil
-        )
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .domainState) { [weak self] event in
+            self?.handleBookLifecycleDidChange(event)
+        }
     }
 
-    @objc private func handleBookIdMigrated(_ notification: Notification) {
-        scheduleReloadTree()
+    private func handleBookLifecycleDidChange(_ event: BookLifecycleEvent) {
+        switch event {
+        case .deleted, .updated, .idChanged, .libraryFolderChanged, .bundledDataCleaned:
+            scheduleReloadTree()
+        case .integrated:
+            break
+        }
     }
 
     @objc private func handleSavedResultsTreeDidUpdate() {
