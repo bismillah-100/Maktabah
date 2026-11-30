@@ -51,7 +51,6 @@ class IbarotTextVC: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         setupBindings()
-        setupNotificationObservers()
         textDelegate = textView
     }
 
@@ -100,6 +99,7 @@ class IbarotTextVC: NSViewController {
         viewModel.onError = { error in
             ReusableFunc.showAlert(title: "Error", message: error.localizedDescription, style: .critical)
         }
+
     }
 
     private func bindTextViewAnnotationCallbacks() {
@@ -141,8 +141,20 @@ class IbarotTextVC: NSViewController {
         viewModel.tocViewModel.onTOCLoaded = { [weak self] nodes in
             guard let self else { return }
             sidebarVC?.updateTOC(nodes)
+            let sidebarRestore = (pendingSidebarRestoreState?.bookId == viewModel.currentBook?.id) ? pendingSidebarRestoreState : nil
+            pendingSidebarRestoreState = nil
+            if let sidebarRestore {
+                sidebarVC?.restorePresentation(
+                    expandedNodeIDs: sidebarRestore.expandedNodeIDs,
+                    scrollOrigin: sidebarRestore.scrollOrigin
+                )
+            }
             if viewModel.currentContentId > 0 {
-                handleNavigationToContent(viewModel.currentContentId)
+                handleNavigationToContent(
+                    viewModel.currentContentId,
+                    scrollToSelection: sidebarRestore?.scrollOrigin == nil,
+                    restoreScrollOrigin: sidebarRestore?.scrollOrigin
+                )
             }
         }
     }
@@ -204,6 +216,14 @@ class IbarotTextVC: NSViewController {
         }))
     }
 
+    private struct PendingSidebarRestoreState {
+        let bookId: Int
+        let expandedNodeIDs: [Int]
+        let scrollOrigin: CGPoint?
+    }
+
+    private var pendingSidebarRestoreState: PendingSidebarRestoreState?
+
     // MARK: - State Accessors
 
     private var splitVC: SplitVC? {
@@ -239,6 +259,7 @@ class IbarotTextVC: NSViewController {
         set {
             guard var state = splitVC?.currentState else { return }
             state.edit { $0.currentRowi = newValue }
+            splitVC?.currentState = state
         }
     }
 
@@ -375,6 +396,9 @@ class IbarotTextVC: NSViewController {
     // MARK: - State Management
 
     func clearUI() {
+        pendingRestoreTask?.cancel()
+        pendingRestoreTask = nil
+        pendingSidebarRestoreState = nil
         textView.string.removeAll()
         sidebarVC?.cleanUpOutlineView()
         viewModel.cleanUpState()
@@ -389,7 +413,11 @@ class IbarotTextVC: NSViewController {
 
     private var lastSelectedContentIdFromSidebar: Int?
 
-    private func handleNavigationToContent(_ contentId: Int) {
+    private func handleNavigationToContent(
+        _ contentId: Int,
+        scrollToSelection: Bool = true,
+        restoreScrollOrigin: CGPoint? = nil
+    ) {
         guard let sidebarVC else { return }
 
         if lastSelectedContentIdFromSidebar == contentId {
@@ -401,7 +429,10 @@ class IbarotTextVC: NSViewController {
         Task.detached { [weak self] in
             if let self, let node = await viewModel.tocViewModel.findNode(forContentId: contentId) {
                 let path = await viewModel.tocViewModel.pathToNode(node)
-                await sidebarVC.selectNode(node, path: path)
+                await sidebarVC.selectNode(node, path: path, scrollToSelection: scrollToSelection)
+                if let restoreScrollOrigin {
+                    await sidebarVC.restoreScrollPosition(restoreScrollOrigin)
+                }
             }
             await MainActor.run {
                 sidebarVC.enableDelegate = true
@@ -448,6 +479,7 @@ extension IbarotTextVC {
         _ book: BooksData,
         loadContent: Bool = true
     ) async throws {
+        pendingSidebarRestoreState = nil
         do {
             try await viewModel.connectBookWithBundleFallback(book)
             didChangeBook(book: book)
@@ -569,6 +601,7 @@ extension IbarotTextVC {
     func setRowiDisplayMode() {
         guard var state = splitVC?.currentState else { return }
         state.edit { $0.authorDisplayMode = .bookContent }
+        splitVC?.currentState = state
     }
 
     func setAuthorRowiDisplay(rowi: Rowi) {
@@ -577,6 +610,7 @@ extension IbarotTextVC {
             $0.currentRowi = rowi
             $0.authorDisplayMode = .rowiInfo
         }
+        splitVC?.currentState = state
         Logger.reader.debug("Author mode: display mode (\(String(describing: state.authorDisplayMode), privacy: .public))")
     }
 }
@@ -633,7 +667,7 @@ extension IbarotTextVC: ReaderStateComponent {
 
         if let sidebarVC {
             state.expandedNodeIDs = collectExpandedNodeIDs()
-            state.sidebarScrollPosition = sidebarVC.scrollView.documentVisibleRect.origin
+            state.sidebarScrollPosition = sidebarVC.scrollView.contentView.bounds.origin
         }
 
         viewModel.updateState(&state)
@@ -656,16 +690,33 @@ extension IbarotTextVC: ReaderStateComponent {
     }
 
     func restore(from state: ReaderState) {
-        guard state.hasContent, let book = state.currentBook
+        guard state.hasContent, let stateBook = state.currentBook
         else { clearUI(); return }
+
+        guard let book = LibraryDataManager.shared.booksById[stateBook.id] else {
+            cleanUpState()
+            return
+        }
 
         try? viewModel.bookConnection.connect(archive: book.archive)
 
         if AppConfig.isUsingBundleMode,
            !BookArchiveIntegrator.shared.isBookIntegrated(book)
         {
-            viewModel.currentBook = nil
+            cleanUpState()
             return
+        }
+
+        var resolvedState = state
+        resolvedState.currentBook = book
+        if !state.expandedNodeIDs.isEmpty || state.sidebarScrollPosition != nil {
+            pendingSidebarRestoreState = PendingSidebarRestoreState(
+                bookId: book.id,
+                expandedNodeIDs: state.expandedNodeIDs,
+                scrollOrigin: state.sidebarScrollPosition
+            )
+        } else {
+            pendingSidebarRestoreState = nil
         }
 
         libraryVC?.dataVM.viewModel.selectedBookName = book.book
@@ -674,33 +725,38 @@ extension IbarotTextVC: ReaderStateComponent {
         }
 
         pendingRestoreTask?.cancel()
-        pendingRestoreTask = Task { @MainActor [weak self] in
-            guard let self, !Task.isCancelled else { return }
+        pendingRestoreTask = Task { @MainActor [weak self, resolvedState] in
+            await self?.applyDeferredRestore(resolvedState)
+        }
+    }
 
-            await waitForSearchLayoutSettle()
-            guard !Task.isCancelled else { return }
+    @MainActor
+    private func applyDeferredRestore(_ resolvedState: ReaderState) async {
+        guard !Task.isCancelled else { return }
 
-            viewModel.restore(from: state)
+        await waitForSearchLayoutSettle()
+        guard !Task.isCancelled else { return }
 
-            if let query = state.searchQuery {
-                let mode = state.searchModeRaw.flatMap { SearchMode(rawValue: $0) }
-                let nearDistance = state.searchNearDistance ?? 10
-                await textDelegate?.highlightAndScrollToText(query, mode: mode, nearDistance: nearDistance)
-            }
+        viewModel.restore(from: resolvedState)
 
-            guard !Task.isCancelled else { return }
+        if let query = resolvedState.searchQuery {
+            let mode = resolvedState.searchModeRaw.flatMap { SearchMode(rawValue: $0) }
+            let nearDistance = resolvedState.searchNearDistance ?? 10
+            await textDelegate?.highlightAndScrollToText(query, mode: mode, nearDistance: nearDistance)
+        }
 
-            if let scrollPos = state.scrollPosition {
-                await textDelegate?.scrollTo(scrollPos)
-            }
+        guard !Task.isCancelled else { return }
 
-            if let range = state.selectedRange {
-                await textDelegate?.restoreSelectedRange(range)
-            }
+        if let scrollPos = resolvedState.scrollPosition {
+            await textDelegate?.scrollTo(scrollPos)
+        }
 
-            if !Task.isCancelled {
-                pendingRestoreTask = nil
-            }
+        if let range = resolvedState.selectedRange {
+            await textDelegate?.restoreSelectedRange(range)
+        }
+
+        if !Task.isCancelled {
+            pendingRestoreTask = nil
         }
     }
 

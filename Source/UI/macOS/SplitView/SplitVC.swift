@@ -92,7 +92,7 @@ class SplitVC: NSSplitViewController {
         // Simpan title sebelum switch
         persistCurrentStateToDisk(persistToDisk: !restoreState)
 
-        ibarotTextVC.textView.string.removeAll()
+        ibarotTextVC.clearUI()
 
         // Remove all split items except the persistent sidebar (if present).
         let itemsToRemove = splitViewItems.filter { $0 != sidebarItem }
@@ -361,7 +361,6 @@ class SplitVC: NSSplitViewController {
     @available(macOS 26.1, *)
     func unhideSearchField() {
         if currentState.isSidebarCollapsed {
-            searchFieldIsHidden = true
             return
         }
 

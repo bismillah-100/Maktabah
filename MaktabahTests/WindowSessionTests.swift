@@ -77,6 +77,28 @@ struct ReaderStateModelTests {
         #expect(state1 != state2)
     }
 
+    @Test("Equatable implementation: membedakan expandedNodeIDs, searchResults, dan authorRowiMode")
+    func testEquatable_differentiatesSidebarAndSearchState() {
+        var state1 = ReaderState()
+        state1.expandedNodeIDs = [1, 2]
+        state1.authorRowiMode = "sidebar"
+        state1.sidebarScrollPosition = CGPoint(x: 0, y: 120)
+
+        var state2 = state1
+        #expect(state1 == state2)
+
+        state2.expandedNodeIDs = [1, 2, 3]
+        #expect(state1 != state2)
+
+        state2.expandedNodeIDs = [1, 2]
+        state2.authorRowiMode = "fullSearch"
+        #expect(state1 != state2)
+
+        state2.authorRowiMode = "sidebar"
+        state2.searchResults = [SearchResultItem(archive: "1", tableName: "b10", bookId: 1, bookTitle: "Kitab", page: 1, part: 1)]
+        #expect(state1 != state2)
+    }
+
     @Test("TabStateSnapshot & WindowTabsSession: roundtrip Codable serialization")
     func testTabSnapshotAndSessionRoundtrip() throws {
         var viewerState = ReaderState()
@@ -313,5 +335,72 @@ struct AppDelegateLifecycleTests {
         let mirror = Mirror(reflecting: appDelegate)
         let isTerminating = mirror.children.first(where: { $0.label == "isTerminating" })?.value as? Bool
         #expect(isTerminating == true)
+    }
+}
+
+@MainActor
+@Suite("SidebarVC Scroll Restoration")
+struct SidebarScrollRestorationTests {
+    @Test("restoreScrollPosition menjaga offset top inset saat content belum bisa discroll")
+    func restoreScrollPosition_preservesTopInsetWhenContentNotScrollable() throws {
+        let bundle = Bundle(for: SidebarVC.self)
+        let sidebarVC = SidebarVC(nibName: "SidebarVC", bundle: bundle)
+        sidebarVC.loadViewIfNeeded()
+
+        sidebarVC.view.frame = NSRect(x: 0, y: 0, width: 240, height: 400)
+        sidebarVC.scrollView.automaticallyAdjustsContentInsets = false
+        sidebarVC.scrollView.contentInsets = NSEdgeInsets(top: 52, left: 0, bottom: 0, right: 0)
+        sidebarVC.view.layoutSubtreeIfNeeded()
+        sidebarVC.scrollView.layoutSubtreeIfNeeded()
+
+        let shortNodes = (1 ... 3).map {
+            TOCNode(from: TOC(bab: "Bab \($0)", level: 1, sub: 0, id: $0))
+        }
+        sidebarVC.updateTOC(shortNodes)
+        sidebarVC.scrollView.layoutSubtreeIfNeeded()
+
+        // Simulasi state tersimpan (0, 0) maupun (0, -52) saat konten masih muat tanpa scroll
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: 0))
+        #expect(sidebarVC.scrollView.contentView.bounds.origin.y == -52)
+
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: -52))
+        #expect(sidebarVC.scrollView.contentView.bounds.origin.y == -52)
+    }
+
+    @Test("restoreScrollPosition menghormati top inset dan clamping saat content bisa discroll")
+    func restoreScrollPosition_respectsTopInsetAndClampsWhenScrollable() throws {
+        let bundle = Bundle(for: SidebarVC.self)
+        let sidebarVC = SidebarVC(nibName: "SidebarVC", bundle: bundle)
+        sidebarVC.loadViewIfNeeded()
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 400),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentViewController = sidebarVC
+        sidebarVC.scrollView.automaticallyAdjustsContentInsets = false
+        sidebarVC.scrollView.contentInsets = NSEdgeInsets(top: 52, left: 0, bottom: 0, right: 0)
+
+        let manyNodes = (1 ... 80).map {
+            TOCNode(from: TOC(bab: "Bab \($0)", level: 1, sub: 0, id: $0))
+        }
+        sidebarVC.updateTOC(manyNodes)
+        sidebarVC.view.layoutSubtreeIfNeeded()
+        sidebarVC.scrollView.layoutSubtreeIfNeeded()
+        #expect(sidebarVC.outlineView.numberOfRows == 80)
+
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: -52))
+        #expect(sidebarVC.scrollView.contentView.bounds.origin.y == -52)
+
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: 120))
+        #expect(sidebarVC.scrollView.contentView.bounds.origin.y == 120)
+
+        let docRect = sidebarVC.scrollView.contentView.documentRect
+        let clipHeight = sidebarVC.scrollView.contentView.bounds.height
+        let expectedMaxY = max(-52, docRect.maxY - clipHeight)
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: 99_999))
+        #expect(sidebarVC.scrollView.contentView.bounds.origin.y == expectedMaxY)
     }
 }
