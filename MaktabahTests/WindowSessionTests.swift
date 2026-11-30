@@ -333,4 +333,36 @@ struct AppDelegateLifecycleTests {
         let isTerminating = mirror.children.first(where: { $0.label == "isTerminating" })?.value as? Bool
         #expect(isTerminating == true)
     }
+
+    @Test("ReaderStateManager membersihkan buku terhapus pada mode non-aktif saat .deleted diterima")
+    func testReaderStateManager_sanitizesDeletedBookAcrossModes() {
+        let manager = ReaderStateManager()
+        let deletedBook = BooksData(id: 7701, book: "Kitab Terhapus", archive: 20, muallif: 1)
+
+        var viewerState = ReaderState()
+        viewerState.currentBook = deletedBook
+        viewerState.currentPage = 10
+        viewerState.expandedNodeIDs = [1, 2]
+        manager.setState(viewerState, for: .viewer)
+
+        var searchState = ReaderState()
+        searchState.searchResults = [
+            SearchResultItem(archive: "20", tableName: "b7701", bookId: 1, bookTitle: "Kitab Terhapus", page: 1, part: 1),
+            SearchResultItem(archive: "1", tableName: "b10", bookId: 2, bookTitle: "Kitab Utuh", page: 2, part: 1)
+        ]
+        manager.setState(searchState, for: .search)
+
+        BookLifecycleBus.shared.emit(
+            .deleted(bookIds: [7701], archiveIds: [20], removedFromCatalog: [7701])
+        )
+
+        let updatedViewer = manager.getState(for: .viewer)
+        #expect(updatedViewer.currentBook == nil)
+        #expect(updatedViewer.currentPage == nil)
+        #expect(updatedViewer.expandedNodeIDs.isEmpty)
+
+        let updatedSearch = manager.getState(for: .search)
+        #expect(updatedSearch.searchResults?.count == 1)
+        #expect(updatedSearch.searchResults?.first?.tableName == "b10")
+    }
 }

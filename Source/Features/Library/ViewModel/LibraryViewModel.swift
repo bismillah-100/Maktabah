@@ -45,11 +45,15 @@ final class LibraryViewModel: ViewModelBase {
         didSet {
             #if os(iOS)
             UserDefaults.standard.set(showOnlyDownloaded ? 1 : 0, forKey: "filterSegmentIndex")
-            filterMode = showOnlyDownloaded ? .downloaded : .all
             #endif
             guard !isApplyingFilter else { return }
+            #if os(iOS)
+            guard showOnlyDownloaded != oldValue else { return }
+            applyFilter(showOnlyDownloaded ? .downloaded : .all)
+            #else
             resetAuthorPagination()
             updateDisplayedCategories()
+            #endif
         }
     }
 
@@ -209,7 +213,7 @@ final class LibraryViewModel: ViewModelBase {
 
     // MARK: - Migration Support
 
-    override func migrateBookId(from oldId: Int, to newId: Int) {
+    func migrateBookId(from oldId: Int, to newId: Int) {
         if selectedBookIds.contains(oldId) {
             selectedBookIds.remove(oldId)
             selectedBookIds.insert(newId)

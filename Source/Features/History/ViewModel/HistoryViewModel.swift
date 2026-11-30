@@ -93,61 +93,27 @@ class HistoryViewModel: ViewModelBase {
 
     override init() {
         super.init()
-        HistoryDatabaseManager.shared.setupDatabase()
         HistoryDatabaseManager.shared.migrateFromUserDefaultsIfNeeded()
         migrateLegacyKVSDataIfNeeded()
         loadFromDatabase()
         backfillCloudKitFieldsIfNeeded()
         loadBooksData()
 
-        for name in [Notification.Name.bookIntegrated, .booksChanged] {
-            addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.scheduleReloadBooksData()
-                }
-            }
+        observeBookLifecycle(phase: .domainState) { [weak self] event in
+            self?.handleBookLifecycleEvent(event)
         }
-
-        enableBookIdMigrationObserver()
     }
 
-    override func migrateBookId(from oldId: Int, to newId: Int) {
-        guard let entry = entriesByBookId.removeValue(forKey: oldId) else { return }
-        let migrated = ReadingEntry(
-            bookId: newId,
-            lastContentId: entry.lastContentId,
-            lastOpenedAt: entry.lastOpenedAt,
-            favoritedAt: entry.favoritedAt,
-            positionUpdatedAt: entry.positionUpdatedAt,
-            updatedAt: Date(),
-            isFavorite: entry.isFavorite,
-            ckRecordId: String(newId)
-        )
-        entriesByBookId[newId] = migrated
-        if let idx = historyOrder.firstIndex(of: oldId) {
-            historyOrder[idx] = newId
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case .idChanged:
+            saveDebounceTask?.cancel()
+            saveDebounceTask = nil
+            reloadFromDatabase()
+            notifyHistoryChanged()
+        case .integrated, .updated, .deleted, .libraryFolderChanged, .bundledDataCleaned:
+            scheduleReloadBooksData()
         }
-
-        // Update DB: delete old, insert new
-        if let oldCkId = entry.ckRecordId {
-            try? HistoryDatabaseManager.shared.addPendingSync(ckRecordId: oldCkId, operation: "delete")
-        }
-        HistoryDatabaseManager.shared.deleteEntry(bookId: oldId)
-        if let ckId = migrated.ckRecordId {
-            try? HistoryDatabaseManager.shared.addPendingSync(ckRecordId: ckId, operation: "upload")
-        }
-        HistoryDatabaseManager.shared.upsertEntry(migrated)
-        HistoryDatabaseManager.shared.saveHistoryOrder(historyOrder)
-
-        // Hapus entry lama dari CloudKit
-        if let oldCkId = entry.ckRecordId {
-            CloudKitSyncManager.shared.delete(ckRecordIds: [oldCkId], target: .history, trackPending: false)
-        }
-
-        // Upload entry baru
-        loadBooksData()
-        notifyHistoryChanged()
-        CloudKitSyncManager.shared.uploadHistory(entries: [migrated], trackPending: false)
     }
 
     // MARK: - Notifications
