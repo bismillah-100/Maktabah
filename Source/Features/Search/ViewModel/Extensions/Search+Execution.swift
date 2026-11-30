@@ -57,7 +57,7 @@ extension SearchViewModel {
             )
             let searchCallbacks = await makeLibrarySearchCallbacks()
 
-            await ldm.performSearch(
+            await LibrarySearchCoordinator.shared.performSearch(
                 params: searchParams,
                 callbacks: searchCallbacks
             )
@@ -68,7 +68,7 @@ extension SearchViewModel {
 
     func handleSearchCompletion() {
         emitComplete()
-        var delay: Double = 0.5
+        var delay = 0.5
         #if os(macOS)
         delay = 1
         #endif
@@ -111,7 +111,7 @@ extension SearchViewModel {
             return Set(selectedBookIds.map { "b\($0)" })
         }
         #if os(iOS)
-        return ldm.getCheckedTables(displayedCategories)
+        return LibrarySearchCoordinator.shared.getCheckedTables(displayedCategories)
         #else
         if !targetBookId.isEmpty {
             return [targetBookId]

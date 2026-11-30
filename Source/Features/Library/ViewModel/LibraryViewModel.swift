@@ -254,7 +254,7 @@ final class LibraryViewModel: ViewModelBase {
     // MARK: - Periodic Book Update Check
 
     func checkBookUpdatesPeriodically(force: Bool = false) {
-        dataManager.checkBookUpdatesPeriodically(
+        BookUpdateManager.shared.checkBookUpdatesPeriodically(
             force: force
         ) { [weak self] count in
             self?.availableUpdateCount = count
