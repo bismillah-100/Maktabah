@@ -319,6 +319,12 @@
 		A10000062FA4990000000061 /* ArchiveWriteCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */; };
 		A10000062FA4990000000062 /* ArchiveWriteCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */; };
 		A10000062FA4990000000063 /* ArchiveWriteCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */; };
+		A10000072FA4990000000071 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */; };
+		A10000072FA4990000000072 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */; };
+		A10000072FA4990000000073 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */; };
+		A100000A2FA49900000000A1 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
+		A100000A2FA49900000000A2 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
+		A100000A2FA49900000000A3 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
 		A3513533B33D584EB2EFFDEE /* BookUpdateMgr+Fetch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF895F9D92955AAAFEDAB0D /* BookUpdateMgr+Fetch.swift */; };
 		A783A35F341B56A6BE926352 /* String+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71100FB42F3F579689D3A60F /* String+Search.swift */; };
 		A7B0F617E4CA388C4EE8DB75 /* AnnotationWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3483C791C13A27953C13EFAC /* AnnotationWidget.swift */; };
@@ -1144,6 +1150,8 @@
 		A10000042FA4990000000004 /* StorageConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageConfiguration.swift; sourceTree = "<group>"; };
 		A10000052FA4990000000005 /* ArchiveConnectionPool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveConnectionPool.swift; sourceTree = "<group>"; };
 		A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveWriteCoordinator.swift; sourceTree = "<group>"; };
+		A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryDatabaseManager+BookIdMigration.swift"; sourceTree = "<group>"; };
+		A100000A2FA499000000000A /* UserDataMigratable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDataMigratable.swift; sourceTree = "<group>"; };
 		A4921EC4B33C46338E59F39B /* AnVC+Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnVC+Search.swift"; sourceTree = "<group>"; };
 		A8FF608A87E78D4CD9F1AAFF /* HistorySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HistorySnapshot.swift; sourceTree = "<group>"; };
 		ACF12F3B64BA5BCD81051D4A /* BookUpdateMgr+SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookUpdateMgr+SQLite.swift"; sourceTree = "<group>"; };
@@ -1513,6 +1521,7 @@
 				F321E01F2FC7050F00CB37DD /* CloudKit */,
 				4B01CA2E2EFD3656002A66FA /* Configuration */,
 				4B4C97082F1EFC380051503E /* Database */,
+				A10000092FA4990000000009 /* Domain */,
 				CAF000700000000000000070 /* Models */,
 				4B65CCBE2EE0A1050085CEB4 /* SearchEngine */,
 				A10000082FA4990000000008 /* Storage */,
@@ -1543,8 +1552,6 @@
 				F32D440A303CFB3500429664 /* DBConnectionType.swift */,
 			);
 			path = Database;
-			sourceTree = "<group>";
-		};
 		4B4C970B2F1EFCD40051503E /* macOS */ = {
 			isa = PBXGroup;
 			children = (
@@ -1694,6 +1701,14 @@
 				A10000042FA4990000000004 /* StorageConfiguration.swift */,
 			);
 			path = Storage;
+			sourceTree = "<group>";
+		};
+		A10000092FA4990000000009 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				A100000A2FA499000000000A /* UserDataMigratable.swift */,
+			);
+			path = Domain;
 			sourceTree = "<group>";
 		};
 		CAF000200000000000000020 /* Protocols */ = {
@@ -2444,6 +2459,7 @@
 			isa = PBXGroup;
 			children = (
 				F87A6247BC6183CE4E42296D /* HistoryDatabaseManager.swift */,
+				A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */,
 			);
 			path = Database;
 			sourceTree = "<group>";
@@ -3193,6 +3209,8 @@
 				A10000042FA4990000000043 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000053 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000063 /* ArchiveWriteCoordinator.swift in Sources */,
+				A10000072FA4990000000073 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
+				A100000A2FA49900000000A3 /* UserDataMigratable.swift in Sources */,
 				F3D33FEB3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B3202722EDB5E3D003B95D1 /* Navigation.swift in Sources */,
 				4B58EDCE2EE3DDEE00073495 /* ResultsViewModel.swift in Sources */,
@@ -3366,6 +3384,8 @@
 				A10000042FA4990000000042 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000052 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000062 /* ArchiveWriteCoordinator.swift in Sources */,
+				A10000072FA4990000000072 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
+				A100000A2FA49900000000A2 /* UserDataMigratable.swift in Sources */,
 				F3D33FEC3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B7C90B82F83494200454BE1 /* StringExt.swift in Sources */,
 				F35A7BD22FE304E800355E70 /* BookAnnotationsViewModel.swift in Sources */,
@@ -3742,6 +3762,8 @@
 				A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000051 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000061 /* ArchiveWriteCoordinator.swift in Sources */,
+				A10000072FA4990000000071 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
+				A100000A2FA49900000000A1 /* UserDataMigratable.swift in Sources */,
 				F3D33FED3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				F31111992FC0A9C00024B638 /* iOSFolderSelectionGroup.swift in Sources */,
 				F38FF4362FA89EEE003E7B71 /* iOSReaderTabView.swift in Sources */,
