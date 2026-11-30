@@ -42,7 +42,11 @@ extension SearchViewModel {
 
         let tablesToScan = resolveTablesToScan()
         if tablesToScan.isEmpty {
-            stopSearch(); return
+            stopSearch()
+            #if os(macOS)
+            searchDidComplete.send()
+            #endif
+            return
         }
 
         let task = Task.detached(priority: .userInitiated) { [weak self, tablesToScan] in
