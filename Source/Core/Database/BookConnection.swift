@@ -23,6 +23,9 @@ final class BookConnection: Sendable {
 
     private let _state = Mutex<ConnectionState>(ConnectionState())
     private let _connectLock = Mutex<Void>(())
+    private let configProvider: any ConfigurationProviding
+    private let availabilityCheck: (@Sendable (Int) -> Bool)?
+    private let databaseManager: DatabaseManager
 
     var db: SQLiteDatabase? {
         _state.withLock { $0.db }
@@ -46,7 +49,15 @@ final class BookConnection: Sendable {
         return cache
     }()
 
-    init() {}
+    init(
+        configProvider: any ConfigurationProviding = LiveConfigurationProvider(),
+        availabilityCheck: (@Sendable (Int) -> Bool)? = nil,
+        databaseManager: DatabaseManager = .shared
+    ) {
+        self.configProvider = configProvider
+        self.availabilityCheck = availabilityCheck
+        self.databaseManager = databaseManager
+    }
 
     deinit {
         setDatabase(nil)
@@ -73,12 +84,13 @@ final class BookConnection: Sendable {
                 if isConnected { return }
             }
 
-            guard let archivePath = AppConfig.archiveDatabasePath(archiveId: archive) else {
+            guard let archivePath = configProvider.archiveDatabasePath(archiveId: archive) else {
                 throw ArchiveError.databasePathNotAvailable
             }
 
             // Check apakah archive tersedia
-            guard DatabaseManager.shared.checkArchiveAvailability(archiveId: archive) else {
+            let isAvailable = availabilityCheck?(archive) ?? databaseManager.checkArchiveAvailability(archiveId: archive)
+            guard isAvailable else {
                 throw ArchiveError.archiveNotAvailable(archiveId: archive)
             }
 
@@ -210,7 +222,7 @@ extension BookConnection {
         let id = row.int64(at: 2)
         let part = parsePartValue(row: row, column: 3)
 
-        let shortsMap = DatabaseManager.shared.loadShortsForBook(bkid)
+        let shortsMap = databaseManager.loadShortsForBook(bkid)
         let finalNass = shortsMap.isEmpty ? decompressedNass : applyShortsMapping(to: decompressedNass, with: shortsMap)
 
         var newContent = BookContent(
@@ -525,5 +537,10 @@ extension BookConnection {
 
     static func invalidateTOC(for bookId: Int) {
         tocTreeCache.removeObject(forKey: NSNumber(value: bookId))
+    }
+
+    static func invalidateAllCaches() {
+        tocTreeCache.removeAllObjects()
+        totalPartsCache.removeAllObjects()
     }
 }
