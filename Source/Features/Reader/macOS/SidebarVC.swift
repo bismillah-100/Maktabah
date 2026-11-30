@@ -323,7 +323,7 @@ extension SidebarVC: NSOutlineViewDelegate {
 
 extension SidebarVC {
     @MainActor
-    func selectNode(_ node: TOCNode, path: [TOCNode]?) {
+    func selectNode(_ node: TOCNode, path: [TOCNode]?, scrollToSelection: Bool = true) {
         guard let outlineView else { return }
 
         enableDelegate = false
@@ -343,13 +343,57 @@ extension SidebarVC {
             // hindari re-select jika sudah selected
             if outlineView.selectedRow != row {
                 outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                outlineView.scrollRowToVisible(row)
+                if scrollToSelection {
+                    outlineView.scrollRowToVisible(row)
+                }
             }
         } else {
             outlineView.deselectAll(nil)
         }
 
         enableDelegate = true
+    }
+
+    @MainActor
+    func restorePresentation(expandedNodeIDs: [Int], scrollOrigin: CGPoint?) {
+        guard let outlineView else { return }
+        let expandedSet = Set(expandedNodeIDs)
+
+        enableDelegate = false
+        defer { enableDelegate = true }
+
+        if !expandedSet.isEmpty {
+            outlineView.beginUpdates()
+            func expandMatchingNodes(in nodes: [TOCNode]) {
+                for node in nodes where !node.children.isEmpty {
+                    if expandedSet.contains(node.id) {
+                        outlineView.expandItem(node)
+                    }
+                    expandMatchingNodes(in: node.children)
+                }
+            }
+            expandMatchingNodes(in: tocTree)
+            outlineView.endUpdates()
+            rebuildLookupCache()
+        }
+
+        if let scrollOrigin {
+            restoreScrollPosition(scrollOrigin)
+        }
+    }
+
+    @MainActor
+    func restoreScrollPosition(_ origin: CGPoint) {
+        guard let scrollView else { return }
+        scrollView.layoutSubtreeIfNeeded()
+
+        let clipView = scrollView.contentView
+        let targetOrigin = clipView.constrainBoundsRect(
+            NSRect(origin: origin, size: clipView.bounds.size)
+        ).origin
+
+        clipView.scroll(to: targetOrigin)
+        scrollView.reflectScrolledClipView(clipView)
     }
 
     @objc private func onDoubleClick(_ sender: AnyObject) {
