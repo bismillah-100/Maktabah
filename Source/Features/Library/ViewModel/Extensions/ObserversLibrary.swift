@@ -11,10 +11,57 @@ extension LibraryViewModel {
 
     func setupObservers() {
         setupDebouncedStreams()
-        observeBookIntegrated()
-        observeBooksChanged()
-        enableBookIdMigrationObserver()
-        observeLibraryFolderChanged()
+        observeBookLifecycle(phase: .domainState) { [weak self] event in
+            self?.handleBookLifecycleEvent(event)
+        }
+    }
+
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .integrated(_, _, insertedByCategory):
+            #if os(iOS)
+            refreshLibraryPresentationAfterMutation()
+            if !insertedByCategory.isEmpty {
+                checkBookUpdatesPeriodically(force: true)
+            }
+            #else
+            _ = insertedByCategory
+            #endif
+
+        case .updated:
+            #if os(iOS)
+            refreshLibraryPresentationAfterMutation()
+            checkBookUpdatesPeriodically(force: true)
+            #endif
+
+        case .deleted:
+            #if os(iOS)
+            refreshLibraryPresentationAfterMutation()
+            #endif
+
+        case let .idChanged(oldId, newId, _, _):
+            migrateBookId(from: oldId, to: newId)
+
+        case .libraryFolderChanged:
+            selectedBookName = nil
+            reloadTask.withLock { currentTask in
+                if currentTask == nil {
+                    currentTask = Task { [weak self] in
+                        guard let self, !Task.isCancelled else { return }
+                        await refreshLibrary()
+                        reloadTask.withLock { $0 = nil }
+                    }
+                }
+            }
+
+        case .bundledDataCleaned:
+            selectedBookName = nil
+            #if os(iOS)
+            refreshLibraryPresentationAfterMutation()
+            #else
+            applyFilter(filterMode)
+            #endif
+        }
     }
 
     private func setupDebouncedStreams() {
@@ -34,42 +81,19 @@ extension LibraryViewModel {
             .store(in: &cancellables)
     }
 
-    private func observeBookIntegrated() {
-        #if os(iOS)
-        addObserver(forName: .bookIntegrated, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { [weak self] in
-                self?.updateDisplayedCategories()
-            }
+    #if os(iOS)
+    private func refreshLibraryPresentationAfterMutation() {
+        rootCategories = dataManager.allRootCategories
+        _hasBuiltAuthorHierarchy = false
+        if viewMode == .author {
+            _authorHierarchy = dataManager.buildAuthorHierarchy()
+            _hasBuiltAuthorHierarchy = true
         }
-        #endif
-    }
-
-    private func observeBooksChanged() {
-        addObserver(forName: .booksChanged, object: nil, queue: .main) { [weak self] notification in
-            MainActor.assumeIsolated { [weak self] in
-                #if os(iOS)
-                self?.updateDisplayedCategories()
-                #endif
-                self?.checkBookUpdatesPeriodically(force: true)
-            }
+        selectedBookIds = selectedBookIds.filter { dataManager.booksById[$0] != nil }
+        if let selected = selectedBookName, bookLookup[selected] == nil {
+            selectedBookName = nil
         }
+        applyFilter(showOnlyDownloaded ? .downloaded : filterMode)
     }
-
-    private func observeLibraryFolderChanged() {
-        addObserver(forName: .libraryFolderChanged, object: nil, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            MainActor.assumeIsolated {
-                selectedBookName = nil
-            }
-            reloadTask.withLock { currentTask in
-                if currentTask == nil {
-                    currentTask = Task { [weak self] in
-                        guard let self, !Task.isCancelled else { return }
-                        await refreshLibrary()
-                        reloadTask.withLock { $0 = nil }
-                    }
-                }
-            }
-        }
-    }
+    #endif
 }

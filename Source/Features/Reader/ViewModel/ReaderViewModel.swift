@@ -52,6 +52,11 @@ class ReaderViewModel: ViewModelBase {
     var windowTitle: String = ""
     var windowSubtitle: String = ""
 
+    enum ReaderPresentationResetKind {
+        case clearUI
+        case fullReset
+    }
+
     /// Called when content changes — UI should update text view
     var onContentChanged: ((BookContent) -> Void)?
     /// Called when page should scroll to top
@@ -64,6 +69,8 @@ class ReaderViewModel: ViewModelBase {
     var onPayloadChanged: ((ContentRenderPayload) -> Void)?
     /// Called when navigation limits/page/part update
     var onNavigationLimitsChanged: (() -> Void)?
+    /// Called when lifecycle mutation requires clearing or resetting macOS reader UI
+    var onPresentationReset: ((ReaderPresentationResetKind) -> Void)?
     #endif
 
     // MARK: - iOS-Only State
@@ -171,13 +178,19 @@ class ReaderViewModel: ViewModelBase {
         setupNotificationObservers()
     }
 
-    // MARK: - Override
+    // MARK: - Book ID Migration
 
-    override func migrateBookId(from oldId: Int, to newId: Int) {
+    func migrateBookId(from oldId: Int, to newId: Int) {
         guard let current = currentBook, current.id == oldId else { return }
         guard let newBookData = LibraryDataManager.shared.booksById[newId] else { return }
 
         currentBook = newBookData
+        #if os(iOS)
+        bookAnnotationsViewModel.bookId = newId
+        Task { [weak self] in
+            await self?.bookAnnotationsViewModel.loadBookAnnotations(bookId: newId)
+        }
+        #endif
         BookPageCache.shared.remove(bookId: oldId)
         BookPageCache.shared.remove(bookId: newId)
         BookConnection.invalidateTOC(for: oldId)
@@ -186,7 +199,7 @@ class ReaderViewModel: ViewModelBase {
         BookConnection.totalPartsCache.removeObject(forKey: NSString(string: String(newId)))
 
         do {
-            try bookConnection.connect(archive: newBookData.archive)
+            try bookConnection.connect(archive: newBookData.archive, force: true)
         } catch {
             Logger.reader.error("Failed to reconnect after migrateBookId: \(error.localizedDescription, privacy: .public)")
         }
