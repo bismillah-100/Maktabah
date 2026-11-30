@@ -390,31 +390,157 @@ extension ResultsHandler {
     }
 
     func migrateBookId(from oldId: Int, to newId: Int) throws -> [SyncResult] {
-        guard let db else { return [] }
-        let now = Int64(Date().timeIntervalSince1970)
+        let token = try migrateBookIdLocally(from: oldId, to: newId)
+        recordPostCommitPendingSync(for: token)
+        return token.migratedResults
+    }
 
-        var updatedResults: [SyncResult] = []
+    func migrateBookIdLocally(from oldId: Int, to newId: Int) throws -> ResultsMigrationRollback {
+        guard let db, oldId != newId else {
+            return ResultsMigrationRollback(
+                oldId: oldId,
+                newId: newId,
+                previousOldRows: [],
+                previousConflictingTargetRows: [],
+                deletedCkIds: [],
+                migratedResults: []
+            )
+        }
+        var state = ResultMigrationState(now: Int64(Date().timeIntervalSince1970))
+
         try transaction {
             let oldRows = try fetchSyncResults(whereClause: "WHERE \(colBkId) = ?", parameters: [oldId])
             guard !oldRows.isEmpty else { return }
+            state.previousOldRows = oldRows
 
             for oldRow in oldRows {
                 guard let oldRowId = oldRow.id else { continue }
-
-                let conflict = try findConflict(db: db, oldRow: oldRow, newId: newId)
-                let reloaded: SyncResult?
-                if let existing = conflict {
-                    reloaded = try mergeConflictingResult(oldRow: oldRow, oldRowId: oldRowId, existing: existing, now: now)
-                } else {
-                    reloaded = try updateMigratedResult(oldRowId: oldRowId, newId: newId, now: now)
-                }
-
-                if let reloaded {
-                    updatedResults.append(reloaded)
+                if let reloaded = try migrateSingleResultRow(
+                    db: db,
+                    oldRow: oldRow,
+                    oldRowId: oldRowId,
+                    newId: newId,
+                    state: &state
+                ) {
+                    state.updatedResults.append(reloaded)
                 }
             }
         }
-        return updatedResults
+
+        return ResultsMigrationRollback(
+            oldId: oldId,
+            newId: newId,
+            previousOldRows: state.previousOldRows,
+            previousConflictingTargetRows: Array(state.previousConflictsById.values),
+            deletedCkIds: state.deletedCkIds,
+            migratedResults: state.updatedResults
+        )
+    }
+
+    private struct ResultMigrationState {
+        let now: Int64
+        var previousOldRows: [SyncResult] = []
+        var previousConflictsById: [Int64: SyncResult] = [:]
+        var deletedCkIds: [String] = []
+        var updatedResults: [SyncResult] = []
+    }
+
+    private func migrateSingleResultRow(
+        db: SQLiteDatabase,
+        oldRow: SyncResult,
+        oldRowId: Int64,
+        newId: Int,
+        state: inout ResultMigrationState
+    ) throws -> SyncResult? {
+        if let existing = try findConflict(db: db, oldRow: oldRow, newId: newId) {
+            if state.previousConflictsById[existing.id] == nil,
+               let snapshot = try reloadSyncResult(id: existing.id)
+            {
+                state.previousConflictsById[existing.id] = snapshot
+            }
+            if let oldCkId = oldRow.ckRecordId {
+                state.deletedCkIds.append(oldCkId)
+            }
+            return try mergeConflictingResult(
+                oldRow: oldRow,
+                oldRowId: oldRowId,
+                existing: existing,
+                now: state.now,
+                trackPending: false
+            )
+        }
+        return try updateMigratedResult(
+            oldRowId: oldRowId,
+            newId: newId,
+            now: state.now,
+            trackPending: false
+        )
+    }
+
+    func rollbackBookIdMigration(_ token: ResultsMigrationRollback) throws {
+        guard token.didMutate, db != nil else { return }
+
+        try transaction {
+            let oldRowIds = token.previousOldRows.compactMap(\.id)
+            if !oldRowIds.isEmpty {
+                let placeholders = String(repeating: "?,", count: oldRowIds.count).dropLast()
+                try exec("DELETE FROM \(resultsTable) WHERE \(colId) IN (\(placeholders));", parameters: oldRowIds)
+            }
+
+            let restoreSQL = """
+            INSERT OR REPLACE INTO \(resultsTable) (
+                \(allResultsColumns)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """
+
+            for targetRow in token.previousConflictingTargetRows {
+                guard let rowId = targetRow.id else { continue }
+                try exec(restoreSQL, parameters: [
+                    rowId,
+                    targetRow.folderId ?? NSNull(),
+                    targetRow.name,
+                    targetRow.query,
+                    targetRow.archive,
+                    targetRow.bkId,
+                    targetRow.contentId,
+                    targetRow.ckRecordId ?? NSNull(),
+                    targetRow.lastModified ?? NSNull(),
+                    targetRow.folderCkRecordId ?? NSNull(),
+                    targetRow.searchMode,
+                    targetRow.nearDistance,
+                ])
+            }
+
+            for oldRow in token.previousOldRows {
+                guard let rowId = oldRow.id else { continue }
+                try exec(restoreSQL, parameters: [
+                    rowId,
+                    oldRow.folderId ?? NSNull(),
+                    oldRow.name,
+                    oldRow.query,
+                    oldRow.archive,
+                    oldRow.bkId,
+                    oldRow.contentId,
+                    oldRow.ckRecordId ?? NSNull(),
+                    oldRow.lastModified ?? NSNull(),
+                    oldRow.folderCkRecordId ?? NSNull(),
+                    oldRow.searchMode,
+                    oldRow.nearDistance,
+                ])
+            }
+        }
+    }
+
+    func recordPostCommitPendingSync(for token: ResultsMigrationRollback) {
+        guard token.didMutate else { return }
+        for ckId in token.deletedCkIds {
+            try? addPendingSync(ckRecordId: ckId, operation: "delete")
+        }
+        for res in token.migratedResults {
+            if let ckId = res.ckRecordId {
+                try? addPendingSync(ckRecordId: ckId, operation: "upload")
+            }
+        }
     }
 
     private struct ConflictRow {
@@ -443,7 +569,8 @@ extension ResultsHandler {
         oldRow: SyncResult,
         oldRowId: Int64,
         existing: ConflictRow,
-        now: Int64
+        now: Int64,
+        trackPending: Bool = true
     ) throws -> SyncResult? {
         let oldCids = Set(oldRow.contentId.components(separatedBy: ",").filter { !$0.isEmpty })
         let existingCids = Set(existing.contentId.components(separatedBy: ",").filter { !$0.isEmpty })
@@ -453,11 +580,11 @@ extension ResultsHandler {
         try exec(updateExistingSql, parameters: [mergedCids, now, existing.id])
         try exec("DELETE FROM \(resultsTable) WHERE \(colId) = ?", parameters: [oldRowId])
 
-        if let oldCkId = oldRow.ckRecordId {
+        if trackPending, let oldCkId = oldRow.ckRecordId {
             try addPendingSync(ckRecordId: oldCkId, operation: "delete")
         }
         guard let reloaded = try reloadSyncResult(id: existing.id) else { return nil }
-        if let ckId = reloaded.ckRecordId {
+        if trackPending, let ckId = reloaded.ckRecordId {
             try addPendingSync(ckRecordId: ckId, operation: "upload")
         }
         return reloaded
@@ -466,13 +593,14 @@ extension ResultsHandler {
     private func updateMigratedResult(
         oldRowId: Int64,
         newId: Int,
-        now: Int64
+        now: Int64,
+        trackPending: Bool = true
     ) throws -> SyncResult? {
         let updateSql = "UPDATE \(resultsTable) SET \(colBkId) = ?, \(colResLastModified) = ? WHERE \(colId) = ?"
         try exec(updateSql, parameters: [newId, now, oldRowId])
 
         guard let reloaded = try reloadSyncResult(id: oldRowId) else { return nil }
-        if let ckId = reloaded.ckRecordId {
+        if trackPending, let ckId = reloaded.ckRecordId {
             try addPendingSync(ckRecordId: ckId, operation: "upload")
         }
         return reloaded

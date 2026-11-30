@@ -7,26 +7,29 @@
 
 import Foundation
 import OSLog
-import Synchronization
 
-final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
+final class HistoryDatabaseManager: SyncPendingManaging, @unchecked Sendable {
     static let shared = HistoryDatabaseManager()
 
-    private struct State: Sendable {
-        var db: SQLiteDatabase?
-        var syncPendingStore: SyncPendingStore?
+    private let configProvider: any ConfigurationProviding
+    private let dbLock = NSRecursiveLock()
+    private var _database: SQLiteDatabase?
+    private var _syncPendingStore: SyncPendingStore?
+    private var orderMigrationEpoch: UInt64 = 0
+
+    var database: SQLiteDatabase? {
+        withDatabaseLock { _database }
     }
 
-    private let state = Mutex(State())
-
     private var _db: SQLiteDatabase? {
-        state.withLock { $0.db }
+        _database
     }
 
     var syncPendingStore: SyncPendingStore? {
-        state.withLock { $0.syncPendingStore }
+        withDatabaseLock { _syncPendingStore }
     }
 
+    /// Async-only serial queue for fire-and-forget writes (never call `.sync` on this queue to avoid lock inversion with `dbLock`).
     private let writeQueue = DispatchQueue(label: "org.maktabah.history.writeQueue", qos: .utility)
 
     /// Legacy UserDefaults keys — used only for migration
@@ -35,43 +38,44 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
     private let legacyPendingDeletesKey = "HistoryPendingDeletes"
     private let migrationFlag = "HistoryVM_SQLiteMigrated"
 
-    private init() {
+    init(configProvider: any ConfigurationProviding = LiveConfigurationProvider()) {
+        self.configProvider = configProvider
         setupDatabase()
     }
 
+    func withDatabaseLock<T>(_ work: () throws -> T) rethrows -> T {
+        dbLock.lock()
+        defer { dbLock.unlock() }
+        return try work()
+    }
+
     func disconnect() {
-        writeQueue.sync {
-            state.withLock { s in
-                s.db?.checkpoint()
-                s.db = nil
-                s.syncPendingStore = nil
-            }
+        withDatabaseLock {
+            _database?.checkpoint()
+            _database = nil
+            _syncPendingStore = nil
         }
     }
 
     func setupDatabase() {
-        guard let folderURL = AppConfig.folder(for: AppConfig.annotationsAndResultsFolder) else {
+        guard let url = configProvider.current.historyDatabaseURL else {
             Logger.history.error("HistoryDatabaseManager: No folder URL available for History database")
             return
         }
 
+        let folderURL = url.deletingLastPathComponent()
         let fm = FileManager.default
         if !fm.fileExists(atPath: folderURL.path) {
             try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
         }
 
-        let url = folderURL.appendingPathComponent("History.sqlite")
-
-        writeQueue.sync {
+        withDatabaseLock {
             do {
                 let db = try SQLiteDatabase(path: url.path)
                 db.enableWALMode()
                 db.checkpoint() // Ensure WAL is committed and truncated
-                let store = SyncPendingStore(database: db)
-                state.withLock { s in
-                    s.db = db
-                    s.syncPendingStore = store
-                }
+                _database = db
+                _syncPendingStore = SyncPendingStore(database: db)
                 try createTables()
             } catch {
                 Logger.history.error("HistoryDatabaseManager: Failed to setup database: \(error.localizedDescription, privacy: .public)")
@@ -117,18 +121,22 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
     }
 
     func replaceHistoryOrder(_ order: [Int]) throws {
-        try exec("DELETE FROM history_order;")
-        for (position, bookId) in order.enumerated() {
-            try exec("INSERT INTO history_order (position, book_id) VALUES (?, ?);", parameters: [position, bookId])
+        try withDatabaseLock {
+            try exec("DELETE FROM history_order;")
+            for (position, bookId) in order.enumerated() {
+                try exec("INSERT INTO history_order (position, book_id) VALUES (?, ?);", parameters: [position, bookId])
+            }
         }
     }
 
     func transaction(_ block: () throws -> Void) throws {
-        guard let _db else {
-            Logger.history.warning("HistoryDatabaseManager: transaction skipped because database is disconnected")
-            return
+        try withDatabaseLock {
+            guard let _db else {
+                Logger.history.warning("HistoryDatabaseManager: transaction skipped because database is disconnected")
+                return
+            }
+            try _db.transaction(block)
         }
-        try _db.transaction(block)
     }
 
     // MARK: - Core CRUD
@@ -145,10 +153,11 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
     }
 
     func upsertEntries(_ entries: [ReadingEntry], trackPending: Bool = true) throws {
-        guard let _db, !entries.isEmpty else { return }
+        guard !entries.isEmpty else { return }
         let chunkSize = 50 // SQLite max params is 999. We have 8 params per entry. 50 * 8 = 400.
 
         try transaction {
+            guard let _db else { return }
             for chunk in entries.chunked(into: chunkSize) {
                 let placeholders = String(repeating: "(?, ?, ?, ?, ?, ?, ?, ?),", count: chunk.count).dropLast()
                 let sql = "INSERT OR REPLACE INTO reading_entries (book_id, last_content_id, last_opened_at, favorited_at, position_updated_at, updated_at, is_favorite, ck_record_id) VALUES " + String(placeholders) + ";"
@@ -175,8 +184,9 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
     }
 
     func deleteEntries(bookIds: [Int], trackPending: Bool = true) throws {
-        guard let _db, !bookIds.isEmpty else { return }
+        guard !bookIds.isEmpty else { return }
         try transaction {
+            guard let _db else { return }
             for chunk in bookIds.chunked(into: 500) {
                 let placeholders = String(repeating: "?,", count: chunk.count).dropLast()
 
@@ -201,7 +211,7 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
         }
     }
 
-    private func entryParams(_ entry: ReadingEntry) -> [Any] {
+    func entryParams(_ entry: ReadingEntry) -> [Any] {
         [
             entry.bookId,
             entry.lastContentId as Any? ?? NSNull(),
@@ -214,6 +224,10 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
         ]
     }
 
+    func bumpOrderMigrationEpochLocked() {
+        orderMigrationEpoch &+= 1
+    }
+
     func saveHistoryOrder(_ order: [Int]) {
         do {
             try transaction {
@@ -221,6 +235,23 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
             }
         } catch {
             Logger.history.error("HistoryDatabaseManager: saveHistoryOrder failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func saveHistoryOrderAsync(_ order: [Int]) {
+        let capturedEpoch = withDatabaseLock { orderMigrationEpoch }
+        writeQueue.async { [weak self] in
+            guard let self else { return }
+            withDatabaseLock {
+                guard orderMigrationEpoch == capturedEpoch else { return }
+                do {
+                    try transaction {
+                        try replaceHistoryOrder(order)
+                    }
+                } catch {
+                    Logger.history.error("HistoryDatabaseManager: saveHistoryOrderAsync failed: \(error.localizedDescription, privacy: .public)")
+                }
+            }
         }
     }
 
@@ -248,49 +279,56 @@ final class HistoryDatabaseManager: SyncPendingManaging, Sendable {
     // MARK: - Load from Database
 
     func fetchEntries(byCkRecordIds ids: [String]) -> [ReadingEntry] {
-        guard let _db, !ids.isEmpty else { return [] }
-        var entries: [ReadingEntry] = []
-        for chunk in ids.chunked(into: 500) {
-            let placeholders = String(repeating: "?,", count: chunk.count).dropLast()
-            let sql = "SELECT book_id, last_content_id, last_opened_at, favorited_at, position_updated_at, updated_at, is_favorite, ck_record_id FROM reading_entries WHERE ck_record_id IN (\(placeholders));"
-            if let rows = try? _db.fetch(query: sql, parameters: chunk, mapping: ReadingEntry.init(row:)) {
-                entries.append(contentsOf: rows)
+        guard !ids.isEmpty else { return [] }
+        return withDatabaseLock {
+            guard let _db else { return [] }
+            var entries: [ReadingEntry] = []
+            for chunk in ids.chunked(into: 500) {
+                let placeholders = String(repeating: "?,", count: chunk.count).dropLast()
+                let sql = "SELECT book_id, last_content_id, last_opened_at, favorited_at, position_updated_at, updated_at, is_favorite, ck_record_id FROM reading_entries WHERE ck_record_id IN (\(placeholders));"
+                if let rows = try? _db.fetch(query: sql, parameters: chunk, mapping: ReadingEntry.init(row:)) {
+                    entries.append(contentsOf: rows)
+                }
             }
+            return entries
         }
-        return entries
     }
 
     func loadFromDatabase() -> (entries: [ReadingEntry], historyOrder: [Int]) {
-        guard let _db else { return ([], []) }
+        withDatabaseLock {
+            guard let _db else { return ([], []) }
 
-        let sql = "SELECT book_id, last_content_id, last_opened_at, favorited_at, position_updated_at, updated_at, is_favorite, ck_record_id FROM reading_entries;"
-        let entries = (try? _db.fetch(query: sql, mapping: ReadingEntry.init(row:))) ?? []
+            let sql = "SELECT book_id, last_content_id, last_opened_at, favorited_at, position_updated_at, updated_at, is_favorite, ck_record_id FROM reading_entries;"
+            let entries = (try? _db.fetch(query: sql, mapping: ReadingEntry.init(row:))) ?? []
 
-        let order = (try? _db.fetch(query: "SELECT book_id FROM history_order ORDER BY position;") { row -> Int in
-            row.int(at: 0)
-        }) ?? []
+            let order = (try? _db.fetch(query: "SELECT book_id FROM history_order ORDER BY position;") { row -> Int in
+                row.int(at: 0)
+            }) ?? []
 
-        return (entries, order)
+            return (entries, order)
+        }
     }
 
     // MARK: - Migration: UserDefaults → SQLite
 
     func migrateFromUserDefaultsIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: migrationFlag) else { return }
-        guard _db != nil else { return }
+        withDatabaseLock {
+            guard !UserDefaults.standard.bool(forKey: migrationFlag) else { return }
+            guard _db != nil else { return }
 
-        guard migrateStoredReadingEntries() else { return }
+            guard migrateStoredReadingEntries() else { return }
 
-        migratePendingSyncList(key: legacyPendingUploadsKey, operation: "upload")
-        migratePendingSyncList(key: legacyPendingDeletesKey, operation: "delete")
+            migratePendingSyncList(key: legacyPendingUploadsKey, operation: "upload")
+            migratePendingSyncList(key: legacyPendingDeletesKey, operation: "delete")
 
-        // Mark migrated and delete old UserDefaults data
-        UserDefaults.standard.set(true, forKey: migrationFlag)
-        UserDefaults.standard.removeObject(forKey: legacyStorageKey)
-        UserDefaults.standard.removeObject(forKey: legacyPendingUploadsKey)
-        UserDefaults.standard.removeObject(forKey: legacyPendingDeletesKey)
+            // Mark migrated and delete old UserDefaults data
+            UserDefaults.standard.set(true, forKey: migrationFlag)
+            UserDefaults.standard.removeObject(forKey: legacyStorageKey)
+            UserDefaults.standard.removeObject(forKey: legacyPendingUploadsKey)
+            UserDefaults.standard.removeObject(forKey: legacyPendingDeletesKey)
 
-        Logger.history.debug("HistoryDatabaseManager: Successfully migrated from UserDefaults to SQLite")
+            Logger.history.debug("HistoryDatabaseManager: Successfully migrated from UserDefaults to SQLite")
+        }
     }
 
     private func migrateStoredReadingEntries() -> Bool {
