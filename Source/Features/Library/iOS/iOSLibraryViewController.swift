@@ -138,7 +138,7 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
         }
 
         let isDownloaded = viewModel.isBookDownloaded(book)
-        let isCustomBook = LibraryDataManager.shouldRemoveBook(id: book.id)
+        let isCustomBook = CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
         let mainAction: UIAction? = if AppConfig.isUsingBundleMode {
             if isDownloaded || isCustomBook {
                 UIAction(

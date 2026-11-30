@@ -76,18 +76,18 @@ final class SettingsViewModel {
         autoCheckAppUpdates = UserDefaults.standard.autoCheckAppUpdates
         #endif
         checkBundledData()
-        hasPendingVacuum = BookArchiveIntegrator.shared.hasPendingVacuum
+        hasPendingVacuum = BookMutationEngine.shared.hasPendingVacuum
         enableAutoCoreVersionCheck = UserDefaults.standard.enableAutoCoreVersionCheck
     }
 
     func runVacuum() {
         isVacuuming = true
         Task.detached(priority: .userInitiated) {
-            BookArchiveIntegrator.shared.vacuumPendingArchives()
+            await BookMutationEngine.shared.vacuumPendingArchives()
             await MainActor.run {
                 self.isVacuuming = false
                 // Re-check pending vacuum status to update UI
-                self.hasPendingVacuum = BookArchiveIntegrator.shared.hasPendingVacuum
+                self.hasPendingVacuum = BookMutationEngine.shared.hasPendingVacuum
                 self.refreshPaths()
             }
         }
@@ -114,11 +114,15 @@ final class SettingsViewModel {
         let url = URL(fileURLWithPath: path)
         let fm = FileManager.default
 
+        BookCacheCoordinator.shared.closeAllArchiveConnections()
+
         do {
             let items = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
             for item in items {
                 try fm.removeItem(at: item)
             }
+            BookCacheCoordinator.shared.invalidateSynchronously(plan: .fullReset)
+            BookLifecycleBus.shared.emit(.bundledDataCleaned)
             refreshPaths()
         } catch {
             Logger.reader.error("Failed to cleanup bundled data: \(error.localizedDescription, privacy: .public)")

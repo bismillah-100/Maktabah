@@ -489,16 +489,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         showOfflineImportWindow()
     }
 
+    private weak var offlineImportWindow: NSWindow?
+
     private func showOfflineImportWindow() {
-        let contentView = OfflineImportFormView(onImport: { [weak self]
-            (url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?) async in
-                guard let self else { return }
-                await performCustomImport(
-                    url: url,
-                    metadata: metadata,
-                    authorRow: authorRow
+        let contentView = OfflineImportFormView { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success:
+                offlineImportWindow?.close()
+                offlineImportWindow = nil
+                ReusableFunc.showAlert(
+                    title: String(localized: .Library.importSuccess),
+                    message: String(localized: .Library.importSuccessDesc)
                 )
-        })
+            case let .failure(error):
+                ReusableFunc.showAlert(
+                    title: String(localized: .Library.importError),
+                    message: error.localizedDescription
+                )
+                Logger.library.error("[Offline Import] Failed to import book: \(error.localizedDescription, privacy: .public)")
+            }
+        }
 
         let hostingView = NSHostingView(rootView: contentView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 600)
@@ -509,37 +520,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             title: "Import Offline Book"
         )
 
-        window.titleVisibility = .hidden
-        window.makeKeyAndOrderFront(nil as Any?)
-    }
-
-    @MainActor
-    private func performCustomImport(
-        url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?
-    ) async {
-        do {
-            let result = try await BookUpdateManager
-                .shared.importOfflineUpdate(
-                    from: url,
-                    providedMetadata: metadata,
-                    authorRow: authorRow
-                )
-
-            try? await LibraryDataManager.shared.processBookUpdates([result])
-            BookUpdateManager.shared.integrateBooks(metadata: metadata)
-
-            ReusableFunc.showAlert(
-                title: String(localized: .Library.importSuccess),
-                message: String(localized: .Library.importSuccessDesc)
-            )
-        } catch {
-            ReusableFunc.showAlert(
-                title: String(localized: .Library.importError),
-                message: error.localizedDescription
-            )
-
-            Logger.library.error("[Offline Import] Failed to import book from \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
+        offlineImportWindow = window
     }
 
     fileprivate func buildMenu(_ title: String, image: String, representedObject: AppMode? = nil, keyEquivalent: String) -> NSMenuItem {

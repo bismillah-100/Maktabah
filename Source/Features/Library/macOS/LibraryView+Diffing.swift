@@ -261,7 +261,7 @@ extension LibraryViewManager {
             removeBookFromDisplayed(bookId: bookId)
             return
         }
-        if BookArchiveIntegrator.shared.isBookIntegrated(book) {
+        if IntegrationCache.shared.isBookIntegrated(book) {
             let query = viewModel.searchQuery.trimmingCharacters(in: .whitespaces)
             if !query.isEmpty {
                 let normalizedQuery = query.normalizeArabic()
@@ -446,14 +446,6 @@ extension LibraryViewManager {
         outlineView.endUpdates()
         isUpdatingOutline = false
         return true
-    }
-
-    func removeDeletedBooksRows(_ deletedBooks: [BooksData]) {
-        for book in deletedBooks {
-            if viewModel.showOnlyDownloaded || LibraryDataManager.shouldRemoveBook(id: book.id) {
-                removeBookFromDisplayed(bookId: book.id)
-            }
-        }
     }
 
     private func findParentCategory(ofBookId bookId: Int, in categories: [CategoryData]) -> CategoryData? {

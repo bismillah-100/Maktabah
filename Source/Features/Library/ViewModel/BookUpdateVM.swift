@@ -10,20 +10,27 @@ import Observation
 import OSLog
 import SwiftUI
 
+@MainActor
 @Observable
-final class BookUpdateViewModel: @unchecked Sendable {
+final class BookUpdateViewModel {
+    private let mutationEngine: any BookMutationExecuting
+
     var availableUpdates: [BookUpdateItem] = []
     var isLoadingList = false
     var isUpdating = false
     var progressMessage = ""
     var updateResults: [BookUpdateResult] = []
 
-    static let driveLink = "https://drive.google.com/uc?export=download&id="
+    init(mutationEngine: any BookMutationExecuting = BookMutationEngine.shared) {
+        self.mutationEngine = mutationEngine
+    }
 
-    static let mainCSVURL = URL(
+    nonisolated static let driveLink = "https://drive.google.com/uc?export=download&id="
+
+    nonisolated static let mainCSVURL = URL(
         string: driveLink + "1FYrscpCBIuIym2ZHB6QBwYfy9eswYDna"
     )!
-    static let authCSVURL = URL(
+    nonisolated static let authCSVURL = URL(
         string: driveLink + "1Aekhq21Ihsxr1sAhnJSxZxA59yCxmEmq"
     )!
 
@@ -135,7 +142,6 @@ final class BookUpdateViewModel: @unchecked Sendable {
         }
     }
 
-    @MainActor
     private func executeBookUpdates(selectedItems: [BookUpdateItem]) async {
         do {
             let authEntries = try await BookUpdateManager.shared.fetchAuthIndexEntriesIfNeeded(from: Self.authCSVURL)
@@ -154,12 +160,13 @@ final class BookUpdateViewModel: @unchecked Sendable {
 
             progressMessage = String(localized: .Library.downloadPhaseCompleted(stagedUpdates.count, selectedItems.count))
 
-            let results = await processStagedUpdates(
+            let receipts = await processStagedUpdates(
                 selectedContexts: selectedContexts, stagedUpdates: stagedUpdates, totalCount: selectedItems.count
             )
-            updateResults = results
+            updateResults = receipts.map(\.result)
 
-            try await LibraryDataManager.shared.processBookUpdates(results)
+            try await mutationEngine.finalizeBatchOnlineUpdates(receipts)
+
             refreshAvailableUpdatesState()
         } catch {
             progressMessage = "Error: \(error.localizedDescription)"
@@ -180,13 +187,12 @@ final class BookUpdateViewModel: @unchecked Sendable {
         }
     }
 
-    @MainActor
     private func processStagedUpdates(
         selectedContexts: [SelectedBookContext],
         stagedUpdates: [Int: BookUpdateManager.StagedBookUpdate],
         totalCount: Int
-    ) async -> [BookUpdateResult] {
-        var results: [BookUpdateResult] = []
+    ) async -> [StagedOnlineApplyReceipt] {
+        var receipts: [StagedOnlineApplyReceipt] = []
         var completedCount = 0
         var processingCount = 0
 
@@ -197,26 +203,25 @@ final class BookUpdateViewModel: @unchecked Sendable {
             processingCount += 1
             progressMessage = String(localized: .Library.processingBook(context.item.bookName, processingCount, totalCount))
 
-            if let result = await applySingleStagedUpdate(context: context, stagedUpdate: stagedUpdate) {
-                results.append(result)
-                if result.action == .inserted || result.action == .updated {
+            if let receipt = await applySingleStagedUpdate(context: context, stagedUpdate: stagedUpdate) {
+                receipts.append(receipt)
+                if receipt.result.action == .inserted || receipt.result.action == .updated {
                     completedCount += 1
                 }
             }
         }
 
         progressMessage = String(localized: .Library.completedBooksUpdated(completedCount, totalCount))
-        return results
+        return receipts
     }
 
-    @MainActor
     private func applySingleStagedUpdate(
         context: SelectedBookContext,
         stagedUpdate: BookUpdateManager.StagedBookUpdate
-    ) async -> BookUpdateResult? {
+    ) async -> StagedOnlineApplyReceipt? {
         do {
-            let result = try await BookUpdateManager.shared.applyStagedBookUpdate(stagedUpdate)
-            switch result.action {
+            let receipt = try await mutationEngine.applyStagedOnlineUpdate(stagedUpdate)
+            switch receipt.result.action {
             case .inserted, .updated:
                 context.item.currentVersion = context.item.newVersion
                 context.item.isSelected = false
@@ -224,7 +229,7 @@ final class BookUpdateViewModel: @unchecked Sendable {
             case .skipped:
                 context.item.status = .skipped
             }
-            return result
+            return receipt
         } catch {
             context.item.status = .failed(error.localizedDescription)
             refreshAvailableUpdatesState()
@@ -239,18 +244,17 @@ final class BookUpdateViewModel: @unchecked Sendable {
         let entry: BookIndexEntry
     }
 
-    private struct DownloadTaskInput {
+    private struct DownloadTaskInput: Sendable {
         let index: Int
         let entry: BookIndexEntry
     }
 
-    private struct DownloadTaskOutput {
+    private struct DownloadTaskOutput: Sendable {
         let index: Int
         let stagedUpdate: BookUpdateManager.StagedBookUpdate?
         let error: Error?
     }
 
-    @MainActor
     private func downloadSelectedBooksInParallel(
         selectedContexts: [SelectedBookContext],
         authIndexMap: [Int: AuthIndexEntry],
@@ -270,13 +274,13 @@ final class BookUpdateViewModel: @unchecked Sendable {
             await withTaskGroup(of: DownloadTaskOutput.self) { group in
                 for taskInput in chunk {
                     group.addTask {
-                        await self.stageSingleBookDownload(input: taskInput, authIndexMap: authIndexMap)
+                        await Self.stageSingleBookDownload(input: taskInput, authIndexMap: authIndexMap)
                     }
                 }
 
                 for await output in group {
                     completedDownloads += 1
-                    self.processDownloadOutput(
+                    processDownloadOutput(
                         output,
                         selectedContexts: selectedContexts,
                         stagedUpdates: &stagedUpdates
@@ -290,7 +294,7 @@ final class BookUpdateViewModel: @unchecked Sendable {
         return stagedUpdates
     }
 
-    private func stageSingleBookDownload(
+    private nonisolated static func stageSingleBookDownload(
         input: DownloadTaskInput,
         authIndexMap: [Int: AuthIndexEntry]
     ) async -> DownloadTaskOutput {
@@ -305,7 +309,6 @@ final class BookUpdateViewModel: @unchecked Sendable {
         }
     }
 
-    @MainActor
     private func processDownloadOutput(
         _ output: DownloadTaskOutput,
         selectedContexts: [SelectedBookContext],
