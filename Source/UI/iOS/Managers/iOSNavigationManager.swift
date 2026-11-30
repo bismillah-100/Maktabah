@@ -41,63 +41,70 @@ class iOSNavigationManager {
     var activeTabId: UUID?
     var showingTabsList: Bool = false
 
-    private var observerTokens: [NotificationToken] = []
+    private var lifecycleSubscription: LifecycleSubscription?
 
     init() {
         setupObservers()
     }
 
-    deinit {
-        NotificationCenter.default.removeObserver(self)
+    private func setupObservers() {
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+            self?.handleBookLifecycleEvent(event)
+        }
     }
 
-    private func setupObservers() {
-        observerTokens.append(
-            NotificationToken(
-                token: NotificationCenter.default.addObserver(
-                    forName: .bookIntegrated,
-                    object: nil,
-                    queue: .main
-                ) { [weak self] notification in
-                    guard let bookId = notification.object as? Int else {
-                        return
-                    }
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        handleBookIntegrationChanged(bookId: bookId)
-                    }
-                }
-            )
-        )
+    private func handleDeletedBooks(_ bookIds: Set<Int>, removedFromCatalog: Set<Int>) {
+        let ldm = LibraryDataManager.shared
+        let tabsToClose = openTabs.filter { tab in
+            guard bookIds.contains(tab.book.id) else { return false }
+            return removedFromCatalog.contains(tab.book.id)
+                || (AppConfig.isUsingBundleMode && !IntegrationCache.shared.isBookIntegrated(tab.book))
+                || ldm.booksById[tab.book.id] == nil
+        }
+        for tab in tabsToClose {
+            closeTab(id: tab.id)
+        }
+        if let infoBook = selectedBookForInfo, bookIds.contains(infoBook.id) {
+            let infoBookGone = removedFromCatalog.contains(infoBook.id)
+                || (AppConfig.isUsingBundleMode && !IntegrationCache.shared.isBookIntegrated(infoBook))
+                || ldm.booksById[infoBook.id] == nil
+            if infoBookGone {
+                selectedBookForInfo = nil
+            }
+        }
+    }
 
-        observerTokens.append(
-            NotificationToken(
-                token: NotificationCenter.default.addObserver(
-                    forName: .libraryFolderChanged,
-                    object: nil,
-                    queue: .main
-                ) { [weak self] _ in
-                    Task { @MainActor [weak self] in
-                        self?.clearAllTabs()
-                    }
-                }
-            )
-        )
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .deleted(bookIds, _, removedFromCatalog):
+            handleDeletedBooks(bookIds, removedFromCatalog: removedFromCatalog)
 
-        observerTokens.append(
-            NotificationToken(
-                token: NotificationCenter.default.addObserver(
-                    forName: .bookIdMigrated,
-                    object: nil,
-                    queue: .main
-                ) { [weak self] notification in
-                    guard let migration = notification.bookIdMigration else { return }
-                    Task { @MainActor [weak self] in
-                        self?.handleBookIdMigrated(oldId: migration.oldId, newId: migration.newId)
+        case let .updated(bookIds, _, _), let .integrated(bookIds, _, _):
+            let ldm = LibraryDataManager.shared
+            for i in 0 ..< openTabs.count where bookIds.contains(openTabs[i].book.id) {
+                if let freshBook = ldm.booksById[openTabs[i].book.id] {
+                    let oldTab = openTabs[i]
+                    openTabs[i] = ReaderTab(
+                        id: oldTab.id,
+                        book: freshBook,
+                        initialContentId: oldTab.initialContentId,
+                        viewModel: oldTab.viewModel
+                    )
+                    if selectedBook?.id == freshBook.id {
+                        selectedBook = freshBook
+                    }
+                    if selectedBookForInfo?.id == freshBook.id {
+                        selectedBookForInfo = freshBook
                     }
                 }
-            )
-        )
+            }
+
+        case let .idChanged(oldId, newId, _, _):
+            handleBookIdMigrated(oldId: oldId, newId: newId)
+
+        case .libraryFolderChanged, .bundledDataCleaned:
+            clearAllTabs(persistActiveState: false)
+        }
     }
 
     private func handleBookIdMigrated(oldId: Int, newId: Int) {
@@ -112,22 +119,13 @@ class iOSNavigationManager {
                 initialContentId: oldTab.initialContentId,
                 viewModel: oldTab.viewModel
             )
-            openTabs[i].viewModel.currentBook = newBookData
         }
 
         if selectedBook?.id == oldId {
             selectedBook = newBookData
         }
-    }
-
-    private func handleBookIntegrationChanged(bookId: Int) {
-        // If a book is no longer integrated, close its tab
-        let tabsToClose = openTabs.filter { tab in
-            tab.book.id == bookId && !IntegrationCache.shared.isBookIntegrated(tab.book)
-        }
-
-        for tab in tabsToClose {
-            closeTab(id: tab.id)
+        if selectedBookForInfo?.id == oldId {
+            selectedBookForInfo = newBookData
         }
     }
 
@@ -171,14 +169,18 @@ class iOSNavigationManager {
         }
     }
 
-    func clearAllTabs() {
-        for tab in openTabs where activeTabId == tab.id {
-            tab.viewModel.saveCurrentState()
+    func clearAllTabs(persistActiveState: Bool = true) {
+        if persistActiveState {
+            for tab in openTabs where activeTabId == tab.id {
+                tab.viewModel.saveCurrentState()
+            }
         }
         openTabs.removeAll()
         activeTabId = nil
         selectedBook = nil
+        selectedBookForInfo = nil
         selectedContentId = nil
+        activeIntegrationStates.removeAll()
         showingTabsList = false
     }
 
@@ -235,7 +237,7 @@ class iOSNavigationManager {
 
         Task { [weak self] in
             do {
-                try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+                try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
                     onDownloadProgress: { written, total in
                         let writtenStr = written.formattedByteCount

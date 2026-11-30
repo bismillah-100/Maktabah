@@ -39,6 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     fileprivate weak var quranWindow: NSWindow?
     fileprivate weak var settingsWindow: NSWindow?
+    private var lifecycleSubscription: LifecycleSubscription?
 
     fileprivate var keyWindow: MainWindow? {
         NSApp.keyWindow as? MainWindow
@@ -58,6 +59,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var coreDownloadProgressState: CoreDownloadProgressState?
     var coreDownloadProgressView: CoreDownloadProgressView?
     var coreDownloader: CoreDatabaseDownloader?
+    
+    // BookUpdater Task
+    private var updateCheckDebounceTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -94,9 +98,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             activeDeepLinkTask = Task { @MainActor in
                 await handleDeepLink(deepLink)
             }
-        if !isTerminating, !windowControllers.isEmpty {
-            scheduleSessionSave()
-        }
         }
         isFinishedLaunching = true
         buildViewMenu()
@@ -125,13 +126,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Check for book updates in background (throttled 24h, low priority)
         checkBookUpdatesPeriodically()
 
-        NotificationCenter.default.addObserver(
-            forName: .booksChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.checkBookUpdatesPeriodically(force: true)
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+            switch event {
+            case .updated:
+                self?.schedulePeriodicUpdateCheck()
+            case let .integrated(_, _, insertedByCategory) where !insertedByCategory.isEmpty:
+                self?.schedulePeriodicUpdateCheck()
+            case let .deleted(_, _, removedFromCatalog) where !removedFromCatalog.isEmpty:
+                self?.schedulePeriodicUpdateCheck()
+            default:
+                break
             }
         }
     }
@@ -339,6 +343,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if mainWindowController?.window === window {
             mainWindowController = windowControllers.first
         }
+        if !isTerminating, !windowControllers.isEmpty {
+            scheduleSessionSave()
+        }
     }
 
     // MARK: - App Launch
@@ -485,6 +492,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    fileprivate func schedulePeriodicUpdateCheck() {
+        updateCheckDebounceTask?.cancel()
+        updateCheckDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.checkBookUpdatesPeriodically(force: true)
+        }
+    }
+
     @IBAction func importOfflineBook(_ sender: Any?) {
         showOfflineImportWindow()
     }
@@ -521,6 +537,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         offlineImportWindow = window
+        window.titleVisibility = .hidden
+        window.makeKeyAndOrderFront(nil as Any?)
     }
 
     fileprivate func buildMenu(_ title: String, image: String, representedObject: AppMode? = nil, keyEquivalent: String) -> NSMenuItem {
