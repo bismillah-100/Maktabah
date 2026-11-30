@@ -146,6 +146,16 @@ struct SearchTests {
 
         #expect(viewModel.isSearching == false)
     }
+
+    @Test("BookTableName mengekstrak dan memformat nama tabel secara konsisten")
+    func testBookTableNameHelpers() {
+        #expect(BookTableName.numericIdString(from: "5") == "5")
+        #expect(BookTableName.numericIdString(from: "b123") == "123")
+        #expect(BookTableName.bookId(from: "5") == 5)
+        #expect(BookTableName.bookId(from: "b123") == 123)
+        #expect(BookTableName.prefixedTableName(from: "5") == "b5")
+        #expect(BookTableName.prefixedTableName(from: "b123") == "b123")
+    }
 }
 
 /// Helper isolation wrapper untuk testing callback asynchronous
