@@ -8,6 +8,23 @@ import OSLog
 import SQLite3
 import Synchronization
 
+struct AnnotationMigrationRollback: Sendable {
+    struct PreviousAnnotationState: Sendable {
+        let id: Int64
+        let bkId: Int
+        let lastModified: Int64?
+    }
+
+    let oldId: Int
+    let newId: Int
+    let previousStates: [PreviousAnnotationState]
+    let migratedAnnotations: [Annotation]
+
+    var didMutate: Bool {
+        !previousStates.isEmpty
+    }
+}
+
 final class AnnotationRepository: SyncPendingManaging, Sendable {
     // MARK: - Table & Column Names
 
@@ -40,7 +57,7 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
 
     // MARK: - Singleton & Database
 
-    static let shared = AnnotationRepository()
+    static let shared = AnnotationRepository(onOpenError: defaultOpenErrorHandler)
 
     private struct State: Sendable {
         var db: SQLiteDatabase?
@@ -49,6 +66,7 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
     }
 
     private let state = Mutex(State())
+    private let onOpenError: (@Sendable (Error) -> Void)?
 
     var _db: SQLiteDatabase? {
         state.withLock { $0.db }
@@ -70,7 +88,16 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
         Int64(Date().timeIntervalSince1970)
     }
 
-    private init() {}
+    init(onOpenError: (@Sendable (Error) -> Void)? = nil) {
+        self.onOpenError = onOpenError
+    }
+
+    private static func defaultOpenErrorHandler(_ error: Error) {
+        ReusableFunc.showAlert(
+            title: "Error",
+            message: "Failed to open annotations database: \(error.localizedDescription)"
+        )
+    }
 
     // MARK: - Setup & Connection
 
@@ -108,7 +135,7 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
                     s.syncPendingStore = store
                 }
             } catch {
-                ReusableFunc.showAlert(title: "Error", message: "Failed to open annotations database: \(error.localizedDescription)")
+                onOpenError?(error)
             }
         }
     }
@@ -444,8 +471,23 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
     }
 
     func updateAnnotationsBookId(oldId: Int, newId: Int) throws -> [Annotation] {
-        guard let _db else { return [] }
+        let token = try migrateBookIdLocally(from: oldId, to: newId)
+        recordPostCommitPendingSync(for: token)
+        return token.migratedAnnotations
+    }
+
+    func migrateBookIdLocally(from oldId: Int, to newId: Int) throws -> AnnotationMigrationRollback {
+        guard let _db, oldId != newId else {
+            return AnnotationMigrationRollback(
+                oldId: oldId,
+                newId: newId,
+                previousStates: [],
+                migratedAnnotations: []
+            )
+        }
         var affectedAnnotations: [Annotation] = []
+        var previousStates: [AnnotationMigrationRollback.PreviousAnnotationState] = []
+        let updatedAt = now
 
         try transaction {
             let fetchSql = "SELECT * FROM \(annotationsTable) WHERE \(colAnnBkId) = ?;"
@@ -453,24 +495,58 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
 
             guard !affectedAnnotations.isEmpty else { return }
 
+            previousStates = affectedAnnotations.compactMap { ann in
+                guard let id = ann.id else { return nil }
+                return AnnotationMigrationRollback.PreviousAnnotationState(
+                    id: id,
+                    bkId: ann.bkId,
+                    lastModified: ann.lastModified
+                )
+            }
+
             let updateSql = "UPDATE \(annotationsTable) SET \(colAnnBkId) = ?, \(colAnnLastModified) = ? WHERE \(colAnnBkId) = ?;"
-            try _db.execute(query: updateSql, parameters: [newId, self.now, oldId])
+            try _db.execute(query: updateSql, parameters: [newId, updatedAt, oldId])
 
             let ids = affectedAnnotations.compactMap(\.id)
             let tagsMap = try self.fetchTagsForAnnotations(ids: ids)
 
             for i in 0 ..< affectedAnnotations.count {
                 var ann = affectedAnnotations[i]
-                if let ckId = ann.ckRecordId {
-                    try self.addPendingSync(ckRecordId: ckId, operation: "upload")
-                }
+                ann.bkId = newId
                 ann.tags = tagsMap[ann.id ?? -1] ?? []
-                ann.lastModified = self.now
+                ann.lastModified = updatedAt
                 affectedAnnotations[i] = ann
             }
         }
 
-        return affectedAnnotations
+        return AnnotationMigrationRollback(
+            oldId: oldId,
+            newId: newId,
+            previousStates: previousStates,
+            migratedAnnotations: affectedAnnotations
+        )
+    }
+
+    func rollbackBookIdMigration(_ token: AnnotationMigrationRollback) throws {
+        guard token.didMutate, let _db else { return }
+        try transaction {
+            let sql = "UPDATE \(annotationsTable) SET \(colAnnBkId) = ?, \(colAnnLastModified) = ? WHERE \(colAnnId) = ?;"
+            for prev in token.previousStates {
+                try _db.execute(
+                    query: sql,
+                    parameters: [prev.bkId, prev.lastModified ?? NSNull(), prev.id]
+                )
+            }
+        }
+    }
+
+    func recordPostCommitPendingSync(for token: AnnotationMigrationRollback) {
+        guard token.didMutate else { return }
+        for ann in token.migratedAnnotations {
+            if let ckId = ann.ckRecordId {
+                try? addPendingSync(ckRecordId: ckId, operation: "upload")
+            }
+        }
     }
 
     func nukeDatabase() throws {
