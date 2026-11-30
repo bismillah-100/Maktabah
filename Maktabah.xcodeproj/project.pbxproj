@@ -301,6 +301,9 @@
 		99C284B099C445D9B6E3F948 /* AnVC+Panel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00F222F577745268CA496C9 /* AnVC+Panel.swift */; };
 		9B3D18D5A5E65F0384493433 /* BookUpdateMgr+SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF12F3B64BA5BCD81051D4A /* BookUpdateMgr+SQLite.swift */; };
 		9F0065627B7E1290539A29ED /* FtsMigrationProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D47941A1D403C301B2748A /* FtsMigrationProgressView.swift */; };
+		A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
+		A10000042FA4990000000042 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
+		A10000042FA4990000000043 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
 		A3513533B33D584EB2EFFDEE /* BookUpdateMgr+Fetch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF895F9D92955AAAFEDAB0D /* BookUpdateMgr+Fetch.swift */; };
 		A783A35F341B56A6BE926352 /* String+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71100FB42F3F579689D3A60F /* String+Search.swift */; };
 		A7B0F617E4CA388C4EE8DB75 /* AnnotationWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3483C791C13A27953C13EFAC /* AnnotationWidget.swift */; };
@@ -1120,6 +1123,7 @@
 		90D47941A1D403C301B2748A /* FtsMigrationProgressView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FtsMigrationProgressView.swift; sourceTree = "<group>"; };
 		9CCE06036EE212C652A4D740 /* iOSHistoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iOSHistoryView.swift; sourceTree = "<group>"; };
 		9E4593850FE48263B93695A4 /* FtsMigrationManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FtsMigrationManager.swift; sourceTree = "<group>"; };
+		A10000042FA4990000000004 /* StorageConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageConfiguration.swift; sourceTree = "<group>"; };
 		A4921EC4B33C46338E59F39B /* AnVC+Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnVC+Search.swift"; sourceTree = "<group>"; };
 		A8FF608A87E78D4CD9F1AAFF /* HistorySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HistorySnapshot.swift; sourceTree = "<group>"; };
 		ACF12F3B64BA5BCD81051D4A /* BookUpdateMgr+SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookUpdateMgr+SQLite.swift"; sourceTree = "<group>"; };
@@ -1491,6 +1495,7 @@
 				4B4C97082F1EFC380051503E /* Database */,
 				CAF000700000000000000070 /* Models */,
 				4B65CCBE2EE0A1050085CEB4 /* SearchEngine */,
+				A10000082FA4990000000008 /* Storage */,
 				4B4C97132F1F031C0051503E /* TextProcessing */,
 				F3D02D422FE04D580054807F /* ViewModels */,
 			);
@@ -1660,6 +1665,14 @@
 				E1923F43A39FC3215FA65D4F /* History */,
 			);
 			path = Widget;
+			sourceTree = "<group>";
+		};
+		A10000082FA4990000000008 /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				A10000042FA4990000000004 /* StorageConfiguration.swift */,
+			);
+			path = Storage;
 			sourceTree = "<group>";
 		};
 		CAF000200000000000000020 /* Protocols */ = {
@@ -3149,6 +3162,7 @@
 				4BAB8A462F2867A200732FC9 /* TextViewState.swift in Sources */,
 				4BA393722EF1E6CD00736DFF /* DSFSearchField.swift in Sources */,
 				F30577972FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000042FA4990000000043 /* StorageConfiguration.swift in Sources */,
 				F3D33FEB3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B3202722EDB5E3D003B95D1 /* Navigation.swift in Sources */,
 				4B58EDCE2EE3DDEE00073495 /* ResultsViewModel.swift in Sources */,
@@ -3316,6 +3330,7 @@
 				4B7C90B72F83494200454BE1 /* LibraryViewManager.swift in Sources */,
 				F3D9CB203009BF7B00076C43 /* ZSTDContextWrapper.swift in Sources */,
 				F30577962FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000042FA4990000000042 /* StorageConfiguration.swift in Sources */,
 				F3D33FEC3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B7C90B82F83494200454BE1 /* StringExt.swift in Sources */,
 				F35A7BD22FE304E800355E70 /* BookAnnotationsViewModel.swift in Sources */,
@@ -3686,6 +3701,7 @@
 				F3A20B142FD2E8DF0023F561 /* iOSCoreUpdateProgressOverlayView.swift in Sources */,
 				F30577252FA46222005732C6 /* SearchEngine.swift in Sources */,
 				F30577952FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */,
 				F3D33FED3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				F31111992FC0A9C00024B638 /* iOSFolderSelectionGroup.swift in Sources */,
 				F38FF4362FA89EEE003E7B71 /* iOSReaderTabView.swift in Sources */,

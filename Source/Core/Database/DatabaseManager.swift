@@ -25,7 +25,10 @@ struct ShortsMapping: Sendable {
 
 /// DatabaseManager.swift
 final class DatabaseManager: Sendable {
-    static let shared: DatabaseManager = .init()
+    static let shared: DatabaseManager = .init(
+        configProvider: LiveConfigurationProvider(),
+        onSetupFailure: defaultSetupFailureHandler
+    )
 
     private struct DatabaseState: Sendable {
         var db: SQLiteDatabase?
@@ -35,6 +38,8 @@ final class DatabaseManager: Sendable {
     }
 
     private let state: Mutex<DatabaseState> = .init(DatabaseState())
+    private let configProvider: any ConfigurationProviding
+    private let onSetupFailure: (@Sendable () -> Void)?
 
     var db: SQLiteDatabase? {
         state.withLock { $0.db }
@@ -73,7 +78,12 @@ final class DatabaseManager: Sendable {
     private let colAuthInf = "inf"
     private let colAuthLng = "Lng"
 
-    private init() {
+    init(
+        configProvider: any ConfigurationProviding,
+        onSetupFailure: (@Sendable () -> Void)? = nil
+    ) {
+        self.configProvider = configProvider
+        self.onSetupFailure = onSetupFailure
         setupFolders()
     }
 
@@ -83,9 +93,11 @@ final class DatabaseManager: Sendable {
             s.dbSpecial = nil
         }
 
+        let config = configProvider.current
+
         // Database files path (main.sqlite, special.sqlite)
-        guard let mainPath = AppConfig.mainDatabasePath,
-              let specialPath = AppConfig.specialDatabasePath
+        guard let mainPath = config.mainDatabasePath,
+              let specialPath = config.specialDatabasePath
         else {
             Logger.db.error("databaseFilesPath is nil - database will not be initialized")
             return
@@ -127,19 +139,6 @@ final class DatabaseManager: Sendable {
         }
     }
 
-    /// Reopen database connections dan reset cache library
-    /// serta mengirim notifikasi.
-    func reloadConnectionAndLibrary() {
-        LibraryDataManager.shared.resetState()
-        DatabaseManager.shared.setupFolders()
-        TarjamahGlobalManager.shared.setupConnection()
-        BookPageCache.shared.removeAll()
-        NotificationCenter.default.post(
-            name: .libraryFolderChanged,
-            object: nil
-        )
-    }
-
     /// Read version from table 'v' in main.sqlite
     /// Returns nil if table doesn't exist or query fails
     func getLocalVersionDisplay() -> String? {
@@ -175,6 +174,15 @@ final class DatabaseManager: Sendable {
     }
 
     private func handleSetupError() {
+        guard let onSetupFailure else {
+            let dbPath = configProvider.current.databaseFilesPath ?? "N/A"
+            Logger.db.error("Database setup failed for \(dbPath, privacy: .public)")
+            return
+        }
+        onSetupFailure()
+    }
+
+    private static func defaultSetupFailureHandler() {
         AppConfig.resetCustomModeKey()
         if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
             return
@@ -283,13 +291,7 @@ final class DatabaseManager: Sendable {
         }
 
         let sql = "SELECT \(bookSelectColumns) FROM \(booksTableName) WHERE \(colBokId) = ? LIMIT 1"
-        let books = try db.fetch(query: sql, parameters: [bookId], mapping: parseBookData(from:))
-
-        if let book = books.first {
-            return book
-        } else {
-            throw NSError(domain: "Book not found", code: 1)
-        }
+        return try db.fetch(query: sql, parameters: [bookId], mapping: parseBookData(from:)).first
     }
 
     func fetchBooks(byIds bookIds: [Int]) throws -> [BooksData] {
@@ -405,8 +407,8 @@ final class DatabaseManager: Sendable {
         }
 
         let fm = FileManager.default
-        guard let archiveFile = AppConfig.archiveDatabasePath(archiveId: archiveId),
-              let ftsFtsFile = AppConfig.archiveFtsDatabasePath(archiveId: archiveId)
+        guard let archiveFile = configProvider.archiveDatabasePath(archiveId: archiveId),
+              let ftsFtsFile = configProvider.archiveFtsDatabasePath(archiveId: archiveId)
         else {
             return false
         }
@@ -422,6 +424,19 @@ final class DatabaseManager: Sendable {
     func invalidateArchiveCache(archiveId: Int) {
         state.withLock {
             _ = $0.archiveAvailabilityCache.removeValue(forKey: archiveId)
+        }
+    }
+
+    func invalidateShortCache(bookId: Int) {
+        state.withLock {
+            _ = $0.shortsCache.removeValue(forKey: String(bookId))
+        }
+    }
+
+    func invalidateAllRuntimeCaches() {
+        state.withLock {
+            $0.shortsCache.removeAll()
+            $0.archiveAvailabilityCache.removeAll()
         }
     }
 
