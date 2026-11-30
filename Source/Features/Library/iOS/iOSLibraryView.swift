@@ -28,8 +28,14 @@ struct iOSLibraryView: View {
             }
             .sheet(isPresented: $viewModel.showingImportSheet) {
                 NavigationStack {
-                    OfflineImportFormView { url, metadata, authorRow in
-                        await viewModel.importOfflineBook(from: url, metadata: metadata, authorRow: authorRow)
+                    OfflineImportFormView { result in
+                        switch result {
+                        case .success:
+                            viewModel.showImportSuccessAlert = true
+                            viewModel.showingImportSheet = false
+                        case let .failure(error):
+                            viewModel.importErrorMessage = error.localizedDescription
+                        }
                     }
                 }
             }

@@ -7,8 +7,6 @@
 
 import Foundation
 import OSLog
-import SQLite3
-import Synchronization
 
 private struct BookDownloadArtifacts: Sendable {
     let workingDirectory: URL
@@ -18,15 +16,6 @@ private struct BookDownloadArtifacts: Sendable {
 
 final class BookUpdateManager: Sendable {
     static let shared = BookUpdateManager()
-
-    let versionColumnCandidates = [
-        "bver", "bVer",
-    ]
-    let cachedVersionColumn = Mutex<String?>(nil)
-    let sqliteTransient = unsafeBitCast(
-        -1,
-        to: sqlite3_destructor_type.self
-    )
 
     private init() {}
 
@@ -86,6 +75,7 @@ final class BookUpdateManager: Sendable {
             workingDirectory: workingDirectory
         )
     }
+
     private func downloadAndReadMetadata(
         entry: BookIndexEntry
     ) async throws -> (metadata: BookMetadata, workingDirectory: URL) {
@@ -108,7 +98,7 @@ final class BookUpdateManager: Sendable {
             FileManager.default.removeDatabaseAndSidecars(at: downloadedMetadataURL)
         }
 
-        guard let metadata = try readBookMetadata(from: downloadedMetadataURL, fallbackBookId: entry.bkid) else {
+        guard let metadata = try CatalogSQLiteWriter.shared.readBookMetadata(from: downloadedMetadataURL, fallbackBookId: entry.bkid) else {
             throw NSError(
                 domain: "BookUpdate",
                 code: -6,
@@ -173,8 +163,8 @@ final class BookUpdateManager: Sendable {
             throw error
         }
 
-        try renameTablesIfNeeded(at: downloadedBookURL, to: bookId)
-        try renameTablesIfNeeded(at: ftsSourceURL, to: bookId)
+        try ArchiveSQLiteEngine.shared.renameTablesIfNeeded(at: downloadedBookURL, to: bookId)
+        try ArchiveSQLiteEngine.shared.renameTablesIfNeeded(at: ftsSourceURL, to: bookId)
         return ftsSourceURL
     }
 
@@ -192,20 +182,6 @@ final class BookUpdateManager: Sendable {
             authId: authId,
             versionName: authEntry.versionName,
             downloadURL: authDownloadURL
-        )
-    }
-
-    @MainActor
-    func integrateBooks(metadata: BookMetadata) {
-        // Mark as integrated since the tables are already copied to the archive
-        IntegrationCache.shared.markIntegrated(
-            bookId: metadata.bkid,
-            archiveId: metadata.archive
-        )
-
-        NotificationCenter.default.post(
-            name: .bookIntegrated,
-            object: metadata.bkid
         )
     }
 

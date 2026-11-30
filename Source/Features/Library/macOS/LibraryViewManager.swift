@@ -453,12 +453,8 @@ extension LibraryViewManager: NSOutlineViewDelegate {
 
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
-        removeDeletedBooksRows(books)
-
         Task {
-            for book in books {
-                try? await BookArchiveIntegrator.shared.removeBookFromArchive(book)
-            }
+            try? await BookMutationEngine.shared.deleteBooks(books)
         }
     }
 }
@@ -468,9 +464,9 @@ extension LibraryViewManager: NSOutlineViewDelegate {
 extension LibraryViewManager: NSMenuDelegate {
     private func isBookDownloaded(_ book: BooksData) -> Bool {
         if AppConfig.isUsingBundleMode {
-            BookArchiveIntegrator.shared.isBookIntegrated(book) || LibraryDataManager.shouldRemoveBook(id: book.id)
+            IntegrationCache.shared.isBookIntegrated(book) || CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
         } else {
-            LibraryDataManager.shouldRemoveBook(id: book.id)
+            CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
         }
     }
 
@@ -480,7 +476,7 @@ extension LibraryViewManager: NSMenuDelegate {
         let clickedRow = outlineView.clickedRow
 
         if clickedRow >= 0, let clickedBook = outlineView.item(atRow: clickedRow) as? BooksData {
-            if !searchView, BookArchiveIntegrator.shared.isBookIntegrated(clickedBook) {
+            if !searchView, IntegrationCache.shared.isBookIntegrated(clickedBook) {
                 let openInNewTabItem = NSMenuItem(
                     title: String(localized: .Library.openInNewTab),
                     action: #selector(openInNewTabAction(_:)),

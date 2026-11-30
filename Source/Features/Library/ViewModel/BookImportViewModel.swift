@@ -8,12 +8,88 @@
 import Foundation
 import OSLog
 import SwiftUI
+import Synchronization
 
+/// Mutex wrapper so `@MainActor` `BookImportViewModel` can safely clean up temp files from Swift 6's `nonisolated deinit`.
+final class TemporarySQLiteBox: Sendable {
+    private let urlLock = Mutex<URL?>(nil)
+
+    var url: URL? {
+        urlLock.withLock { $0 }
+    }
+
+    func replace(with newURL: URL?) {
+        let previous = urlLock.withLock { current in
+            let old = current
+            current = newURL
+            return old
+        }
+        if let previous, previous != newURL {
+            try? FileManager.default.removeItem(at: previous)
+        }
+    }
+
+    deinit {
+        if let url = urlLock.withLock({ $0 }) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+}
+
+struct BookImportCatalogSnapshot: Sendable {
+    let categories: [CategoryData]
+    let authors: [(id: Int, muallif: Muallif)]
+    let books: [BooksData]
+}
+
+struct BookImportDependencies: Sendable {
+    let mutationEngine: any BookMutationExecuting
+    let loadMaxIds: @Sendable () -> (maxBkid: Int, maxAuthid: Int)
+    let loadCatalogData: @Sendable () -> BookImportCatalogSnapshot
+    let loadAnnotationCount: @Sendable (Int) -> Int
+    let isCoreBook: @Sendable (Int) -> Bool
+    let isBookIdTaken: @Sendable (Int) -> Bool
+
+    static let live = BookImportDependencies(
+        mutationEngine: BookMutationEngine.shared,
+        loadMaxIds: {
+            (
+                maxBkid: DatabaseManager.shared.getMaxBookId(),
+                maxAuthid: DatabaseManager.shared.getMaxAuthId()
+            )
+        },
+        loadCatalogData: {
+            let categories = Array(LibraryDataManager.shared.categoryMap.values).sorted { $0.id < $1.id }
+            let authors = LibraryDataManager.shared.getAllAuthors().sorted { $0.id < $1.id }
+            let books = Array(LibraryDataManager.shared.booksById.values).sorted { $0.book < $1.book }
+            return BookImportCatalogSnapshot(categories: categories, authors: authors, books: books)
+        },
+        loadAnnotationCount: { id in
+            AnnotationStore.shared.loadAnnotations(bkId: id).count
+        },
+        isCoreBook: { id in
+            LibraryDataManager.isCoreBook(id: id)
+        },
+        isBookIdTaken: { id in
+            LibraryDataManager.shared.booksById[id] != nil
+        }
+    )
+}
+
+@MainActor
 @Observable
-final class BookImportViewModel: @unchecked Sendable {
+final class BookImportViewModel {
+    private let dependencies: BookImportDependencies
+    private let tempFileBox = TemporarySQLiteBox()
+
     // MARK: - State Properties
 
-    var sqliteURL: URL?
+    var sqliteURL: URL? {
+        didSet {
+            tempFileBox.replace(with: sqliteURL)
+        }
+    }
+
     var isImporting: Bool = false
     var importMode: Int = 0 // 0 = New, 1 = Replace, 2 = Change ID
     var selectedBookId: Int?
@@ -55,11 +131,15 @@ final class BookImportViewModel: @unchecked Sendable {
         string: "https://maktabah-web-converter-dfbmqvd2wyzupyxlb38p5y.streamlit.app"
     )
 
+    init(dependencies: BookImportDependencies = .live) {
+        self.dependencies = dependencies
+    }
+
     // MARK: - Computed Properties
 
     var isBookIdTaken: Bool {
         guard let id = Int(customBookIdText) else { return false }
-        return LibraryDataManager.shared.booksById[id] != nil
+        return dependencies.isBookIdTaken(id)
     }
 
     var targetBookIdForAnnotationCheck: Int? {
@@ -97,7 +177,7 @@ final class BookImportViewModel: @unchecked Sendable {
             }
             guard let id = Int(customBookIdText), id > 0 else { return false }
             if isBookIdTaken {
-                if LibraryDataManager.isCoreBook(id: id) {
+                if dependencies.isCoreBook(id) {
                     return false
                 }
             }
@@ -123,24 +203,17 @@ final class BookImportViewModel: @unchecked Sendable {
 
     // MARK: - Initial Setup
 
-    @MainActor
     func setupData(force: Bool = false) async {
         guard !hasLoadedData || force else { return }
         isLoadingData = true
         defer { isLoadingData = false }
 
+        let loadMaxIds = dependencies.loadMaxIds
+        let loadCatalogData = dependencies.loadCatalogData
         let results = await Task.detached(priority: .userInitiated) {
-            let maxBkid = DatabaseManager.shared.getMaxBookId()
-            let maxAuthid = DatabaseManager.shared.getMaxAuthId()
-
-            let categories = Array(LibraryDataManager.shared.categoryMap.values).sorted(by: {
-                $0.id < $1.id
-            })
-
-            let authors = LibraryDataManager.shared.getAllAuthors().sorted(by: { $0.id < $1.id })
-            let books = Array(LibraryDataManager.shared.booksById.values).sorted(by: { $0.book < $1.book })
-
-            return (maxBkid, maxAuthid, categories, authors, books)
+            let maxIds = loadMaxIds()
+            let catalog = loadCatalogData()
+            return (maxIds.maxBkid, maxIds.maxAuthid, catalog.categories, catalog.authors, catalog.books)
         }.value
 
         guard !Task.isCancelled else { return }
@@ -162,6 +235,12 @@ final class BookImportViewModel: @unchecked Sendable {
             bookName = book.book
             archiveId = book.archive
             categoryId = book.catId ?? 0
+            selectedAuthorId = book.muallif
+            isNewAuthor = false
+            isMultiLanguage = book.isMultiLanguage
+            tafseerNam = book.tafseerNam ?? ""
+            betaka = book.bithoqoh
+            inf = book.info
         }
         showBookPicker = false
     }
@@ -172,8 +251,10 @@ final class BookImportViewModel: @unchecked Sendable {
     }
 
     func handleImportModeChanged(newMode: Int) {
-        if newMode == 2, let selectedBookId {
-            customBookIdText = "\(selectedBookId)"
+        if newMode == 2 {
+            customBookIdText = selectedBookId.map(String.init) ?? ""
+        } else if newMode == 0 {
+            customBookIdText = maxBkid > 0 ? "\(maxBkid + 1)" : ""
         }
         updateAnnotationCount()
     }
@@ -200,13 +281,19 @@ final class BookImportViewModel: @unchecked Sendable {
             return
         }
 
+        let loadAnnotationCount = dependencies.loadAnnotationCount
         Task { @MainActor [weak self] in
             guard let self else { return }
             let count = await Task.detached(priority: .utility) {
-                AnnotationStore.shared.loadAnnotations(bkId: id).count
+                loadAnnotationCount(id)
             }.value
+            guard targetBookIdForAnnotationCheck == id else { return }
             newIdAnnotationCount = count
         }
+    }
+
+    func cleanupTemporaryFile() {
+        sqliteURL = nil
     }
 
     // MARK: - File Import Handling
@@ -245,31 +332,58 @@ final class BookImportViewModel: @unchecked Sendable {
 
     // MARK: - Import & Change ID Operations
 
-    @MainActor
-    func performImport(onImport: (URL, BookMetadata, [String: Any]?) async -> Void) async {
-        guard let url = sqliteURL else { return }
+    func performImport() async -> Result<BookMutationReceipt, Error> {
+        guard let url = sqliteURL else {
+            return .failure(
+                NSError(
+                    domain: "BookUpdate",
+                    code: -1,
+                    userInfo: [NSLocalizedDescriptionKey: "File SQLite tidak ditemukan."]
+                )
+            )
+        }
+
         isImporting = true
-        defer { isImporting = false }
+        defer {
+            isImporting = false
+            cleanupTemporaryFile()
+        }
 
         let finalBookId = importMode == 0 ? (Int(customBookIdText) ?? (maxBkid + 1)) : (selectedBookId ?? 0)
-        var finalAuthId: Int? = nil
-        var authorRow: [String: Any]? = nil
+        var finalAuthId: Int?
+        var authorRow: AuthorRowInput?
 
         if isNewAuthor {
-            finalAuthId = maxAuthid + 1
-            authorRow = [
-                "authid": finalAuthId!,
-                "auth": authorName,
-                "inf": authorInf,
-                "Lng": authorLng,
-                "HigriD": authorHigriD,
-                "oVer": Int(oVerText) ?? 1,
-            ]
+            let newAuthId = maxAuthid + 1
+            finalAuthId = newAuthId
+            authorRow = AuthorRowInput(
+                authId: newAuthId,
+                auth: authorName,
+                inf: authorInf,
+                lng: authorLng,
+                higriD: authorHigriD,
+                oVer: Int(oVerText) ?? 1
+            )
         } else {
             finalAuthId = selectedAuthorId
         }
 
-        let metadata = BookMetadata(
+        let metadata = buildImportMetadata(finalBookId: finalBookId, finalAuthId: finalAuthId)
+
+        do {
+            let receipt = try await dependencies.mutationEngine.importOfflineBook(
+                sourceURL: url,
+                metadata: metadata,
+                authorRow: authorRow
+            )
+            return .success(receipt)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func buildImportMetadata(finalBookId: Int, finalAuthId: Int?) -> BookMetadata {
+        BookMetadata(
             bkid: finalBookId,
             cat: categoryId == 0 ? nil : categoryId,
             bk: bookName,
@@ -282,80 +396,32 @@ final class BookImportViewModel: @unchecked Sendable {
             link: nil,
             pdfCs: isMultiLanguage ? 3 : 0
         )
-
-        await onImport(url, metadata, authorRow)
     }
 
-    @MainActor
-    func performChangeBookId() async {
-        guard let oldId = selectedBookId else { return }
-        guard let newId = Int(customBookIdText), newId > 0 else { return }
+    @discardableResult
+    func performChangeBookId() async -> Result<BookMutationReceipt, Error>? {
+        guard let oldId = selectedBookId else { return nil }
+        guard let newId = Int(customBookIdText), newId > 0 else { return nil }
 
         isImporting = true
         defer { isImporting = false }
 
         do {
-            let (annotationsToSync, resultsToSync) = try await executeDatabaseChanges(oldId: oldId, newId: newId)
-            await reloadLocalCache(oldId: oldId, newId: newId)
-            uploadToCloudKit(annotationsToSync: annotationsToSync, resultsToSync: resultsToSync)
-
+            let receipt = try await dependencies.mutationEngine.changeBookId(from: oldId, to: newId)
             await setupData(force: true)
             selectedBookId = newId
-
-            NotificationCenter.default.post(
-                name: .bookIdMigrated,
-                object: nil,
-                userInfo: ["oldId": oldId, "newId": newId]
-            )
 
             ReusableFunc.showAlert(
                 title: "Success",
                 message: "Book ID has been successfully changed from \(oldId) to \(newId), and annotations have been migrated."
             )
+            return .success(receipt)
         } catch {
             ReusableFunc.showAlert(
                 title: "Error changing ID",
                 message: error.localizedDescription
             )
-        }
-    }
-
-    private func executeDatabaseChanges(oldId: Int, newId: Int) async throws -> ([Annotation], [SyncResult]) {
-        try await Task.detached(priority: .userInitiated) {
-            try BookUpdateManager.shared.changeBookId(oldId: oldId, newId: newId)
-            let annotations = try AnnotationStore.shared.updateAnnotationsBookId(oldId: oldId, newId: newId)
-            let results = try ResultsHandler.shared.migrateBookId(from: oldId, to: newId)
-            return (annotations, results)
-        }.value
-    }
-
-    private func reloadLocalCache(oldId: Int, newId: Int) async {
-        await LibraryDataManager.shared.reloadAllData()
-
-        if let book = LibraryDataManager.shared.booksById[newId] {
-            IntegrationCache.shared.unmarkIntegrated(bookId: oldId, archiveId: book.archive)
-            IntegrationCache.shared.markIntegrated(bookId: newId, archiveId: book.archive)
-        }
-
-        BookPageCache.shared.remove(bookId: oldId)
-        BookConnection.invalidateTOC(for: oldId)
-        BookConnection.totalPartsCache.removeObject(forKey: NSString(string: String(oldId)))
-    }
-
-    private func uploadToCloudKit(
-        annotationsToSync: [Annotation], resultsToSync: [SyncResult]
-    ) {
-        Task.detached(priority: .background) {
-            if !annotationsToSync.isEmpty {
-                CloudKitSyncManager.shared.upload(
-                    annotations: annotationsToSync
-                )
-            }
-            if !resultsToSync.isEmpty {
-                CloudKitSyncManager.shared.uploadResultsData(
-                    folders: [], results: resultsToSync
-                )
-            }
+            return .failure(error)
         }
     }
 }

@@ -252,7 +252,7 @@ extension LibraryViewManager {
             removeBookFromDisplayed(bookId: bookId)
             return
         }
-        if BookArchiveIntegrator.shared.isBookIntegrated(book) {
+        if IntegrationCache.shared.isBookIntegrated(book) {
             let query = viewModel.searchQuery.trimmingCharacters(in: .whitespaces)
             if !query.isEmpty {
                 let normalizedQuery = query.normalizeArabic()
@@ -335,14 +335,6 @@ extension LibraryViewManager {
             baseParent.children.remove(at: baseIndex)
             if baseParent.children.isEmpty {
                 viewModel.baseCategories.removeAll { $0 === baseParent || $0.id == baseParent.id }
-            }
-        }
-    }
-
-    func removeDeletedBooksRows(_ deletedBooks: [BooksData]) {
-        for book in deletedBooks {
-            if viewModel.showOnlyDownloaded || LibraryDataManager.shouldRemoveBook(id: book.id) {
-                removeBookFromDisplayed(bookId: book.id)
             }
         }
     }

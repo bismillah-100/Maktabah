@@ -39,11 +39,15 @@ final class LibraryViewModel: ViewModelBase {
         }
     }
 
+    var isApplyingFilter = false
+
     var showOnlyDownloaded: Bool = UserDefaults.standard.integer(forKey: "filterSegmentIndex") == 1 {
         didSet {
             #if os(iOS)
             UserDefaults.standard.set(showOnlyDownloaded ? 1 : 0, forKey: "filterSegmentIndex")
+            filterMode = showOnlyDownloaded ? .downloaded : .all
             #endif
+            guard !isApplyingFilter else { return }
             resetAuthorPagination()
             updateDisplayedCategories()
         }
@@ -128,7 +132,7 @@ final class LibraryViewModel: ViewModelBase {
     // MARK: - Shared Helpers
 
     func isBookDownloaded(_ book: BooksData) -> Bool {
-        BookArchiveIntegrator.shared.isBookIntegrated(book)
+        IntegrationCache.shared.isBookIntegrated(book)
     }
 
     // MARK: - Data Preparation (Unified)
@@ -224,27 +228,6 @@ final class LibraryViewModel: ViewModelBase {
 
         // Apply the filter to rebuild baseCategories, displayedCategories, and bookLookup
         applyFilter(filterMode)
-    }
-
-    func importOfflineBook(from url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?) async {
-        let updateManager = BookUpdateManager.shared
-        do {
-            let result = try await updateManager.importOfflineUpdate(
-                from: url,
-                providedMetadata: metadata,
-                authorRow: authorRow
-            )
-            try await dataManager.processBookUpdates([result])
-            updateManager.integrateBooks(metadata: metadata)
-            await MainActor.run {
-                showImportSuccessAlert = true
-                showingImportSheet = false
-            }
-        } catch {
-            await MainActor.run {
-                importErrorMessage = error.localizedDescription
-            }
-        }
     }
 
     func isNetworkFailure(_ error: Error) -> Bool {

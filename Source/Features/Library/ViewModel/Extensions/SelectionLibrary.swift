@@ -77,9 +77,9 @@ extension LibraryViewModel {
     var selectedDeleteBooks: [BooksData] {
         booksForSelectedIds(in: displayedCategories).filter { book in
             if AppConfig.isUsingBundleMode {
-                isBookDownloaded(book) || LibraryDataManager.shouldRemoveBook(id: book.id)
+                isBookDownloaded(book) || CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
             } else {
-                LibraryDataManager.shouldRemoveBook(id: book.id)
+                CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
             }
         }
     }
@@ -90,19 +90,22 @@ extension LibraryViewModel {
 
     var selectedDownloadBooks: [BooksData] {
         booksForSelectedIds(in: displayedCategories).filter {
-            !isBookDownloaded($0) && LibraryDataManager.isCoreBook(id: $0.id)
+            !isBookDownloaded($0) && CoreBookOriginClassifier.shared.isCoreBook(id: $0.id)
         }
     }
 
-    nonisolated static func deleteConfirmationMessage(for books: [BooksData]) -> String {
+    nonisolated static func deleteConfirmationMessage(
+        for books: [BooksData],
+        classifier: CoreBookOriginClassifier = .shared
+    ) -> String {
         guard !books.isEmpty else { return "" }
         if books.count == 1, let book = books.first {
-            return LibraryDataManager.shouldRemoveBook(id: book.id)
+            return classifier.shouldRemoveBook(id: book.id)
                 ? String(localized: .Library.deleteCustomSingleConfirmation(book.book))
                 : String(localized: .Library.deleteDownloadedSingleConfirmation(book.book))
         }
 
-        let customCount = books.count(where: { LibraryDataManager.shouldRemoveBook(id: $0.id) })
+        let customCount = books.count(where: { classifier.shouldRemoveBook(id: $0.id) })
         let coreCount = books.count - customCount
         let sections = [
             customCount > 0 ? String(localized: .Library.deleteCustomMultipleConfirmation(customCount)) : nil,
@@ -136,16 +139,24 @@ extension LibraryViewModel {
         let books = selectedDeleteBooks
         guard !books.isEmpty else { return }
         Task { [weak self] in
-            for book in books {
-                try? await BookArchiveIntegrator.shared.removeBookFromArchive(book)
-            }
+            try? await BookMutationEngine.shared.deleteBooks(books)
             self?.exitSelectionMode()
             onFinished()
         }
     }
 
     nonisolated func deleteSingleBook(_ book: BooksData) async {
-        try? await BookArchiveIntegrator.shared.removeBookFromArchive(book)
+        do {
+            _ = try await BookMutationEngine.shared.deleteBook(book)
+            await MainActor.run {
+                selectedBookIds.remove(book.id)
+                if selectedBookName == book.book {
+                    selectedBookName = nil
+                }
+            }
+        } catch {
+            // Failure leaves UI selection intact
+        }
     }
 
     func restoreSelectionEntry(byBookName bookName: String) -> (category: CategoryData, book: BooksData)? {

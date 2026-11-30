@@ -175,7 +175,7 @@ enum SettingsActions {
             return false
         }
 
-        DatabaseManager.shared.reloadConnectionAndLibrary()
+        BookMutationEngine.shared.switchLibraryFolder()
 
         FtsMigrationManager.shared.checkNeedsMigration()
 
@@ -220,7 +220,7 @@ enum SettingsActions {
         AppConfig.migrateToBundleMode()
 
         let finishSetup = {
-            DatabaseManager.shared.reloadConnectionAndLibrary()
+            BookMutationEngine.shared.switchLibraryFolder()
             FtsMigrationManager.shared.checkNeedsMigration()
         }
 
