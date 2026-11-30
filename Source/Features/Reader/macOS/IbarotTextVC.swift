@@ -184,7 +184,7 @@ class IbarotTextVC: NSViewController {
             MainActor.assumeIsolated { [weak self] in
                 guard let self else { return }
                 if viewModel.currentBook?.id == bookId {
-                    if !BookArchiveIntegrator.shared.isBookIntegrated(viewModel.currentBook!) {
+                    if !IntegrationCache.shared.isBookIntegrated(viewModel.currentBook!) {
                         clearUI()
                     }
                 }
@@ -701,7 +701,7 @@ extension IbarotTextVC: ReaderStateComponent {
         try? viewModel.bookConnection.connect(archive: book.archive)
 
         if AppConfig.isUsingBundleMode,
-           !BookArchiveIntegrator.shared.isBookIntegrated(book)
+           !IntegrationCache.shared.isBookIntegrated(book)
         {
             cleanUpState()
             return

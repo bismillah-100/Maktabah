@@ -259,23 +259,16 @@ final class AnnotationStore: Sendable {
     }
 
     @discardableResult
-    func updateAnnotationsBookId(
-        oldId: Int,
-        newId: Int,
-        uploadToCloudKit: Bool = true,
-        notifyTreeBuilder: Bool = true
-    ) throws -> [Annotation] {
+    func updateAnnotationsBookId(oldId: Int, newId: Int) throws -> [Annotation] {
         let updated = try repository.updateAnnotationsBookId(oldId: oldId, newId: newId)
 
         clearAllCaches()
 
-        if uploadToCloudKit, !updated.isEmpty {
+        if !updated.isEmpty {
             CloudKitSyncManager.shared.upload(annotations: updated, trackPending: false)
         }
 
-        if notifyTreeBuilder {
-            emit(.treeInvalidated)
-        }
+        emit(.treeInvalidated)
         return updated
     }
 
