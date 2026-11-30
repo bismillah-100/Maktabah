@@ -301,6 +301,15 @@
 		99C284B099C445D9B6E3F948 /* AnVC+Panel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00F222F577745268CA496C9 /* AnVC+Panel.swift */; };
 		9B3D18D5A5E65F0384493433 /* BookUpdateMgr+SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF12F3B64BA5BCD81051D4A /* BookUpdateMgr+SQLite.swift */; };
 		9F0065627B7E1290539A29ED /* FtsMigrationProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D47941A1D403C301B2748A /* FtsMigrationProgressView.swift */; };
+		A10000012FA4990000000011 /* BookLifecycleEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000012FA4990000000001 /* BookLifecycleEvent.swift */; };
+		A10000012FA4990000000012 /* BookLifecycleEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000012FA4990000000001 /* BookLifecycleEvent.swift */; };
+		A10000012FA4990000000013 /* BookLifecycleEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000012FA4990000000001 /* BookLifecycleEvent.swift */; };
+		A10000022FA4990000000021 /* BookCacheCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000022FA4990000000002 /* BookCacheCoordinator.swift */; };
+		A10000022FA4990000000022 /* BookCacheCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000022FA4990000000002 /* BookCacheCoordinator.swift */; };
+		A10000022FA4990000000023 /* BookCacheCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000022FA4990000000002 /* BookCacheCoordinator.swift */; };
+		A10000032FA4990000000031 /* BookLifecycleBus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000032FA4990000000003 /* BookLifecycleBus.swift */; };
+		A10000032FA4990000000032 /* BookLifecycleBus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000032FA4990000000003 /* BookLifecycleBus.swift */; };
+		A10000032FA4990000000033 /* BookLifecycleBus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000032FA4990000000003 /* BookLifecycleBus.swift */; };
 		A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
 		A10000042FA4990000000042 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
 		A10000042FA4990000000043 /* StorageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FA4990000000004 /* StorageConfiguration.swift */; };
@@ -1129,6 +1138,9 @@
 		90D47941A1D403C301B2748A /* FtsMigrationProgressView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FtsMigrationProgressView.swift; sourceTree = "<group>"; };
 		9CCE06036EE212C652A4D740 /* iOSHistoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iOSHistoryView.swift; sourceTree = "<group>"; };
 		9E4593850FE48263B93695A4 /* FtsMigrationManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FtsMigrationManager.swift; sourceTree = "<group>"; };
+		A10000012FA4990000000001 /* BookLifecycleEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLifecycleEvent.swift; sourceTree = "<group>"; };
+		A10000022FA4990000000002 /* BookCacheCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookCacheCoordinator.swift; sourceTree = "<group>"; };
+		A10000032FA4990000000003 /* BookLifecycleBus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLifecycleBus.swift; sourceTree = "<group>"; };
 		A10000042FA4990000000004 /* StorageConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageConfiguration.swift; sourceTree = "<group>"; };
 		A10000052FA4990000000005 /* ArchiveConnectionPool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveConnectionPool.swift; sourceTree = "<group>"; };
 		A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveWriteCoordinator.swift; sourceTree = "<group>"; };
@@ -1516,6 +1528,7 @@
 				4B8C9DCE2F6984120049E4EF /* ArchiveDatabaseTools.swift */,
 				4B8C9DD82F6985210049E4EF /* ArchiveErrors.swift */,
 				4B540F462EDF25A4001D8C0B /* BookConnection.swift */,
+				A10000022FA4990000000002 /* BookCacheCoordinator.swift */,
 				3373C7B02164CDBB77BFFF48 /* CloudKitSyncManager.swift */,
 				4BDAB9832F69B946007D0945 /* CoreDatabaseDownloader.swift */,
 				F3D46E9A2FD1D45900079FF9 /* CoreUpdateAlert.swift */,
@@ -1722,6 +1735,7 @@
 			isa = PBXGroup;
 			children = (
 				F30577942FA4987B005732C6 /* NotificationName.swift */,
+				A10000012FA4990000000001 /* BookLifecycleEvent.swift */,
 				F364898830131EAE00B9285B /* NotificationToken.swift */,
 				F3D33FEA3041BC970036D4DE /* WidgetDeepLink.swift */,
 			);
@@ -2481,6 +2495,7 @@
 				4B8C9DCF2F6984120049E4EF /* BookArchiveIntegrator.swift */,
 				A10000052FA4990000000005 /* ArchiveConnectionPool.swift */,
 				A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */,
+				A10000032FA4990000000003 /* BookLifecycleBus.swift */,
 				4B8C9DD02F6984120049E4EF /* BookDownloadManager.swift */,
 				4B8C9DD62F69848F0049E4EF /* IntegrationCache.swift */,
 				4B33928A2EE02E710028C706 /* LibraryDataManager.swift */,
@@ -3172,6 +3187,9 @@
 				4BAB8A462F2867A200732FC9 /* TextViewState.swift in Sources */,
 				4BA393722EF1E6CD00736DFF /* DSFSearchField.swift in Sources */,
 				F30577972FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000012FA4990000000013 /* BookLifecycleEvent.swift in Sources */,
+				A10000022FA4990000000023 /* BookCacheCoordinator.swift in Sources */,
+				A10000032FA4990000000033 /* BookLifecycleBus.swift in Sources */,
 				A10000042FA4990000000043 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000053 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000063 /* ArchiveWriteCoordinator.swift in Sources */,
@@ -3342,6 +3360,9 @@
 				4B7C90B72F83494200454BE1 /* LibraryViewManager.swift in Sources */,
 				F3D9CB203009BF7B00076C43 /* ZSTDContextWrapper.swift in Sources */,
 				F30577962FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000012FA4990000000012 /* BookLifecycleEvent.swift in Sources */,
+				A10000022FA4990000000022 /* BookCacheCoordinator.swift in Sources */,
+				A10000032FA4990000000032 /* BookLifecycleBus.swift in Sources */,
 				A10000042FA4990000000042 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000052 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000062 /* ArchiveWriteCoordinator.swift in Sources */,
@@ -3715,6 +3736,9 @@
 				F3A20B142FD2E8DF0023F561 /* iOSCoreUpdateProgressOverlayView.swift in Sources */,
 				F30577252FA46222005732C6 /* SearchEngine.swift in Sources */,
 				F30577952FA4987B005732C6 /* NotificationName.swift in Sources */,
+				A10000012FA4990000000011 /* BookLifecycleEvent.swift in Sources */,
+				A10000022FA4990000000021 /* BookCacheCoordinator.swift in Sources */,
+				A10000032FA4990000000031 /* BookLifecycleBus.swift in Sources */,
 				A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */,
 				A10000052FA4990000000051 /* ArchiveConnectionPool.swift in Sources */,
 				A10000062FA4990000000061 /* ArchiveWriteCoordinator.swift in Sources */,
