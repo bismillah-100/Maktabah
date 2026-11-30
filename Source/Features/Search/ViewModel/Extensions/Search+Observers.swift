@@ -12,9 +12,9 @@ extension SearchViewModel {
         #if os(iOS)
         setupDebouncedFilters()
         #endif
-        observeBooksReloadNotifications()
-        enableBookIdMigrationObserver()
-        observeLibraryFolderChanged()
+        observeBookLifecycle(phase: .domainState) { [weak self] event in
+            self?.handleBookLifecycleEvent(event)
+        }
     }
 
     func notifySearchReload() {
@@ -27,30 +27,68 @@ extension SearchViewModel {
         }
     }
 
-    func observeBooksReloadNotifications() {
-        for name in [Notification.Name.bookIntegrated, .booksChanged] {
-            addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.notifySearchReload()
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .deleted(bookIds, _, removedFromCatalog):
+            let goneTables = Set(bookIds.compactMap { id -> String? in
+                if removedFromCatalog.contains(id) {
+                    return BookTableName.prefixedTableName(from: String(id))
                 }
+                if let book = ldm.booksById[id], !AppConfig.isUsingBundleMode || IntegrationCache.shared.isBookIntegrated(book) {
+                    return nil
+                }
+                return BookTableName.prefixedTableName(from: String(id))
+            })
+            if !goneTables.isEmpty {
+                results.removeAll { goneTables.contains($0.tableName) }
+                let goneIds = Set(goneTables.compactMap(BookTableName.bookId(from:)))
+                selectedBookIds.subtract(goneIds)
             }
+            notifySearchReload()
+
+        case .updated, .integrated:
+            notifySearchReload()
+
+        case let .idChanged(oldId, newId, _, _):
+            migrateBookId(from: oldId, to: newId)
+
+        case .bundledDataCleaned:
+            resetForWorkspaceOrDataReset()
+
+        case .libraryFolderChanged:
+            handleLibraryFolderChanged()
         }
     }
 
-    func observeLibraryFolderChanged() {
-        addObserver(forName: .libraryFolderChanged, object: nil, queue: nil) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                stopSearch()
-                state = .loading
-                ldm.resetState()
-                await ldm.reloadAllData()
-                await ldm.buildArchive()
-                #if os(iOS)
-                updateDisplayedCategories()
-                #endif
-                state = .loaded
-            }
+    private func resetForWorkspaceOrDataReset() {
+        stopSearch()
+        results.removeAll()
+        selectedBookIds.removeAll()
+        query = ""
+        targetBookId = ""
+        SearchHitResolver.shared.clearCache()
+        #if os(iOS)
+        updateDisplayedCategories()
+        #endif
+        notifySearchReload()
+    }
+
+    private func handleLibraryFolderChanged() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            stopSearch()
+            results.removeAll()
+            selectedBookIds.removeAll()
+            query = ""
+            targetBookId = ""
+            SearchHitResolver.shared.clearCache()
+            state = .loading
+            await ldm.loadData()
+            await ldm.buildArchive()
+            #if os(iOS)
+            updateDisplayedCategories()
+            #endif
+            state = .loaded
         }
     }
 }
