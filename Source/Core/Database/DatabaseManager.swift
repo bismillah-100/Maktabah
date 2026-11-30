@@ -336,17 +336,14 @@ final class DatabaseManager: Sendable {
         return (try? dbSpecial.fetch(query: sql, parameters: [authorId]) { $0.isNull(at: 0) }.first) ?? false
     }
 
-    func fetchBooksInfo(for bookData: BooksData) {
-        guard let db else { return }
+    func fetchBooksInfo(bookId: Int) -> (bithoqoh: String, info: String)? {
+        guard let db else { return nil }
 
         let sql = "SELECT \(colBokBithoqoh), \(colBokInf) FROM \(booksTableName) WHERE \(colBokId) = ?"
 
-        if let info = try? db.fetch(query: sql, parameters: [bookData.id], mapping: { row -> (String, String) in
+        return try? db.fetch(query: sql, parameters: [bookId], mapping: { row -> (String, String) in
             (row.string(at: 0) ?? "", row.string(at: 1) ?? "")
-        }).first {
-            bookData.bithoqoh = info.0
-            bookData.info = info.1
-        }
+        }).first
     }
 
     func loadShortsForBook(_ bkid: String) -> ShortsMapping {
@@ -375,28 +372,19 @@ final class DatabaseManager: Sendable {
         return mapping
     }
 
-    func getAuthor(_ id: Int) -> Muallif? {
-        if let cached = LibraryDataManager.shared.getAuthorFromCache(id: id) {
-            return cached
-        }
-
+    func fetchAuthor(byId id: Int) -> Muallif? {
         guard let dbSpecial else {
             return nil
         }
 
         let sql = "SELECT \(colAuthName), \(colAuthInf), \(colAuthLng) FROM \(authTableName) WHERE \(colAuthId) = ? LIMIT 1"
 
-        if let author = try? dbSpecial.fetch(query: sql, parameters: [id], mapping: { row -> Muallif in
+        return try? dbSpecial.fetch(query: sql, parameters: [id], mapping: { row -> Muallif in
             let auth = row.string(at: 0) ?? ""
             let inf = row.string(at: 1) ?? ""
             let lng = row.string(at: 2) ?? ""
             return Muallif(nama: auth, info: inf, namaLengkap: lng)
-        }).first {
-            LibraryDataManager.shared.updateAuthorInCache(id: id, muallif: author)
-            return author
-        }
-
-        return nil
+        }).first
     }
 
     // MARK: - Archive File Management

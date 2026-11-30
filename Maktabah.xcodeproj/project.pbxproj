@@ -436,6 +436,15 @@
 		A100000A2FA49900000000A1 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
 		A100000A2FA49900000000A2 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
 		A100000A2FA49900000000A3 /* UserDataMigratable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000A2FA499000000000A /* UserDataMigratable.swift */; };
+		A100000E2FA49900000000E1 /* LibraryCatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000E2FA499000000000E /* LibraryCatalogStore.swift */; };
+		A100000E2FA49900000000E2 /* LibraryCatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000E2FA499000000000E /* LibraryCatalogStore.swift */; };
+		A100000E2FA49900000000E3 /* LibraryCatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000E2FA499000000000E /* LibraryCatalogStore.swift */; };
+		A100000F2FA49900000000F1 /* LibrarySearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000F2FA499000000000F /* LibrarySearchCoordinator.swift */; };
+		A100000F2FA49900000000F2 /* LibrarySearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000F2FA499000000000F /* LibrarySearchCoordinator.swift */; };
+		A100000F2FA49900000000F3 /* LibrarySearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000F2FA499000000000F /* LibrarySearchCoordinator.swift */; };
+		A10000102FA499000000001A /* CoreBookOriginClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102FA4990000000010 /* CoreBookOriginClassifier.swift */; };
+		A10000102FA499000000001B /* CoreBookOriginClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102FA4990000000010 /* CoreBookOriginClassifier.swift */; };
+		A10000102FA499000000001C /* CoreBookOriginClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102FA4990000000010 /* CoreBookOriginClassifier.swift */; };
 		F30577992FA4BE8D005732C6 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = F30577982FA4BE8D005732C6 /* LaunchScreen.storyboard */; };
 		F30C5099303FA12200627AF8 /* ResultsViewTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30C5098303FA12200627AF8 /* ResultsViewTextField.swift */; };
 		F30C509A303FA12200627AF8 /* ResultsViewTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30C5098303FA12200627AF8 /* ResultsViewTextField.swift */; };
@@ -1191,6 +1200,9 @@
 		A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveWriteCoordinator.swift; sourceTree = "<group>"; };
 		A10000072FA4990000000007 /* HistoryDatabaseManager+BookIdMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryDatabaseManager+BookIdMigration.swift"; sourceTree = "<group>"; };
 		A100000A2FA499000000000A /* UserDataMigratable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDataMigratable.swift; sourceTree = "<group>"; };
+		A100000E2FA499000000000E /* LibraryCatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCatalogStore.swift; sourceTree = "<group>"; };
+		A100000F2FA499000000000F /* LibrarySearchCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibrarySearchCoordinator.swift; sourceTree = "<group>"; };
+		A10000102FA4990000000010 /* CoreBookOriginClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreBookOriginClassifier.swift; sourceTree = "<group>"; };
 		F30577982FA4BE8D005732C6 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		F30C5098303FA12200627AF8 /* ResultsViewTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsViewTextField.swift; sourceTree = "<group>"; };
 		F30C509B303FA15B00627AF8 /* ResultsViewMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsViewMenu.swift; sourceTree = "<group>"; };
@@ -1552,6 +1564,8 @@
 				F32D440A303CFB3500429664 /* DBConnectionType.swift */,
 			);
 			path = Database;
+			sourceTree = "<group>";
+		};
 		A10000082FA4990000000008 /* Storage */ = {
 			isa = PBXGroup;
 			children = (
@@ -2512,9 +2526,12 @@
 				A10000052FA4990000000005 /* ArchiveConnectionPool.swift */,
 				A10000062FA4990000000006 /* ArchiveWriteCoordinator.swift */,
 				A10000032FA4990000000003 /* BookLifecycleBus.swift */,
+				A10000102FA4990000000010 /* CoreBookOriginClassifier.swift */,
 				4B8C9DD02F6984120049E4EF /* BookDownloadManager.swift */,
 				4B8C9DD62F69848F0049E4EF /* IntegrationCache.swift */,
+				A100000E2FA499000000000E /* LibraryCatalogStore.swift */,
 				4B33928A2EE02E710028C706 /* LibraryDataManager.swift */,
+				A100000F2FA499000000000F /* LibrarySearchCoordinator.swift */,
 				F34D9FBF303D2DCC0000FB79 /* Updater */,
 				F3DE7C8230680AE600E0FBBF /* Downloader */,
 			);
@@ -3211,6 +3228,9 @@
 				A10000062FA4990000000063 /* ArchiveWriteCoordinator.swift in Sources */,
 				A10000072FA4990000000073 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
 				A100000A2FA49900000000A3 /* UserDataMigratable.swift in Sources */,
+				A100000E2FA49900000000E3 /* LibraryCatalogStore.swift in Sources */,
+				A100000F2FA49900000000F3 /* LibrarySearchCoordinator.swift in Sources */,
+				A10000102FA499000000001C /* CoreBookOriginClassifier.swift in Sources */,
 				F3D33FEB3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B3202722EDB5E3D003B95D1 /* Navigation.swift in Sources */,
 				4B58EDCE2EE3DDEE00073495 /* ResultsViewModel.swift in Sources */,
@@ -3386,6 +3406,9 @@
 				A10000062FA4990000000062 /* ArchiveWriteCoordinator.swift in Sources */,
 				A10000072FA4990000000072 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
 				A100000A2FA49900000000A2 /* UserDataMigratable.swift in Sources */,
+				A100000E2FA49900000000E2 /* LibraryCatalogStore.swift in Sources */,
+				A100000F2FA49900000000F2 /* LibrarySearchCoordinator.swift in Sources */,
+				A10000102FA499000000001B /* CoreBookOriginClassifier.swift in Sources */,
 				F3D33FEC3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				4B7C90B82F83494200454BE1 /* StringExt.swift in Sources */,
 				F35A7BD22FE304E800355E70 /* BookAnnotationsViewModel.swift in Sources */,
@@ -3764,6 +3787,9 @@
 				A10000062FA4990000000061 /* ArchiveWriteCoordinator.swift in Sources */,
 				A10000072FA4990000000071 /* HistoryDatabaseManager+BookIdMigration.swift in Sources */,
 				A100000A2FA49900000000A1 /* UserDataMigratable.swift in Sources */,
+				A100000E2FA49900000000E1 /* LibraryCatalogStore.swift in Sources */,
+				A100000F2FA49900000000F1 /* LibrarySearchCoordinator.swift in Sources */,
+				A10000102FA499000000001A /* CoreBookOriginClassifier.swift in Sources */,
 				F3D33FED3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				F31111992FC0A9C00024B638 /* iOSFolderSelectionGroup.swift in Sources */,
 				F38FF4362FA89EEE003E7B71 /* iOSReaderTabView.swift in Sources */,

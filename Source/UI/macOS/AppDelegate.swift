@@ -477,7 +477,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Book Updates Periodic Check & Badge
 
     fileprivate func checkBookUpdatesPeriodically(force: Bool = false) {
-        LibraryDataManager.shared.checkBookUpdatesPeriodically(
+        BookUpdateManager.shared.checkBookUpdatesPeriodically(
             force: force
         ) { [weak self] count in
             self?.bookUpdatesMenuItem?.badge = count > 0
