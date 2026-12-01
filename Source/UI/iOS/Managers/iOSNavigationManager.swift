@@ -153,7 +153,9 @@ class iOSNavigationManager {
                     nextTab.viewModel.annotationEvent = nil
                     nextTab.viewModel.searchEvent = nil
                     nextTab.viewModel.needsScrollRestore = true
-                    selectedBook = nextTab.book
+                    if selectedBook != nil {
+                        selectedBook = nextTab.book
+                    }
                     selectedContentId = nextTab.viewModel.currentContentId
                 } else {
                     selectedBook = nil
