@@ -5,6 +5,7 @@
 
 import Foundation
 import OSLog
+import Synchronization
 
 struct LibrarySearchParams {
     var tableToScan: Set<String> = []
@@ -157,7 +158,8 @@ final class LibrarySearchCoordinator: Sendable {
 
         let engineCallbacks = makeSearchEngineCallbacks(
             callbacks: callbacks,
-            totalTables: totalTables
+            totalTables: totalTables,
+            allowedTables: allowed
         )
 
         await params.searchEngine.startSearch(
@@ -168,15 +170,16 @@ final class LibrarySearchCoordinator: Sendable {
 
     private func makeSearchEngineCallbacks(
         callbacks: LibrarySearchCallbacks,
-        totalTables: Int
+        totalTables: Int,
+        allowedTables: Set<String>
     ) -> SearchEngineCallbacks {
-        let completedTablesCounter = SafeCounter()
+        let tableProgressState = Mutex<(count: Int, lastEmit: ContinuousClock.Instant?)>((0, nil))
         let resultBuffer = SearchResultBuffer { batch in
             Task { @MainActor in
                 callbacks.completion(batch)
             }
         }
-        let store = catalogStore
+        let titlesByBookId = catalogStore.bookTitlesSnapshot(for: allowedTables)
 
         return SearchEngineCallbacks(
             onInitialize: { _ in
@@ -185,10 +188,7 @@ final class LibrarySearchCoordinator: Sendable {
                 }
             },
             onTableComplete: { _, _ in
-                let completed = completedTablesCounter.increment()
-                Task { @MainActor in
-                    callbacks.onTableProgress(completed)
-                }
+                Self.emitThrottledTableProgress(state: tableProgressState, onTableProgress: callbacks.onTableProgress)
             },
             onRowProgress: { archiveId, tableName, current, total in
                 Task { @MainActor in
@@ -197,7 +197,7 @@ final class LibrarySearchCoordinator: Sendable {
             },
             onResult: { tableName, archive, hit in
                 let bookId = Int(tableName.dropFirst()) ?? 0
-                let bookTitle = store.bookTitle(forId: bookId)
+                let bookTitle = titlesByBookId[bookId] ?? ""
                 let item = SearchResultItem(
                     archive: archive,
                     tableName: tableName,
@@ -211,11 +211,35 @@ final class LibrarySearchCoordinator: Sendable {
             },
             onComplete: {
                 resultBuffer.flush()
+                let finalCompleted = tableProgressState.withLock { $0.count }
                 Task { @MainActor in
+                    if finalCompleted > 0 {
+                        callbacks.onTableProgress(finalCompleted)
+                    }
                     callbacks.onComplete()
                 }
             }
         )
+    }
+
+    private static func emitThrottledTableProgress(
+        state: borrowing Mutex<(count: Int, lastEmit: ContinuousClock.Instant?)>,
+        onTableProgress: @escaping @Sendable @MainActor (Int) -> Void
+    ) {
+        let (shouldEmit, completed) = state.withLock { progress -> (Bool, Int) in
+            progress.count += 1
+            let now = ContinuousClock.now
+            if let last = progress.lastEmit, now - last < .milliseconds(50) {
+                return (false, progress.count)
+            }
+            progress.lastEmit = now
+            return (true, progress.count)
+        }
+        if shouldEmit {
+            Task { @MainActor in
+                onTableProgress(completed)
+            }
+        }
     }
 
     private func registerArchivesForSearch(
