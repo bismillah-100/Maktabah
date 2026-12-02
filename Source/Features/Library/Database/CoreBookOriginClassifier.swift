@@ -37,6 +37,19 @@ final class CoreBookOriginClassifier: Sendable {
         !isCoreBook(id: id)
     }
 
+    func makeIsCoreBookPredicate() -> @Sendable (BooksData) -> Bool {
+        if configProvider.isUsingBundleMode {
+            let coreBooks = indexCache.coreIndexIds?.books
+            return { book in coreBooks?.contains(book.id) ?? true }
+        }
+        return { book in book.oNum != nil }
+    }
+
+    func makeShouldRemoveBookPredicate() -> @Sendable (BooksData) -> Bool {
+        let isCore = makeIsCoreBookPredicate()
+        return { book in !isCore(book) }
+    }
+
     func shouldRemoveAuthor(muallifId: Int) -> Bool {
         if configProvider.isUsingBundleMode {
             guard let authors = indexCache.coreIndexIds?.authors else { return false }

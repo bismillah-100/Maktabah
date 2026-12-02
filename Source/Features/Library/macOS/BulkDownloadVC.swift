@@ -355,7 +355,7 @@ final class BulkDownloadVC: NSViewController {
         outlineView.dataSource = vm
         outlineView.reloadData()
 
-        updateSelectionSummary()
+        updateSelectionSummary(selectedBooks: checkedBooks())
     }
 
     private func countBooks(in categories: [CategoryData]) -> Int {
@@ -373,8 +373,7 @@ final class BulkDownloadVC: NSViewController {
         return count
     }
 
-    private func selectionSummary() -> String {
-        let selectedBooks = checkedBooks()
+    private func selectionSummary(selectedBooks: [BooksData]) -> String {
         let selectedCount = selectedBooks.count
         let totalBooks = countBooks(in: dataVM?.viewModel.displayedCategories ?? [])
 
@@ -405,9 +404,9 @@ final class BulkDownloadVC: NSViewController {
         return title + "."
     }
 
-    private func updateSelectionSummary() {
+    private func updateSelectionSummary(selectedBooks: [BooksData]) {
         guard !stopButton.isEnabled else { return }
-        statusLabel.stringValue = selectionSummary()
+        statusLabel.stringValue = selectionSummary(selectedBooks: selectedBooks)
     }
 
     // MARK: - Public API (dipanggil BulkDownloadModalCenter)
@@ -514,8 +513,9 @@ final class BulkDownloadVC: NSViewController {
     }
 
     private func updateDownloadButtonState() {
-        downloadButton.isEnabled = !checkedBooks().isEmpty
-        updateSelectionSummary()
+        let selectedBooks = checkedBooks()
+        downloadButton.isEnabled = !selectedBooks.isEmpty
+        updateSelectionSummary(selectedBooks: selectedBooks)
     }
 
     // MARK: - Actions

@@ -25,20 +25,10 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
             let isExpanded = expandedCategories.contains(category.id)
             let isSelectionMode = viewModel?.isSelectionMode == true
 
-            let leadingAccessory: LeadingAccessoryType
-            if isSelectionMode {
-                let isSelected = viewModel?.isCategorySelected(category) == true
-                let isPartial = viewModel?.isCategoryPartiallySelected(category) == true
-                leadingAccessory = .checkbox(isPartial ? .partial : (isSelected ? .checked : .unchecked))
-            } else {
-                let isAuthorMode = viewModel?.viewMode == .author
-                leadingAccessory = .icon(isAuthorMode ? "person.fill" : "folder.fill")
-            }
-
             let config = ListContentConfiguration(
                 text: category.name,
                 font: font,
-                leadingAccessory: leadingAccessory,
+                leadingAccessory: categoryLeadingAccessory(for: category, isSelectionMode: isSelectionMode),
                 isExpanded: isExpanded,
                 root: true,
                 indentationLevel: category.level
@@ -47,13 +37,10 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
             cell.accessories = []
 
             // Wire up checkbox tap handler for selection mode
-            if isSelectionMode, let listContentView = cell.contentView as? ListContentView {
-                listContentView.onCheckboxTap = { [weak self] in
-                    guard let self else { return }
-                    viewModel?.toggleCategorySelection(category)
-                    onSelectionChanged?()
-                    reconfigureCategories(includingBooks: getAllBooks(in: category))
-                }
+            if let listContentView = cell.contentView as? ListContentView {
+                listContentView.onCheckboxTap = isSelectionMode
+                    ? { [weak self] in self?.handleCategorySelectionToggle(category) }
+                    : nil
             }
 
             cell.applyThemeConfigurationUpdateHandler()
@@ -67,13 +54,6 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
             let isDownloaded = viewModel?.isBookDownloaded(book) == true
             let isSelectionMode = viewModel?.isSelectionMode == true
 
-            let leadingAccessory: LeadingAccessoryType
-            if isSelectionMode {
-                let isSelected = viewModel?.isBookSelected(book) == true
-                leadingAccessory = .checkbox(isSelected ? .checked : .unchecked)
-            } else {
-                leadingAccessory = .icon(isDownloaded ? "book.fill" : "icloud.and.arrow.down")
-            }
             let isAuthorMode = viewModel?.viewMode == .author
             let indentationLevel: Int = if isAuthorMode {
                 1
@@ -85,7 +65,7 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
                 text: book.book,
                 font: font,
                 isDownloaded: isDownloaded && isSelectionMode,
-                leadingAccessory: leadingAccessory,
+                leadingAccessory: bookLeadingAccessory(for: book, isDownloaded: isDownloaded, isSelectionMode: isSelectionMode),
                 isExpanded: false,
                 root: false,
                 indentationLevel: indentationLevel
@@ -94,20 +74,84 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
             cell.accessories = []
 
             // Wire up checkbox tap handler for selection mode
-            if isSelectionMode, let listContentView = cell.contentView as? ListContentView {
-                listContentView.onCheckboxTap = { [weak self] in
-                    self?.handleBookSelectionToggle(book)
-                }
+            if let listContentView = cell.contentView as? ListContentView {
+                listContentView.onCheckboxTap = isSelectionMode
+                    ? { [weak self] in self?.handleBookSelectionToggle(book) }
+                    : nil
             }
 
             cell.applyThemeConfigurationUpdateHandler()
         }
     }
 
+    private func categoryLeadingAccessory(for category: CategoryData, isSelectionMode: Bool) -> LeadingAccessoryType {
+        guard isSelectionMode else {
+            return .icon(viewModel?.viewMode == .author ? "person.fill" : "folder.fill")
+        }
+        return switch viewModel?.categorySelectionState(for: category) ?? .none {
+        case .none: .checkbox(.unchecked)
+        case .partial: .checkbox(.partial)
+        case .all: .checkbox(.checked)
+        }
+    }
+
+    private func bookLeadingAccessory(for book: BooksData, isDownloaded: Bool, isSelectionMode: Bool) -> LeadingAccessoryType {
+        guard isSelectionMode else {
+            return .icon(isDownloaded ? "book.fill" : "icloud.and.arrow.down")
+        }
+        return .checkbox(viewModel?.isBookSelected(book) == true ? .checked : .unchecked)
+    }
+
+    private func handleCategorySelectionToggle(_ category: CategoryData) {
+        viewModel?.toggleCategorySelection(category)
+        onSelectionChanged?()
+        reconfigureCategories(includingBooks: getAllBooks(in: category))
+    }
+
     private func handleBookSelectionToggle(_ book: BooksData) {
         viewModel?.toggleBookSelection(book)
         onSelectionChanged?()
         reconfigureCategories(includingBook: book)
+    }
+
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard let viewModel,
+              let listCell = cell as? UICollectionViewListCell,
+              var config = listCell.contentConfiguration as? ListContentConfiguration,
+              let item = dataSource.itemIdentifier(for: indexPath)
+        else { return }
+
+        let isSelectionMode = viewModel.isSelectionMode
+        let expectedAccessory: LeadingAccessoryType
+        let expectedIsDownloaded: Bool
+        let expectedTapHandler: (() -> Void)?
+
+        switch item {
+        case let .category(category):
+            expectedIsDownloaded = false
+            expectedAccessory = categoryLeadingAccessory(for: category, isSelectionMode: isSelectionMode)
+            expectedTapHandler = isSelectionMode
+                ? { [weak self] in self?.handleCategorySelectionToggle(category) }
+                : nil
+        case let .book(book):
+            let isDownloaded = viewModel.isBookDownloaded(book)
+            expectedIsDownloaded = isDownloaded && isSelectionMode
+            expectedAccessory = bookLeadingAccessory(for: book, isDownloaded: isDownloaded, isSelectionMode: isSelectionMode)
+            expectedTapHandler = isSelectionMode
+                ? { [weak self] in self?.handleBookSelectionToggle(book) }
+                : nil
+        case .loadMore:
+            return
+        }
+
+        if config.leadingAccessory != expectedAccessory || config.isDownloaded != expectedIsDownloaded {
+            config.leadingAccessory = expectedAccessory
+            config.isDownloaded = expectedIsDownloaded
+            listCell.contentConfiguration = config
+        }
+        if let listContentView = listCell.contentView as? ListContentView {
+            listContentView.onCheckboxTap = expectedTapHandler
+        }
     }
 
     override func didSelectBook(_ book: BooksData) {
