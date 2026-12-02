@@ -191,7 +191,7 @@ extension ResultsHandler {
 
     private func groupRawResultRows(_ results: [RawResultRow]) -> [String: SavedResultsGroup] {
         let uniqueBkIds = Array(Set(results.map(\.bkId)))
-        let books = LibraryDataManager.shared.getBook(uniqueBkIds)
+        let books = LibraryCatalogStore.shared.getBook(uniqueBkIds)
         var booksById: [Int: String] = [:]
         for b in books {
             booksById[b.id] = b.book

@@ -46,7 +46,7 @@ extension ReaderViewModel {
         }
 
         guard let stateBook = state.currentBook,
-              let book = LibraryDataManager.shared.booksById[stateBook.id]
+              let book = LibraryCatalogStore.shared.booksById[stateBook.id]
         else {
             cleanUpState()
             return nil
@@ -121,7 +121,7 @@ extension ReaderViewModel {
         }
 
         let title = book.book
-        let muallif = LibraryDataManager.shared.getAuthor(book.muallif)
+        let muallif = LibraryCatalogStore.shared.getAuthor(book.muallif)
 
         if let page {
             let pageArb = String(page).convertToArabicDigits()
