@@ -15,7 +15,20 @@ import SwiftUI
 final class BookUpdateViewModel {
     private let mutationEngine: any BookMutationExecuting
 
-    var availableUpdates: [BookUpdateItem] = []
+    var availableUpdates: [BookUpdateItem] = [] {
+        didSet {
+            updateFilteredUpdates()
+        }
+    }
+
+    var searchText: String = "" {
+        didSet {
+            guard searchText != oldValue else { return }
+            updateFilteredUpdates()
+        }
+    }
+
+    private(set) var filteredUpdates: [BookUpdateItem] = []
     var isLoadingList = false
     var isUpdating = false
     var progressMessage = ""
@@ -43,6 +56,17 @@ final class BookUpdateViewModel {
 
     var hasUpdates: Bool {
         !availableUpdates.isEmpty
+    }
+
+    private func updateFilteredUpdates() {
+        if searchText.isEmpty {
+            filteredUpdates = availableUpdates
+        } else {
+            filteredUpdates = availableUpdates.filter {
+                $0.bookName.localizedCaseInsensitiveContains(searchText)
+                    || "\($0.id)".contains(searchText)
+            }
+        }
     }
 
     // MARK: - Update Selection Summary
@@ -81,6 +105,7 @@ final class BookUpdateViewModel {
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                await LibraryCatalogStore.shared.loadData()
                 let items = try await BookUpdateManager.shared
                     .fetchAvailableUpdates(from: Self.mainCSVURL)
 
@@ -266,27 +291,34 @@ final class BookUpdateViewModel {
         }
 
         var completedDownloads = 0
+        var nextIndex = 0
+        let concurrencyLimit = max(1, maxConcurrentDownloads)
 
-        for chunkStart in stride(from: 0, to: taskInputs.count, by: maxConcurrentDownloads) {
-            let chunkEnd = min(chunkStart + maxConcurrentDownloads, taskInputs.count)
-            let chunk = Array(taskInputs[chunkStart ..< chunkEnd])
-
-            await withTaskGroup(of: DownloadTaskOutput.self) { group in
-                for taskInput in chunk {
-                    group.addTask {
-                        await Self.stageSingleBookDownload(input: taskInput, authIndexMap: authIndexMap)
-                    }
+        await withTaskGroup(of: DownloadTaskOutput.self) { group in
+            while nextIndex < min(concurrencyLimit, taskInputs.count) {
+                let taskInput = taskInputs[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await Self.stageSingleBookDownload(input: taskInput, authIndexMap: authIndexMap)
                 }
+            }
 
-                for await output in group {
-                    completedDownloads += 1
-                    processDownloadOutput(
-                        output,
-                        selectedContexts: selectedContexts,
-                        stagedUpdates: &stagedUpdates
-                    )
-                    progressMessage = String(localized:
-                        "Downloading books... (\(completedDownloads)/\(selectedContexts.count))")
+            for await output in group {
+                completedDownloads += 1
+                processDownloadOutput(
+                    output,
+                    selectedContexts: selectedContexts,
+                    stagedUpdates: &stagedUpdates
+                )
+                progressMessage = String(localized:
+                    "Downloading books... (\(completedDownloads)/\(selectedContexts.count))")
+
+                if nextIndex < taskInputs.count, !Task.isCancelled {
+                    let nextInput = taskInputs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await Self.stageSingleBookDownload(input: nextInput, authIndexMap: authIndexMap)
+                    }
                 }
             }
         }
