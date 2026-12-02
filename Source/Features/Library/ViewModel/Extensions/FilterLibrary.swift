@@ -21,7 +21,8 @@ extension LibraryViewModel {
         case .downloaded:
             showOnlyDownloaded = true
             isFlatMode = false
-            filtered = dataManager.filterIntegrated()
+            // Mode .author membangun ulang daftarnya dari _authorHierarchy di updateDisplayedCategories()
+            filtered = viewMode == .author ? [] : dataManager.filterIntegrated()
 
         case .favorites:
             showOnlyDownloaded = false

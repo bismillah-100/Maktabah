@@ -475,7 +475,7 @@ final class LibraryCatalogStore: Sendable {
         // Jika kategori sendiri cocok, tampilkan semua children-nya tanpa filter
         // (misalnya: author "Imam Nawawi" cocok → semua bukunya ditampilkan)
         if categoryMatches {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = category.children
             return cloned
         }
@@ -494,7 +494,7 @@ final class LibraryCatalogStore: Sendable {
 
         // Jika ada children yang cocok, return kategori dengan children yang terfilter
         if !filteredChildren.isEmpty {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = filteredChildren
             return cloned
         }
@@ -512,7 +512,7 @@ final class LibraryCatalogStore: Sendable {
 
         for category in categories where category.normalizedName.contains(normalizedSearch) {
             // Author name matches - return ALL books under this author
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = category.children
             matchedAuthors.append(cloned)
         }
@@ -535,7 +535,7 @@ final class LibraryCatalogStore: Sendable {
             }
 
             if !matchingBooks.isEmpty {
-                let cloned = category.copy()
+                let cloned = category.copyShallow()
                 cloned.children = matchingBooks
                 result.append(cloned)
             }
@@ -568,7 +568,7 @@ final class LibraryCatalogStore: Sendable {
             !filteredChildren.isEmpty || includeCategoryIfEmpty(category)
 
         if shouldInclude {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = filteredChildren
             return cloned
         }
@@ -576,11 +576,22 @@ final class LibraryCatalogStore: Sendable {
         return nil
     }
 
+    private func archiveIdsSnapshot(from state: LibraryState) -> Set<Int> {
+        if state.archivesBuiltFromFullData {
+            return Set(state.archives.keys)
+        }
+        var ids = Set<Int>()
+        for book in state.booksById.values {
+            ids.insert(book.archive)
+        }
+        return ids
+    }
+
     /// Kembalikan salinan hierarchy yang hanya berisi kitab yang belum terintegrasi.
     func filterNotIntegrated() -> [CategoryData] {
         guard configProvider.isUsingBundleMode else { return [] }
         let (rootCats, archiveIds) = state.withLock {
-            ($0.allRootCategories, Set($0.booksById.values.map(\.archive)))
+            ($0.allRootCategories, archiveIdsSnapshot(from: $0))
         }
         let isIntegrated = integrationCache.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
         return rootCats.compactMap { root in
@@ -593,12 +604,7 @@ final class LibraryCatalogStore: Sendable {
     /// Bangun hierarchy berdasarkan Author (Muallif)
     /// Root = Author, Children = BooksData yang ditulis oleh author tersebut
     func buildAuthorHierarchy() -> [CategoryData] {
-        let authors = db.fetchAllAuthors()
-
-        var authorMap: [Int: Muallif] = [:]
-        for author in authors where authorMap[author.id] == nil {
-            authorMap[author.id] = author.muallif
-        }
+        let authors = db.fetchAuthorNames()
 
         let allBooks: [BooksData] = state.withLock {
             Array($0.booksById.values)
@@ -610,20 +616,19 @@ final class LibraryCatalogStore: Sendable {
         var processedAuthorIds: Set<Int> = []
 
         // First pass: authors that exist in the Auth table
-        for (authorId, muallif) in authors {
+        for (authorId, authorName) in authors {
             let books = booksByAuthor[authorId] ?? []
             guard !books.isEmpty else { continue }
 
             processedAuthorIds.insert(authorId)
-            authorCategories.append(createAuthorCategory(id: authorId, name: muallif.nama, books: books, order: authorId))
+            authorCategories.append(createAuthorCategory(id: authorId, name: authorName, books: books, order: authorId))
         }
 
         // Second pass: authors not in Auth table but have books
         let unprocessedBooks = booksByAuthor.filter { !processedAuthorIds.contains($0.key) }
         for (authorId, books) in unprocessedBooks.sorted(by: { $0.key < $1.key }) {
             guard !books.isEmpty else { continue }
-            let authorName = authorMap[authorId]?.nama ?? "Unknown Author (\(authorId))"
-            authorCategories.append(createAuthorCategory(id: authorId, name: authorName, books: books, order: authorId))
+            authorCategories.append(createAuthorCategory(id: authorId, name: "Unknown Author (\(authorId))", books: books, order: authorId))
         }
 
         // Third pass: books with muallif = 0
@@ -676,7 +681,7 @@ final class LibraryCatalogStore: Sendable {
     func filterIntegrated(base: [CategoryData]? = nil) -> [CategoryData] {
         let rootCats = base ?? state.withLock { $0.allRootCategories }
         guard configProvider.isUsingBundleMode else { return rootCats }
-        let archiveIds = state.withLock { Set($0.booksById.values.map(\.archive)) }
+        let archiveIds = state.withLock { archiveIdsSnapshot(from: $0) }
         let isIntegrated = integrationCache.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
         return rootCats.compactMap { root in
             applyHierarchyFilter(to: root, bookCondition: isIntegrated)
