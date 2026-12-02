@@ -20,7 +20,6 @@ class SidebarVC: NSViewController {
     var onSearchCleared: (() -> Void)?
 
     var tocTree: [TOCNode] = []
-    var idToRow: [Int: Int] = [:]
 
     var filteredTree: [TOCNode] = []
     var flatNodes: [TOCNode] = []
@@ -174,7 +173,6 @@ class SidebarVC: NSViewController {
         flatNodes = flat
 
         outlineView.reloadData()
-        rebuildLookupCache()
     }
 
     @IBAction func searchContents(_ sender: NSSearchField) {
@@ -196,26 +194,12 @@ class SidebarVC: NSViewController {
         filteredTree = flatNodes.filter { $0.bab.localizedStandardContains(query) }
         outlineView.reloadData()
         outlineView.expandItem(nil, expandChildren: true) // supaya semua hasil terlihat
-        rebuildLookupCache()
-    }
-
-    @MainActor
-    func rebuildLookupCache() {
-        guard let outlineView else { return }
-        idToRow.removeAll(keepingCapacity: true)
-
-        for row in 0 ..< outlineView.numberOfRows {
-            if let node = outlineView.item(atRow: row) as? TOCNode {
-                idToRow[node.id] = row
-            }
-        }
     }
 
     func cleanUpOutlineView() {
         filteredTree.removeAll()
         tocTree.removeAll()
         flatNodes.removeAll()
-        idToRow.removeAll()
         searchField.stringValue.removeAll()
         outlineView.reloadData()
     }
@@ -338,16 +322,14 @@ extension SidebarVC {
 
         // 1) expand semua parent agar row ada di outlineView
         if let path {
-            // expand parents (exclude the node itself)
-            for parent in path.dropLast() {
+            for parent in path.dropLast() where !outlineView.isItemExpanded(parent) {
                 outlineView.expandItem(parent)
             }
-            // 2) rebuild cache karena jumlah rows berubah akibat expand
-            rebuildLookupCache()
         }
 
-        // 3) ambil row dan select
-        if let row = idToRow[node.id] {
+        // 2) ambil row langsung dari outlineView dan select
+        let row = outlineView.row(forItem: node)
+        if row >= 0 {
             // hindari re-select jika sudah selected
             if outlineView.selectedRow != row {
                 outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
@@ -382,7 +364,6 @@ extension SidebarVC {
             }
             expandMatchingNodes(in: tocTree)
             outlineView.endUpdates()
-            rebuildLookupCache()
         }
 
         if let scrollOrigin {

@@ -39,7 +39,7 @@ extension ReaderViewModel {
                 resetReaderForDeletedOrCleanedBook()
                 #endif
             }
-        
+
         case let .updated(bookIds, _, _), let .integrated(bookIds, _, _):
             guard let id = currentBook?.id, bookIds.contains(id),
                   let freshBook = LibraryCatalogStore.shared.booksById[id]
@@ -69,6 +69,7 @@ extension ReaderViewModel {
     }
 
     private func reloadCurrentBookAfterUpdate(_ book: BooksData) {
+        resetNavigationLimits()
         currentBook = book
         do {
             try bookConnection.connect(archive: book.archive, force: true)
@@ -86,6 +87,7 @@ extension ReaderViewModel {
 
     #if os(iOS)
     private func resetReaderForDeletedOrCleanedBook() {
+        resetNavigationLimits()
         currentBook = nil
         contentText = ""
         currentPage = nil

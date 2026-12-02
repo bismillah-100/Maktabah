@@ -79,6 +79,7 @@ extension ReaderViewModel {
     }
 
     func resetContentState() {
+        resetNavigationLimits()
         contentText = ""
         currentPage = nil
         currentPart = nil
