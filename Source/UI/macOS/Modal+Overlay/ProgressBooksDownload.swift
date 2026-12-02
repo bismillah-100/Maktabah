@@ -368,11 +368,13 @@ extension View {
 ///
 /// defer { Task { @MainActor in BookIntegrateModalCenter.shared.dismiss() } }
 ///
-/// try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+/// try await BookMutationEngine.shared.ensureBookIntegrated(
 ///     book,
-///     onIntegrating: {
-///         await BookIntegrateModalCenter.shared.showIntegrating()
-///     }
+///     callbacks: .init(
+///         onIntegrating: {
+///             await BookIntegrateModalCenter.shared.showIntegrating()
+///         }
+///     )
 /// )
 /// ```
 @MainActor
@@ -533,24 +535,26 @@ extension BookIntegrateModalCenter {
 
         try await BookMutationEngine.shared.ensureBookIntegrated(
             book,
-            onDownloadProgress: { [weak self] written, total in
-                let writtenStr = written.formattedByteCount
-                let totalStr = total > 0 ? total.formattedByteCount : ""
-                let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
-                Task { @MainActor [weak self] in
-                    guard let state = self?.progressState, state.mode == .downloading else { return }
-                    state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
-                    withAnimation(.linear(duration: 0.15)) {
-                        state.progress = progress
+            callbacks: .init(
+                onDownloadProgress: { [weak self] written, total in
+                    let writtenStr = written.formattedByteCount
+                    let totalStr = total > 0 ? total.formattedByteCount : ""
+                    let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
+                    Task { @MainActor [weak self] in
+                        guard let state = self?.progressState, state.mode == .downloading else { return }
+                        state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
+                        withAnimation(.linear(duration: 0.15)) {
+                            state.progress = progress
+                        }
                     }
+                },
+                onIntegrating: { [weak self] in
+                    await self?.completeDownloadBeforeIntegrating()
+                },
+                onProgress: { [weak self] phase in
+                    await self?.updateProgressPhase(phase)
                 }
-            },
-            onIntegrating: { [weak self] in
-                await self?.completeDownloadBeforeIntegrating()
-            },
-            onProgress: { [weak self] phase in
-                await self?.updateProgressPhase(phase)
-            }
+            )
         )
 
         withAnimation(.easeInOut(duration: 0.25)) {
