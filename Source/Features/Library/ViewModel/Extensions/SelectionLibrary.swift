@@ -32,15 +32,47 @@ extension LibraryViewModel {
         }
     }
 
+    enum CategorySelectionState {
+        case none
+        case partial
+        case all
+    }
+
+    func categorySelectionState(for category: CategoryData) -> CategorySelectionState {
+        var hasSelected = false
+        var hasUnselected = false
+
+        func traverse(_ cat: CategoryData) -> Bool {
+            for child in cat.children {
+                if let book = child as? BooksData {
+                    if selectedBookIds.contains(book.id) {
+                        hasSelected = true
+                    } else {
+                        hasUnselected = true
+                    }
+                    if hasSelected, hasUnselected {
+                        return true
+                    }
+                } else if let sub = child as? CategoryData {
+                    if traverse(sub) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        _ = traverse(category)
+        if hasSelected, hasUnselected { return .partial }
+        return hasSelected ? .all : .none
+    }
+
     func isCategorySelected(_ category: CategoryData) -> Bool {
-        let books = getAllBooks(in: category)
-        return !books.isEmpty && books.allSatisfy { selectedBookIds.contains($0.id) }
+        categorySelectionState(for: category) == .all
     }
 
     func isCategoryPartiallySelected(_ category: CategoryData) -> Bool {
-        let books = getAllBooks(in: category)
-        guard !books.isEmpty else { return false }
-        return books.contains { selectedBookIds.contains($0.id) } && books.contains { !selectedBookIds.contains($0.id) }
+        categorySelectionState(for: category) == .partial
     }
 
     func toggleCategorySelection(_ category: CategoryData) {
@@ -74,24 +106,80 @@ extension LibraryViewModel {
         category.allBooks
     }
 
-    var selectedDeleteBooks: [BooksData] {
-        booksForSelectedIds(in: displayedCategories).filter { book in
-            if AppConfig.isUsingBundleMode {
-                isBookDownloaded(book) || CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
-            } else {
-                CoreBookOriginClassifier.shared.shouldRemoveBook(id: book.id)
+    private func selectedBooksInMemory(orderedByDisplay: Bool) -> [BooksData] {
+        guard !selectedBookIds.isEmpty else { return [] }
+        let booksById = dataManager.booksById
+        guard orderedByDisplay else {
+            return selectedBookIds.compactMap { booksById[$0] }
+        }
+
+        var result: [BooksData] = []
+        var seenIds = Set<Int>()
+        result.reserveCapacity(selectedBookIds.count)
+
+        for book in booksForSelectedIds(in: displayedCategories) where seenIds.insert(book.id).inserted {
+            result.append(book)
+        }
+
+        if seenIds.count < selectedBookIds.count {
+            for id in selectedBookIds.subtracting(seenIds).sorted() {
+                if let book = booksById[id] {
+                    result.append(book)
+                }
             }
         }
+        return result
+    }
+
+    private func selectedDeletePredicate(for selected: [BooksData]) -> (BooksData) -> Bool {
+        let shouldRemove = CoreBookOriginClassifier.shared.makeShouldRemoveBookPredicate()
+        guard AppConfig.isUsingBundleMode else {
+            return shouldRemove
+        }
+        let archiveIds = Set(selected.map(\.archive))
+        let isIntegrated = IntegrationCache.shared.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
+        return { book in isIntegrated(book) || shouldRemove(book) }
+    }
+
+    private func selectedDeleteBooks(orderedByDisplay: Bool) -> [BooksData] {
+        let selected = selectedBooksInMemory(orderedByDisplay: orderedByDisplay)
+        guard !selected.isEmpty else { return [] }
+        return selected.filter(selectedDeletePredicate(for: selected))
+    }
+
+    var selectedDeleteBooks: [BooksData] {
+        selectedDeleteBooks(orderedByDisplay: false)
     }
 
     var selectedDeleteCount: Int {
-        selectedDeleteBooks.count
+        let selected = selectedBooksInMemory(orderedByDisplay: false)
+        guard !selected.isEmpty else { return 0 }
+        return selected.count(where: selectedDeletePredicate(for: selected))
+    }
+
+    private func selectedDownloadBooks(orderedByDisplay: Bool) -> [BooksData] {
+        guard AppConfig.isUsingBundleMode else { return [] }
+        let selected = selectedBooksInMemory(orderedByDisplay: orderedByDisplay)
+        guard !selected.isEmpty else { return [] }
+
+        let isCore = CoreBookOriginClassifier.shared.makeIsCoreBookPredicate()
+        let archiveIds = Set(selected.map(\.archive))
+        let isIntegrated = IntegrationCache.shared.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
+        return selected.filter { book in
+            !isIntegrated(book) && isCore(book)
+        }
     }
 
     var selectedDownloadBooks: [BooksData] {
-        booksForSelectedIds(in: displayedCategories).filter {
-            !isBookDownloaded($0) && CoreBookOriginClassifier.shared.isCoreBook(id: $0.id)
-        }
+        selectedDownloadBooks(orderedByDisplay: false)
+    }
+
+    func orderedSelectedDownloadBooks() -> [BooksData] {
+        selectedDownloadBooks(orderedByDisplay: true)
+    }
+
+    func orderedSelectedDeleteBooks() -> [BooksData] {
+        selectedDeleteBooks(orderedByDisplay: true)
     }
 
     nonisolated static func deleteConfirmationMessage(
@@ -136,10 +224,10 @@ extension LibraryViewModel {
     }
 
     func startBulkDeletion(onFinished: @escaping @Sendable () -> Void) {
-        let books = selectedDeleteBooks
+        let books = orderedSelectedDeleteBooks()
         guard !books.isEmpty else { return }
         Task { [weak self] in
-            try? await BookMutationEngine.shared.deleteBooks(books)
+            _ = try? await BookMutationEngine.shared.deleteBooks(books)
             self?.exitSelectionMode()
             onFinished()
         }

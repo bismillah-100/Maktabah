@@ -136,6 +136,28 @@ class iOSSearchFilterViewController: iOSHierarchicalCollectionViewController {
     override func didSelectBook(_ book: BooksData) {
         toggleBookSelection(book)
     }
+
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard let listCell = cell as? UICollectionViewListCell,
+              var config = listCell.contentConfiguration as? ListContentConfiguration,
+              let item = dataSource.itemIdentifier(for: indexPath)
+        else { return }
+
+        let expectedAccessory: LeadingAccessoryType
+        switch item {
+        case let .category(category):
+            expectedAccessory = .checkbox(checkboxState(for: cachedBooks(for: category)))
+        case let .book(book):
+            expectedAccessory = .checkbox(selectedBookIds.contains(book.id) ? .checked : .unchecked)
+        case .loadMore:
+            return
+        }
+
+        if config.leadingAccessory != expectedAccessory {
+            config.leadingAccessory = expectedAccessory
+            listCell.contentConfiguration = config
+        }
+    }
 }
 
 // MARK: - SwiftUI Wrapper
