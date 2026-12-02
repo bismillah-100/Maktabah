@@ -22,7 +22,7 @@ final class LibraryViewModel: ViewModelBase {
     var displayedCategories: [CategoryData] = []
     var filterMode: LibraryFilterMode = .all
     var isFlatMode: Bool = false
-    var selectedBookName: String?
+    var selectedBookId: Int?
     var rootCategories: [CategoryData] = []
     var selectedBookIds: Set<Int> = []
     var isSelectionMode = false
@@ -109,7 +109,7 @@ final class LibraryViewModel: ViewModelBase {
     }
 
     var baseCategories: [CategoryData] = []
-    var bookLookup: [String: (category: CategoryData, book: BooksData)] = [:]
+    var bookLookup: [Int: (category: CategoryData, book: BooksData)] = [:]
     let lookupQueue = SerialTaskQueue()
 
     var hasLoadedLibrary = false
@@ -184,19 +184,22 @@ final class LibraryViewModel: ViewModelBase {
 
     func setBaseCategories(_ categories: [CategoryData], reload: Bool) {
         baseCategories = categories
+        #if os(macOS)
         buildBookLookup()
+        #endif
     }
 
     func buildBookLookup() {
+        #if os(macOS)
         lookupQueue.cancelAll()
         lookupQueue.enqueue { @MainActor [weak self] in
             guard let self else { return }
-            var newLookup: [String: (category: CategoryData, book: BooksData)] = [:]
+            var newLookup: [Int: (category: CategoryData, book: BooksData)] = [:]
 
             func traverse(_ category: CategoryData) {
                 for child in category.children {
                     if let book = child as? BooksData {
-                        newLookup[book.book] = (category, book)
+                        newLookup[book.id] = (category, book)
                     } else if let sub = child as? CategoryData {
                         traverse(sub)
                     }
@@ -209,6 +212,7 @@ final class LibraryViewModel: ViewModelBase {
 
             bookLookup = newLookup
         }
+        #endif
     }
 
     // MARK: - Migration Support
@@ -217,6 +221,14 @@ final class LibraryViewModel: ViewModelBase {
         if selectedBookIds.contains(oldId) {
             selectedBookIds.remove(oldId)
             selectedBookIds.insert(newId)
+        }
+        if selectedBookId == oldId {
+            selectedBookId = newId
+        }
+        if let entry = bookLookup.removeValue(forKey: oldId),
+           let migratedBook = dataManager.booksById[newId]
+        {
+            bookLookup[newId] = (entry.category, migratedBook)
         }
         if singleBookToDelete?.id == oldId {
             singleBookToDelete = dataManager.getBook([newId]).first
