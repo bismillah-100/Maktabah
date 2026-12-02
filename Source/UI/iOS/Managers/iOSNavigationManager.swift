@@ -239,24 +239,26 @@ class iOSNavigationManager {
             do {
                 try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
-                    onDownloadProgress: { written, total in
-                        let writtenStr = written.formattedByteCount
-                        let totalStr = total > 0 ? total.formattedByteCount : ""
-                        let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
-                        Task { @MainActor in
-                            guard state.mode == .downloading else { return }
-                            state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
-                            withAnimation(.linear(duration: 0.15)) {
-                                state.progress = progress
+                    callbacks: .init(
+                        onDownloadProgress: { written, total in
+                            let writtenStr = written.formattedByteCount
+                            let totalStr = total > 0 ? total.formattedByteCount : ""
+                            let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
+                            Task { @MainActor in
+                                guard state.mode == .downloading else { return }
+                                state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
+                                withAnimation(.linear(duration: 0.15)) {
+                                    state.progress = progress
+                                }
                             }
+                        },
+                        onIntegrating: { [weak self] in
+                            await self?.completeDownloadBeforeIntegrating(for: state)
+                        },
+                        onProgress: { [weak self] phase in
+                            await self?.updateProgressPhase(for: state, phase: phase)
                         }
-                    },
-                    onIntegrating: { [weak self] in
-                        await self?.completeDownloadBeforeIntegrating(for: state)
-                    },
-                    onProgress: { [weak self] phase in
-                        await self?.updateProgressPhase(for: state, phase: phase)
-                    }
+                    )
                 )
 
                 withAnimation(.easeInOut(duration: 0.15)) {

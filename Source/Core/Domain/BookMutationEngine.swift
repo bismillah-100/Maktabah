@@ -26,6 +26,22 @@ struct StagedOnlineApplyReceipt: Sendable {
     let newArchiveId: Int
 }
 
+struct BundleIntegrationCallbacks: Sendable {
+    let onDownloadProgress: (@Sendable (Int64, Int64) -> Void)?
+    let onIntegrating: (@Sendable () async -> Void)?
+    let onProgress: (@Sendable (IntegratePhase) async -> Void)?
+
+    init(
+        onDownloadProgress: (@Sendable (Int64, Int64) -> Void)? = nil,
+        onIntegrating: (@Sendable () async -> Void)? = nil,
+        onProgress: (@Sendable (IntegratePhase) async -> Void)? = nil
+    ) {
+        self.onDownloadProgress = onDownloadProgress
+        self.onIntegrating = onIntegrating
+        self.onProgress = onProgress
+    }
+}
+
 protocol BookMutationExecuting: Sendable {
     @discardableResult
     func importOfflineBook(
@@ -575,21 +591,32 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
 
     func ensureBookIntegrated(
         _ book: BooksData,
-        onDownloadProgress: (@Sendable (_ bytesWritten: Int64, _ totalBytes: Int64) -> Void)? = nil,
-        onIntegrating: (@Sendable () async -> Void)? = nil,
-        onProgress: (@Sendable (IntegratePhase) async -> Void)? = nil
+        callbacks: BundleIntegrationCallbacks
     ) async throws {
-        guard configProvider.isUsingBundleMode else { return }
+        let integrated = try await writeBundleBookToArchive(
+            book,
+            callbacks: callbacks
+        )
+        if integrated {
+            await finalizeBatchBundleIntegrations([book])
+        }
+    }
+
+    @discardableResult
+    func writeBundleBookToArchive(
+        _ book: BooksData,
+        callbacks: BundleIntegrationCallbacks
+    ) async throws -> Bool {
+        guard configProvider.isUsingBundleMode else { return false }
         guard book.archive > 0 else { throw BookArchiveIntegrateError.invalidArchiveId(book.archive) }
 
         if archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id) {
-            await finalizeBundleIntegration(book: book)
-            return
+            return true
         }
 
         let sourceURL = try await resolveValidSourceURL(
             book: book,
-            onProgress: onDownloadProgress
+            onProgress: callbacks.onDownloadProgress
         )
 
         try await writeCoordinator.runDeduplicatedIntegration(
@@ -599,7 +626,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
                 if self.archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id) {
                     return nil
                 }
-                await onIntegrating?()
+                await callbacks.onIntegrating?()
                 let compressedStagingURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("stage_zstd_\(book.id)_\(UUID().uuidString).sqlite")
                 do {
@@ -628,20 +655,33 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
                     sourceURL: sourceURL,
                     precompressedStagingURL: compressedStagingURL,
                     lease: lease,
-                    onProgress: onProgress
+                    onProgress: callbacks.onProgress
                 )
             }
         )
 
-        await finalizeBundleIntegration(book: book)
+        return true
     }
 
-    private func finalizeBundleIntegration(book: BooksData) async {
+    func finalizeBatchBundleIntegrations(_ books: [BooksData]) async {
+        guard !books.isEmpty else { return }
+
+        let archiveChanges = books.map {
+            BookCacheInvalidationPlan.ArchiveChange(bookId: $0.id, oldArchiveId: nil, newArchiveId: $0.archive)
+        }
+        let bookIds = Set(books.map(\.id))
+        let archiveIds = Set(books.map(\.archive).filter { $0 > 0 })
+
         cacheCoordinator.invalidateSynchronously(
-            plan: .integrated(bookId: book.id, archiveId: book.archive)
+            plan: BookCacheInvalidationPlan(
+                archiveChanges: archiveChanges,
+                invalidatedBookIds: bookIds,
+                invalidatedArchiveIds: archiveIds,
+                resetAll: false
+            )
         )
         await emitLifecycleEvent(
-            .integrated(bookIds: [book.id], archiveIds: [book.archive])
+            .integrated(bookIds: bookIds, archiveIds: archiveIds)
         )
     }
 

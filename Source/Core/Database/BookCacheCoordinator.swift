@@ -61,6 +61,7 @@ struct BookCacheHandlers: Sendable {
     var removeDownloadedBookCache: @Sendable (Int) -> Void = { _ in }
     var markIntegrated: @Sendable (Int, Int) -> Void = { _, _ in }
     var unmarkIntegrated: @Sendable (Int, Int) -> Void = { _, _ in }
+    var applyArchiveChanges: (@Sendable ([BookCacheInvalidationPlan.ArchiveChange]) -> Void)? = nil
     var resetIntegrationCache: @Sendable () -> Void = {}
     var clearSearchHitResolver: @MainActor @Sendable () -> Void = {}
 
@@ -82,6 +83,7 @@ struct BookCacheHandlers: Sendable {
         removeDownloadedBookCache: { BookDownloadManager.shared.removeCachedBook(bookId: $0) },
         markIntegrated: { IntegrationCache.shared.markIntegrated(bookId: $0, archiveId: $1) },
         unmarkIntegrated: { IntegrationCache.shared.unmarkIntegrated(bookId: $0, archiveId: $1) },
+        applyArchiveChanges: { IntegrationCache.shared.applyArchiveChanges($0) },
         resetIntegrationCache: { IntegrationCache.shared.resetInMemoryCache() },
         clearSearchHitResolver: { SearchHitResolver.shared.clearCache() }
     )
@@ -117,6 +119,7 @@ final class BookCacheCoordinator: Sendable {
             removeDownloadedBookCache: removeDownloadedBookCache,
             markIntegrated: { integrationCache.markIntegrated(bookId: $0, archiveId: $1) },
             unmarkIntegrated: { integrationCache.unmarkIntegrated(bookId: $0, archiveId: $1) },
+            applyArchiveChanges: { integrationCache.applyArchiveChanges($0) },
             resetIntegrationCache: { integrationCache.resetInMemoryCache() },
             clearSearchHitResolver: clearSearchHitResolver
         ))
@@ -156,12 +159,16 @@ final class BookCacheCoordinator: Sendable {
             invalidateBookRuntimeCaches(bookId: bookId)
         }
 
-        for change in plan.archiveChanges {
-            if let oldArchiveId = change.oldArchiveId, oldArchiveId > 0, oldArchiveId != change.newArchiveId {
-                handlers.unmarkIntegrated(change.bookId, oldArchiveId)
-            }
-            if let newArchiveId = change.newArchiveId, newArchiveId > 0 {
-                handlers.markIntegrated(change.bookId, newArchiveId)
+        if let applyArchiveChanges = handlers.applyArchiveChanges {
+            applyArchiveChanges(plan.archiveChanges)
+        } else {
+            for change in plan.archiveChanges {
+                if let oldArchiveId = change.oldArchiveId, oldArchiveId > 0, oldArchiveId != change.newArchiveId {
+                    handlers.unmarkIntegrated(change.bookId, oldArchiveId)
+                }
+                if let newArchiveId = change.newArchiveId, newArchiveId > 0 {
+                    handlers.markIntegrated(change.bookId, newArchiveId)
+                }
             }
         }
     }

@@ -270,4 +270,21 @@ struct IntegrationCacheTests {
         let integratedIds = books.filter(predicate).map(\.id)
         #expect(integratedIds == [1, 5000])
     }
+
+    @Test("applyArchiveChanges memutar mark dan unmark secara berurutan pada arsip yang sama")
+    func testApplyArchiveChangesPreservesOrder() throws {
+        let harness = try TestMaktabahHarness(isUsingBundleMode: true)
+        let cache = harness.integrationCache
+
+        cache.applyArchiveChanges([
+            .init(bookId: 10, oldArchiveId: nil, newArchiveId: 1),
+            .init(bookId: 10, oldArchiveId: 1, newArchiveId: 2),
+            .init(bookId: 20, oldArchiveId: 1, newArchiveId: nil),
+            .init(bookId: 20, oldArchiveId: nil, newArchiveId: 1),
+        ])
+
+        #expect(!cache.isIntegrated(bookId: 10, archiveId: 1))
+        #expect(cache.isIntegrated(bookId: 10, archiveId: 2))
+        #expect(cache.isIntegrated(bookId: 20, archiveId: 1))
+    }
 }
