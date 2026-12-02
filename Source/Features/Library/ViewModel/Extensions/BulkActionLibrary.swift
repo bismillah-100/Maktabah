@@ -19,7 +19,7 @@ extension LibraryViewModel {
         progressState: BundleArchiveDownloadProgressState,
         onFinished: @escaping (String?) -> Void
     ) {
-        let books = selectedDownloadBooks
+        let books = orderedSelectedDownloadBooks()
         guard !books.isEmpty else { return }
         isBulkDownloading = true
         progressState.mode = .downloading
