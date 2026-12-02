@@ -22,10 +22,28 @@ class CategoryData: @unchecked Sendable {
         self.order = order
     }
 
+    private init(id: Int, internedName: String, normalizedName: String, level: Int, order: Int) {
+        self.id = id
+        name = internedName
+        self.normalizedName = normalizedName
+        self.level = level
+        self.order = order
+    }
+
     func copy(with zone: NSZone? = nil) -> CategoryData {
         CategoryData(
             id: id,
             name: StringInterner.shared.intern(name),
+            level: level,
+            order: order
+        )
+    }
+
+    func copyShallow() -> CategoryData {
+        CategoryData(
+            id: id,
+            internedName: name,
+            normalizedName: normalizedName,
             level: level,
             order: order
         )
