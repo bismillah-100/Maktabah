@@ -93,6 +93,7 @@ final class BookUpdateItem: Identifiable, @unchecked Sendable {
     let id: Int
     let bookName: String
     let category: Int
+    let categoryName: String
     let existsInLibrary: Bool
     var currentVersion: Int64?
     let newVersion: Int64
@@ -117,14 +118,11 @@ final class BookUpdateItem: Identifiable, @unchecked Sendable {
         fileSize.formattedByteCount
     }
 
-    var categoryName: String {
-        LibraryDataManager.shared.categoryMap[category]?.name ?? ""
-    }
-
     init(
         id: Int,
         bookName: String,
         category: Int,
+        categoryName: String = "",
         existsInLibrary: Bool,
         currentVersion: Int64?,
         newVersion: Int64,
@@ -134,6 +132,7 @@ final class BookUpdateItem: Identifiable, @unchecked Sendable {
         self.id = id
         self.bookName = bookName
         self.category = category
+        self.categoryName = categoryName
         self.existsInLibrary = existsInLibrary
         self.currentVersion = currentVersion
         self.newVersion = newVersion
