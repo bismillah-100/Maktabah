@@ -171,21 +171,31 @@ enum AppConfig {
 
     // MARK: - Helper: Get appropriate path untuk buku hasil split (per-kitab)
 
+    static let booksDirectoryName = "Books"
+
     /// Return path untuk file kitab tunggal (bkid.sqlite)
     /// - Bundle Mode: ~/Library/Application Support/Maktabah/Caches/Books/
     /// - Custom Mode: {custom_folder}/Books/
     static var bookFilesPath: String? {
-        if let customPath = customDatabasePath {
-            let path = "\(customPath)/Books"
-            return ensureDirectoryExists(at: path)
+        bookFilesPath(createIfMissing: true)
+    }
+
+    static func bookFilesPath(createIfMissing: Bool) -> String? {
+        let base: String? = if let customPath = customDatabasePath {
+            customPath
+        } else if isUsingBundleMode {
+            createIfMissing
+                ? archiveCachePath
+                : appSupportDir?.appendingPathComponent("Caches", isDirectory: true).path
+        } else {
+            nil
         }
 
-        if isUsingBundleMode, let cachePath = archiveCachePath {
-            let path = "\(cachePath)/Books"
-            return ensureDirectoryExists(at: path)
-        }
-
-        return nil
+        guard let base else { return nil }
+        let path = URL(fileURLWithPath: base, isDirectory: true)
+            .appendingPathComponent(booksDirectoryName, isDirectory: true)
+            .path
+        return createIfMissing ? ensureDirectoryExists(at: path) : (fm.fileExists(atPath: path) ? path : nil)
     }
 
     // MARK: - Download Base URL (per-kitab)
