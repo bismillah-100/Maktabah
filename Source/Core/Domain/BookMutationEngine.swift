@@ -224,21 +224,18 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         let bookId = stagedUpdate.metadata.bkid
         let newArchiveId = stagedUpdate.metadata.archive
 
+        var separateCompressedURL: URL?
+
         defer {
-            FileManager.default.removeDatabaseAndSidecars(at: stagedUpdate.ftsSourceURL)
-            FileManager.default.removeDatabaseAndSidecars(at: stagedUpdate.downloadedBookURL)
+            cleanupStagedFiles(separateCompressedURL: separateCompressedURL, stagedUpdate: stagedUpdate)
         }
 
         if catalogWriter.bookExists(id: bookId),
            try !(catalogWriter.bookNeedsUpdate(id: bookId, newVersion: stagedUpdate.entry.versionName))
         {
-            return StagedOnlineApplyReceipt(
-                result: BookUpdateResult(
-                    bookId: bookId,
-                    catId: stagedUpdate.entry.category,
-                    action: .skipped
-                ),
-                oldArchiveId: resolveExistingArchiveId(for: bookId),
+            return skippedOnlineUpdateReceipt(
+                for: stagedUpdate,
+                bookId: bookId,
                 newArchiveId: newArchiveId
             )
         }
@@ -246,6 +243,10 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         if let authorContext = stagedUpdate.authorContext {
             try await ensureAuthor(authorContext, stagedUpdate.workingDirectory)
         }
+
+        separateCompressedURL = try prepareSeparateCompressedURL(for: stagedUpdate, bookId: bookId)
+        let bookURLToUpsert = separateCompressedURL ?? stagedUpdate.downloadedBookURL
+        try archiveEngine.convertBookDatabase(at: bookURLToUpsert, bookId: bookId)
 
         let (oldArchiveId, result) = try await withConsistentArchiveLease(
             initialState: resolveExistingArchiveId(for: bookId),
@@ -258,11 +259,14 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
             resolveState: { self.resolveExistingArchiveId(for: bookId) }
         ) { actualOldArchiveId, lease in
             try self.performStagedOnlineWrite(
-                stagedUpdate,
-                bookId: bookId,
-                newArchiveId: newArchiveId,
-                oldArchiveId: actualOldArchiveId,
-                lease: lease
+                StagedOnlineWriteRequest(
+                    stagedUpdate: stagedUpdate,
+                    bookId: bookId,
+                    newArchiveId: newArchiveId,
+                    oldArchiveId: actualOldArchiveId,
+                    downloadedBookURL: bookURLToUpsert,
+                    lease: lease
+                )
             )
         }
 
@@ -273,33 +277,67 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         )
     }
 
-    private func performStagedOnlineWrite(
-        _ stagedUpdate: BookUpdateManager.StagedBookUpdate,
+    private struct StagedOnlineWriteRequest {
+        let stagedUpdate: BookUpdateManager.StagedBookUpdate
+        let bookId: Int
+        let newArchiveId: Int
+        let oldArchiveId: Int?
+        let downloadedBookURL: URL
+        let lease: ArchiveWriteLease
+    }
+
+    private func prepareSeparateCompressedURL(
+        for stagedUpdate: BookUpdateManager.StagedBookUpdate,
+        bookId: Int
+    ) throws -> URL? {
+        guard stagedUpdate.ftsSourceURL.standardizedFileURL == stagedUpdate.downloadedBookURL.standardizedFileURL else {
+            return nil
+        }
+        let copyURL = stagedUpdate.downloadedBookURL.deletingLastPathComponent()
+            .appendingPathComponent("zstd_stage_\(bookId)_\(UUID().uuidString).sqlite")
+        try FileManager.default.copyItem(at: stagedUpdate.downloadedBookURL, to: copyURL)
+        return copyURL
+    }
+
+    private func skippedOnlineUpdateReceipt(
+        for stagedUpdate: BookUpdateManager.StagedBookUpdate,
         bookId: Int,
-        newArchiveId: Int,
-        oldArchiveId: Int?,
-        lease: ArchiveWriteLease
+        newArchiveId: Int
+    ) -> StagedOnlineApplyReceipt {
+        StagedOnlineApplyReceipt(
+            result: BookUpdateResult(
+                bookId: bookId,
+                catId: stagedUpdate.entry.category,
+                action: .skipped
+            ),
+            oldArchiveId: resolveExistingArchiveId(for: bookId),
+            newArchiveId: newArchiveId
+        )
+    }
+
+    private func performStagedOnlineWrite(
+        _ request: StagedOnlineWriteRequest
     ) throws -> BookUpdateResult {
-        let exists = catalogWriter.bookExists(id: bookId)
+        let exists = catalogWriter.bookExists(id: request.bookId)
         try archiveEngine.upsertStagedBook(
             ArchiveSQLiteEngine.StagedBookUpsertRequest(
-                bookId: bookId,
-                archiveId: newArchiveId,
-                oldArchiveId: oldArchiveId,
-                downloadedBookURL: stagedUpdate.downloadedBookURL,
-                ftsSourceURL: stagedUpdate.ftsSourceURL,
-                isAlreadyCompressed: false
+                bookId: request.bookId,
+                archiveId: request.newArchiveId,
+                oldArchiveId: request.oldArchiveId,
+                downloadedBookURL: request.downloadedBookURL,
+                ftsSourceURL: request.stagedUpdate.ftsSourceURL,
+                isAlreadyCompressed: true
             ),
-            lease: lease
+            lease: request.lease
         )
         try catalogWriter.upsertBookMetadata(
-            stagedUpdate.metadata,
+            request.stagedUpdate.metadata,
             mode: exists ? .updateVersion : .insert
         )
 
         return BookUpdateResult(
-            bookId: bookId,
-            catId: stagedUpdate.entry.category,
+            bookId: request.bookId,
+            catId: request.stagedUpdate.entry.category,
             action: exists ? .updated : .inserted
         )
     }
@@ -562,22 +600,57 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
             onProgress: onDownloadProgress
         )
 
-        await onIntegrating?()
-
-        try await writeCoordinator.runDeduplicatedIntegration(archiveId: book.archive, bookId: book.id) { lease in
-            if self.archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id) {
-                return
+        try await writeCoordinator.runDeduplicatedIntegration(
+            archiveId: book.archive,
+            bookId: book.id,
+            prepareBeforeLease: { () -> URL? in
+                if self.archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id) {
+                    return nil
+                }
+                await onIntegrating?()
+                let compressedStagingURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("stage_zstd_\(book.id)_\(UUID().uuidString).sqlite")
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: compressedStagingURL)
+                    try self.archiveEngine.convertBookDatabase(at: compressedStagingURL, bookId: book.id)
+                    return compressedStagingURL
+                } catch {
+                    FileManager.default.removeDatabaseAndSidecars(at: compressedStagingURL)
+                    throw error
+                }
+            },
+            operation: { compressedStagingURL, lease in
+                defer {
+                    if let compressedStagingURL {
+                        FileManager.default.removeDatabaseAndSidecars(at: compressedStagingURL)
+                    }
+                }
+                guard let compressedStagingURL,
+                      !self.archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id)
+                else {
+                    return
+                }
+                try await self.archiveEngine.integrateDownloadedBook(
+                    bookId: book.id,
+                    archiveId: book.archive,
+                    sourceURL: sourceURL,
+                    precompressedStagingURL: compressedStagingURL,
+                    lease: lease,
+                    onProgress: onProgress
+                )
             }
-            try await self.archiveEngine.integrateDownloadedBook(
-                bookId: book.id,
-                archiveId: book.archive,
-                sourceURL: sourceURL,
-                lease: lease,
-                onProgress: onProgress
-            )
-        }
+        )
 
         await finalizeBundleIntegration(book: book)
+    }
+
+    private func finalizeBundleIntegration(book: BooksData) async {
+        cacheCoordinator.invalidateSynchronously(
+            plan: .integrated(bookId: book.id, archiveId: book.archive)
+        )
+        await emitLifecycleEvent(
+            .integrated(bookIds: [book.id], archiveIds: [book.archive])
+        )
     }
 
     private func resolveValidSourceURL(
@@ -597,15 +670,6 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         }
 
         throw lastError ?? BookArchiveIntegrateError.sourceTableMissing("b\(book.id)")
-    }
-
-    private func finalizeBundleIntegration(book: BooksData) async {
-        cacheCoordinator.invalidateSynchronously(
-            plan: .integrated(bookId: book.id, archiveId: book.archive)
-        )
-        await emitLifecycleEvent(
-            .integrated(bookIds: [book.id], archiveIds: [book.archive])
-        )
     }
 
     // MARK: - 6. Switch Library Folder
@@ -790,5 +854,16 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
             removeFromCatalog: shouldRemoveBook,
             removeAuthorFromCache: shouldRemoveAuthor
         )
+    }
+
+    private func cleanupStagedFiles(
+        separateCompressedURL: URL?,
+        stagedUpdate: BookUpdateManager.StagedBookUpdate
+    ) {
+        if let separateCompressedURL {
+            FileManager.default.removeDatabaseAndSidecars(at: separateCompressedURL)
+        }
+        FileManager.default.removeDatabaseAndSidecars(at: stagedUpdate.ftsSourceURL)
+        FileManager.default.removeDatabaseAndSidecars(at: stagedUpdate.downloadedBookURL)
     }
 }
