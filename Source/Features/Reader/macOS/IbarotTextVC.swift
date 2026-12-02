@@ -107,6 +107,7 @@ class IbarotTextVC: NSViewController {
         viewModel.onError = { error in
             ReusableFunc.showAlert(title: "Error", message: error.localizedDescription, style: .critical)
         }
+
         viewModel.onPresentationReset = { [weak self] kind in
             guard let self else { return }
             switch kind {
@@ -183,6 +184,7 @@ class IbarotTextVC: NSViewController {
     }
 
     private var pendingSidebarRestoreState: PendingSidebarRestoreState?
+
     // MARK: - State Accessors
 
     private var splitVC: SplitVC? {
@@ -246,10 +248,10 @@ class IbarotTextVC: NSViewController {
             // upload history to cloudkit and update library sidebar
             libraryVC?.dataVM.viewModel.handleBookSelection(book: book)
         } else {
-            libraryVC?.dataVM.viewModel.selectedBookName = book.book
+            libraryVC?.dataVM.viewModel.selectedBookId = book.id
         }
 
-        libraryVC?.dataVM.restoreSelection(byBookName: book.book)
+        libraryVC?.dataVM.restoreSelection(byBookId: book.id)
     }
 
     func updateLibraryReference(for mode: AppMode, library: LibraryVC?) {
@@ -679,9 +681,9 @@ extension IbarotTextVC: ReaderStateComponent {
             pendingSidebarRestoreState = nil
         }
 
-        libraryVC?.dataVM.viewModel.selectedBookName = book.book
+        libraryVC?.dataVM.viewModel.selectedBookId = book.id
         if libraryVC?.dataVM.isSetupComplete == true {
-            libraryVC?.dataVM.restoreSelection(byBookName: book.book)
+            libraryVC?.dataVM.restoreSelection(byBookId: book.id)
         }
 
         pendingRestoreTask?.cancel()

@@ -216,10 +216,10 @@ extension LibraryViewModel {
     // MARK: - Actions
 
     func handleBookSelection(book: BooksData) {
-        if selectedBookName == book.book {
+        if selectedBookId == book.id {
             return
         }
-        selectedBookName = book.book
+        selectedBookId = book.id
         historyManager.addBookToHistory(book.id)
     }
 
@@ -238,8 +238,8 @@ extension LibraryViewModel {
             _ = try await BookMutationEngine.shared.deleteBook(book)
             await MainActor.run {
                 selectedBookIds.remove(book.id)
-                if selectedBookName == book.book {
-                    selectedBookName = nil
+                if selectedBookId == book.id {
+                    selectedBookId = nil
                 }
             }
         } catch {
@@ -247,7 +247,7 @@ extension LibraryViewModel {
         }
     }
 
-    func restoreSelectionEntry(byBookName bookName: String) -> (category: CategoryData, book: BooksData)? {
-        bookLookup[bookName]
+    func restoreSelectionEntry(byBookId bookId: Int) -> (category: CategoryData, book: BooksData)? {
+        bookLookup[bookId]
     }
 }
