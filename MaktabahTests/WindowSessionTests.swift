@@ -342,7 +342,7 @@ struct AppDelegateLifecycleTests {
 @Suite("SidebarVC Scroll Restoration")
 struct SidebarScrollRestorationTests {
     @Test("restoreScrollPosition menjaga offset top inset saat content belum bisa discroll")
-    func restoreScrollPosition_preservesTopInsetWhenContentNotScrollable() throws {
+    func restoreScrollPosition_preservesTopInsetWhenContentNotScrollable() {
         let bundle = Bundle(for: SidebarVC.self)
         let sidebarVC = SidebarVC(nibName: "SidebarVC", bundle: bundle)
         sidebarVC.loadViewIfNeeded()
@@ -368,7 +368,7 @@ struct SidebarScrollRestorationTests {
     }
 
     @Test("restoreScrollPosition menghormati top inset dan clamping saat content bisa discroll")
-    func restoreScrollPosition_respectsTopInsetAndClampsWhenScrollable() throws {
+    func restoreScrollPosition_respectsTopInsetAndClampsWhenScrollable() {
         let bundle = Bundle(for: SidebarVC.self)
         let sidebarVC = SidebarVC(nibName: "SidebarVC", bundle: bundle)
         sidebarVC.loadViewIfNeeded()
@@ -400,7 +400,39 @@ struct SidebarScrollRestorationTests {
         let docRect = sidebarVC.scrollView.contentView.documentRect
         let clipHeight = sidebarVC.scrollView.contentView.bounds.height
         let expectedMaxY = max(-52, docRect.maxY - clipHeight)
-        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: 99_999))
+        sidebarVC.restoreScrollPosition(CGPoint(x: 0, y: 99999))
         #expect(sidebarVC.scrollView.contentView.bounds.origin.y == expectedMaxY)
+    }
+
+    @Test("updateTOC menghapus filter pencarian buku lama saat pindah buku")
+    func updateTOC_clearsPreviousSearchFilterOnBookChange() {
+        let bundle = Bundle(for: SidebarVC.self)
+        let sidebarVC = SidebarVC(nibName: "SidebarVC", bundle: bundle)
+        sidebarVC.loadViewIfNeeded()
+
+        let bookANodes = [
+            TOCNode(from: TOC(bab: "Kitab Thaharah", level: 1, sub: 0, id: 1)),
+            TOCNode(from: TOC(bab: "Bab Wudhu", level: 1, sub: 0, id: 2)),
+        ]
+        sidebarVC.updateTOC(bookANodes)
+
+        sidebarVC.searchField.stringValue = "Kitab"
+        sidebarVC.startSearch("Kitab")
+        #expect(sidebarVC.isFiltering == true)
+        #expect(sidebarVC.outlineView.numberOfRows == 1)
+
+        let bookBNodes = [
+            TOCNode(from: TOC(bab: "Muqaddimah Tafsir", level: 1, sub: 0, id: 10)),
+            TOCNode(from: TOC(bab: "Surah Al-Fatihah", level: 1, sub: 0, id: 11)),
+            TOCNode(from: TOC(bab: "Surah Al-Baqarah", level: 1, sub: 0, id: 12)),
+        ]
+        sidebarVC.updateTOC(bookBNodes)
+
+        #expect(sidebarVC.isFiltering == false)
+        #expect(sidebarVC.filteredTree.isEmpty)
+        #expect(sidebarVC.outlineView.numberOfRows == 3)
+        let firstItem = sidebarVC.outlineView.item(atRow: 0) as? TOCNode
+        #expect(firstItem?.id == 10)
+        #expect(sidebarVC.outlineView.row(forItem: bookBNodes[0]) == 0)
     }
 }
