@@ -155,6 +155,8 @@ class SidebarVC: NSViewController {
     }
 
     func updateTOC(_ nodes: [TOCNode]) {
+        filteredTree.removeAll()
+        searchField?.stringValue.removeAll()
         tocTree = nodes
 
         var flat: [TOCNode] = []
