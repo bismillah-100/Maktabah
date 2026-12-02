@@ -53,22 +53,46 @@ extension ReaderViewModel {
 
     // MARK: - Navigation Limits
 
+    func resetNavigationLimits() {
+        navigationLimitsTask?.cancel()
+        navigationLimitsTask = nil
+        lastNavigationLimitsKey = nil
+        totalParts = 0
+        minPageInPart = 0
+        maxPageInPart = 0
+    }
+
     func updateNavigationLimits() {
         guard let part = currentPart, let book = currentBook else { return }
-        let bkid = String(book.id)
+        let bookId = book.id
+        let bkid = String(bookId)
+        let juz = part < 1 ? 1 : part
 
-        Task.detached { [weak self] in
-            guard let self else { return }
+        if let lastKey = lastNavigationLimitsKey,
+           lastKey.bookId == bookId,
+           lastKey.part == juz,
+           totalParts > 0
+        {
+            navigationLimitsTask?.cancel()
+            return
+        }
+
+        navigationLimitsTask?.cancel()
+        navigationLimitsTask = Task.detached { [weak self] in
+            guard let self, !Task.isCancelled else { return }
             let total = await bookConnection.getTotalParts(bkid: bkid)
+            guard !Task.isCancelled else { return }
 
-            let juz = part < 1 ? 1 : part
-            let minPg = await bookConnection.getMinPagesInPart(bkid: bkid, part: juz)
-            let maxPg = await bookConnection.getPagesInPart(bkid: bkid, part: juz)
+            let (minPg, maxPg) = await bookConnection.getPageRangeInPart(bkid: bkid, part: juz)
+            guard !Task.isCancelled else { return }
 
             await MainActor.run {
+                let activeJuz = (self.currentPart ?? 0) < 1 ? 1 : (self.currentPart ?? 0)
+                guard !Task.isCancelled, self.currentBook?.id == bookId, activeJuz == juz else { return }
                 self.totalParts = total
                 self.minPageInPart = minPg
                 self.maxPageInPart = maxPg
+                self.lastNavigationLimitsKey = (bookId: bookId, part: juz)
                 #if os(macOS)
                 self.onNavigationLimitsChanged?()
                 #endif

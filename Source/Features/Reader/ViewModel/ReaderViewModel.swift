@@ -45,6 +45,10 @@ class ReaderViewModel: ViewModelBase {
     var totalParts: Int = 0
     var minPageInPart: Int = 0
     var maxPageInPart: Int = 0
+    @ObservationIgnored
+    var navigationLimitsTask: Task<Void, Never>?
+    @ObservationIgnored
+    var lastNavigationLimitsKey: (bookId: Int, part: Int)?
 
     // MARK: - macOS-Only State
 
@@ -89,7 +93,7 @@ class ReaderViewModel: ViewModelBase {
         }
     }
 
-    var searchViewModel = SearchViewModel()
+    var searchViewModel = SearchViewModel(tracksCatalogHierarchy: false)
     var bookAnnotationsViewModel = BookAnnotationsViewModel()
     @ObservationIgnored
     var readerState: ReaderState = .init()
@@ -184,6 +188,7 @@ class ReaderViewModel: ViewModelBase {
         guard let current = currentBook, current.id == oldId else { return }
         guard let newBookData = LibraryCatalogStore.shared.booksById[newId] else { return }
 
+        resetNavigationLimits()
         currentBook = newBookData
         #if os(iOS)
         bookAnnotationsViewModel.bookId = newId
