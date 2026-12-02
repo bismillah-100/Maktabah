@@ -16,7 +16,9 @@ extension SearchViewModel {
             await MainActor.run {
                 self.state = .loaded
                 #if os(iOS)
-                self.updateDisplayedCategories()
+                if self.tracksCatalogHierarchy {
+                    self.updateDisplayedCategories()
+                }
                 #endif
             }
         }

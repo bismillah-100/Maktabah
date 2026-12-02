@@ -100,10 +100,12 @@ final class SearchViewModel: ViewModelBase {
     let ldm = LibraryDataManager.shared
     let searchWork = Mutex<Task<Void, Never>?>(nil)
     let completionDismissTask = Mutex<Task<Void, Never>?>(nil)
+    let tracksCatalogHierarchy: Bool
 
     // MARK: - Init
 
-    override init() {
+    init(tracksCatalogHierarchy: Bool = true) {
+        self.tracksCatalogHierarchy = tracksCatalogHierarchy
         super.init()
         setupObservers()
         #if os(iOS)
