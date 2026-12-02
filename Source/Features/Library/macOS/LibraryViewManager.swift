@@ -94,7 +94,7 @@ class LibraryViewManager: NSObject {
         case .reloadData:
             applyOutlineIndentation()
             outlineView.reloadData()
-            restoreSelection(byBookName: viewModel.selectedBookName)
+            restoreSelection(byBookId: viewModel.selectedBookId)
         case let .reloadItem(item, reloadChildren):
             outlineView.reloadItem(item, reloadChildren: reloadChildren)
         case let .expandItem(item):
@@ -112,8 +112,8 @@ class LibraryViewManager: NSObject {
     private func handleExpandUpdate(_ item: Any?) {
         if let category = item as? CategoryData {
             outlineView.expandItem(category, expandChildren: true)
-        } else if let bookName = item as? String {
-            restoreSelection(byBookName: bookName)
+        } else if let bookId = item as? Int {
+            restoreSelection(byBookId: bookId)
         } else {
             outlineView.expandItem(item, expandChildren: true)
         }
@@ -131,8 +131,8 @@ class LibraryViewManager: NSObject {
             outlineView.removeItems(at: indexes, inParent: parent, withAnimation: [.slideUp])
         case let .insertItems(indexes, parent):
             outlineView.insertItems(at: indexes, inParent: parent, withAnimation: [.slideDown])
-            if viewModel.isFlatMode, let selectedBook = viewModel.selectedBookName {
-                restoreFlatSelection(byBookName: selectedBook)
+            if viewModel.isFlatMode, let selectedBookId = viewModel.selectedBookId {
+                restoreFlatSelection(byBookId: selectedBookId)
             }
         case let .moveItem(from, to, parent):
             outlineView.moveItem(at: from, inParent: parent, to: to, inParent: parent)
@@ -170,7 +170,7 @@ class LibraryViewManager: NSObject {
         if !query.isEmpty {
             outlineView.expandItem(nil, expandChildren: true)
         }
-        restoreSelection(byBookName: viewModel.selectedBookName)
+        restoreSelection(byBookId: viewModel.selectedBookId)
     }
 
     func applyFilter(_ mode: LibraryFilterMode) {
@@ -190,23 +190,23 @@ class LibraryViewManager: NSObject {
 
     private var restoreSelectionTask: Task<Void, Never>?
 
-    func restoreSelection(byBookName bookName: String?) {
-        guard let bookName else { return }
+    func restoreSelection(byBookId bookId: Int?) {
+        guard let bookId else { return }
 
         if viewModel.isFlatMode {
-            restoreFlatSelection(byBookName: bookName)
+            restoreFlatSelection(byBookId: bookId)
             return
         }
 
         restoreSelectionTask?.cancel()
         let categories = viewModel.displayedCategories
         restoreSelectionTask = Task.detached(priority: .userInitiated) { [weak self] in
-            guard let result = self?.findCategoryPathAndBook(for: bookName, in: categories) else {
+            guard let result = self?.findCategoryPathAndBook(for: bookId, in: categories) else {
                 return
             }
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
-                guard let self, viewModel.selectedBookName == bookName else { return }
+                guard let self, viewModel.selectedBookId == bookId else { return }
                 let wasUpdating = isUpdatingOutline
                 isUpdatingOutline = true
                 defer { isUpdatingOutline = wasUpdating }
@@ -219,11 +219,11 @@ class LibraryViewManager: NSObject {
     }
 
     private nonisolated func findCategoryPathAndBook(
-        for bookName: String,
+        for bookId: Int,
         in categories: [CategoryData]
     ) -> (categoryPath: [CategoryData], book: BooksData)? {
         for category in categories {
-            if let result = searchCategoryHierarchy(category: category, path: [category], targetBookName: bookName) {
+            if let result = searchCategoryHierarchy(category: category, path: [category], targetBookId: bookId) {
                 return result
             }
         }
@@ -233,16 +233,16 @@ class LibraryViewManager: NSObject {
     private nonisolated func searchCategoryHierarchy(
         category: CategoryData,
         path: [CategoryData],
-        targetBookName: String
+        targetBookId: Int
     ) -> (categoryPath: [CategoryData], book: BooksData)? {
         for child in category.children {
-            if let book = child as? BooksData, book.book == targetBookName {
+            if let book = child as? BooksData, book.id == targetBookId {
                 return (path, book)
             } else if let subCategory = child as? CategoryData,
                       let found = searchCategoryHierarchy(
                           category: subCategory,
                           path: path + [subCategory],
-                          targetBookName: targetBookName
+                          targetBookId: targetBookId
                       )
             {
                 return found
@@ -251,10 +251,10 @@ class LibraryViewManager: NSObject {
         return nil
     }
 
-    func restoreFlatSelection(byBookName bookName: String?) {
-        guard let bookName,
+    func restoreFlatSelection(byBookId bookId: Int?) {
+        guard let bookId,
               let firstCat = viewModel.displayedCategories.first,
-              let index = firstCat.children.firstIndex(where: { ($0 as? BooksData)?.book == bookName })
+              let index = firstCat.children.firstIndex(where: { ($0 as? BooksData)?.id == bookId })
         else { return }
 
         selectFlatRow(index)
@@ -397,9 +397,12 @@ extension LibraryViewManager: NSOutlineViewDelegate {
             guard let cell = outlineView.makeView(withIdentifier: headerIdentifier, owner: self) as? NSTableCellView else { return nil }
             cell.textField?.stringValue = category.name
             if searchView, let checkbox = cell.subviews.first(where: { $0 is NSButton }) as? NSButton {
-                let isSelected = viewModel.isCategorySelected(category)
-                let isPartial = viewModel.isCategoryPartiallySelected(category)
-                checkbox.state = isPartial ? .mixed : (isSelected ? .on : .off)
+                let selectionState = viewModel.categorySelectionState(for: category)
+                checkbox.state = switch selectionState {
+                case .none: .off
+                case .partial: .mixed
+                case .all: .on
+                }
                 checkbox.target = self
                 checkbox.action = #selector(checkboxToggled(_:))
             }
@@ -596,7 +599,7 @@ extension LibraryViewManager: NSMenuDelegate {
                     itemRow = firstCat.children.firstIndex(where: { ($0 as? BooksData)?.id == book.id }) ?? -1
                 } else {
                     let categories = viewModel.displayedCategories
-                    if let found = findCategoryPathAndBook(for: book.book, in: categories) {
+                    if let found = findCategoryPathAndBook(for: book.id, in: categories) {
                         itemRow = outlineView.row(forItem: found.book)
                     }
                 }
