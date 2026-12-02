@@ -24,7 +24,10 @@ extension BookUpdateManager {
 
         let versions = (try? CatalogSQLiteWriter.shared.fetchAllBookVersions()) ?? [:]
         let booksById = LibraryDataManager.shared.booksById
-        let items = entries.map { createUpdateItem(from: $0, versions: versions, booksById: booksById) }
+        let categoryMap = LibraryDataManager.shared.categoryMap
+        let items = entries.map {
+            createUpdateItem(from: $0, versions: versions, booksById: booksById, categoryMap: categoryMap)
+        }
 
         let needsUpdateCount = items.reduce(into: 0) { count, item in
             if item.needsUpdate { count += 1 }
@@ -37,9 +40,11 @@ extension BookUpdateManager {
     private func createUpdateItem(
         from entry: BookIndexEntry,
         versions: [Int: Int64?],
-        booksById: [Int: BooksData]
+        booksById: [Int: BooksData],
+        categoryMap: [Int: CategoryData]
     ) -> BookUpdateItem {
         let bookName = booksById[entry.bkid]?.book ?? entry.bk
+        let categoryName = categoryMap[entry.category]?.name ?? ""
         let versionState: BookVersionState = if let versionEntry = versions[entry.bkid] {
             if let version = versionEntry {
                 .version(version)
@@ -55,6 +60,7 @@ extension BookUpdateManager {
             id: entry.bkid,
             bookName: bookName,
             category: entry.category,
+            categoryName: categoryName,
             existsInLibrary: versionState.existsInLibrary,
             currentVersion: currentVersion,
             newVersion: entry.versionName,
