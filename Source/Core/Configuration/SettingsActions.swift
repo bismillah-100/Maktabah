@@ -377,6 +377,7 @@ enum SettingsActions {
         try AnnotationStore.shared.setup(at: newURL)
         try ResultsHandler.shared.setupResultDatabase(at: newURL)
         HistoryDatabaseManager.shared.setupDatabase()
+        AppConfig.releaseRetiredScopedResources()
     }
 
     private static func validateNewDirectoryURL(_ newURL: URL, fm: FileManager) throws {
