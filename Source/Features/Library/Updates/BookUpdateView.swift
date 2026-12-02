@@ -10,18 +10,7 @@ import SwiftUI
 
 struct UpdateView: View {
     @State private var viewModel = BookUpdateViewModel()
-    @State private var searchText = ""
     @Environment(\.dismiss) private var dismiss
-
-    var filteredUpdates: [BookUpdateItem] {
-        if searchText.isEmpty {
-            return viewModel.availableUpdates
-        }
-        return viewModel.availableUpdates.filter {
-            $0.bookName.localizedCaseInsensitiveContains(searchText)
-                || "\($0.id)".contains(searchText)
-        }
-    }
 
     var body: some View {
         #if os(macOS)
@@ -38,7 +27,7 @@ struct UpdateView: View {
             iOSLayout
                 .navigationTitle(Text(.Library.booksUpdates))
                 .navigationBarTitleDisplayMode(.automatic)
-                .searchable(text: $searchText, prompt: Text(.Library.searchBooks))
+                .searchable(text: $viewModel.searchText, prompt: Text(.Library.searchBooks))
                 .toolbar {
                     toolbarContent
                 }
@@ -116,7 +105,7 @@ struct UpdateView: View {
     private var macOSLayout: some View {
         NavigationStack {
             contentView
-                .searchable(text: $searchText, prompt: Text(.Library.searchBooks))
+                .searchable(text: $viewModel.searchText, prompt: Text(.Library.searchBooks))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     macOSHeaderView
                 }
@@ -286,13 +275,13 @@ struct UpdateView: View {
     @ViewBuilder
     private var bookListView: some View {
         #if os(iOS)
-        ThemeList(filteredUpdates, isGrouped: true) { item in
+        ThemeList(viewModel.filteredUpdates, isGrouped: true) { item in
             BookUpdateRow(item: item, fontSize: 17) {
                 viewModel.toggleSelection(for: item)
             }
         }
         #else
-        List(filteredUpdates, rowContent: { item in
+        List(viewModel.filteredUpdates, rowContent: { item in
             BookUpdateRow(item: item, fontSize: 15) {
                 viewModel.toggleSelection(for: item)
             }

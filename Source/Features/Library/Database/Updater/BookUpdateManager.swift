@@ -7,6 +7,7 @@
 
 import Foundation
 import OSLog
+import Synchronization
 
 private struct BookDownloadArtifacts: Sendable {
     let workingDirectory: URL
@@ -16,6 +17,8 @@ private struct BookDownloadArtifacts: Sendable {
 
 final class BookUpdateManager: Sendable {
     static let shared = BookUpdateManager()
+
+    private let periodicCheckTask = Mutex<Task<Int, Never>?>(nil)
 
     private init() {}
 
@@ -253,34 +256,36 @@ final class BookUpdateManager: Sendable {
         let key = "last_book_update_check"
         let lastCheck = UserDefaults.standard.double(forKey: key)
         let oneDayInSeconds: TimeInterval = 86400
-        var count = 0
 
         if !force, Date().timeIntervalSince1970 - lastCheck < oneDayInSeconds {
-            Task { @MainActor [count] in
-                completion(count)
+            Task { @MainActor in
+                completion(0)
             }
             return
         }
 
-        Task.detached(priority: .utility) { [self] in
-            guard let items = try? await fetchAvailableUpdates(from: BookUpdateViewModel.mainCSVURL)
-            else {
-                await MainActor.run {
-                    completion(0)
+        let task = periodicCheckTask.withLock { current -> Task<Int, Never> in
+            if let current {
+                return current
+            }
+            let created = Task.detached(priority: .utility) { [self] in
+                defer {
+                    periodicCheckTask.withLock { $0 = nil }
                 }
-                return
+                guard let items = try? await fetchAvailableUpdates(from: BookUpdateViewModel.mainCSVURL) else {
+                    return 0
+                }
+                let count = items.filter(\.needsUpdate).count
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: key)
+                return count
             }
+            current = created
+            return created
+        }
 
-            count = items.filter(\.needsUpdate).count
-
-            UserDefaults.standard.set(
-                Date().timeIntervalSince1970,
-                forKey: key
-            )
-
-            await MainActor.run { [count] in
-                completion(count)
-            }
+        Task { @MainActor in
+            let count = await task.value
+            completion(count)
         }
     }
 }
