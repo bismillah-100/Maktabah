@@ -186,7 +186,7 @@ class ReaderViewModel: ViewModelBase {
 
     func migrateBookId(from oldId: Int, to newId: Int) {
         guard let current = currentBook, current.id == oldId else { return }
-        guard let newBookData = LibraryDataManager.shared.booksById[newId] else { return }
+        guard let newBookData = LibraryCatalogStore.shared.booksById[newId] else { return }
 
         resetNavigationLimits()
         currentBook = newBookData

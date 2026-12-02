@@ -467,7 +467,7 @@ extension IbarotTextVC {
     func openAnnotation(_ annotation: Annotation) async throws {
         let bkId = annotation.bkId
         let contentId = annotation.contentId
-        guard let book = LibraryDataManager.shared.getBook([bkId]).first else {
+        guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else {
             ReusableFunc.showAlert(
                 title: String(localized: .Library.bookNotFound(bkId)),
                 message: String(localized: .Library.bookMissingOnAnnotationClick)
@@ -578,7 +578,7 @@ extension IbarotTextVC: TarjamahBDelegate {
     }
 
     func didSelect(tarjamahB: TarjamahMen, query: String?) async {
-        guard let bookData = LibraryDataManager.shared.getBook([tarjamahB.bk]).first else { return }
+        guard let bookData = LibraryCatalogStore.shared.getBook([tarjamahB.bk]).first else { return }
 
         if viewModel.currentBook?.id != bookData.id {
             try? await displayBook(bookData)
@@ -646,7 +646,7 @@ extension IbarotTextVC: ReaderStateComponent {
         guard state.hasContent, let stateBook = state.currentBook
         else { clearUI(); return }
 
-        guard let book = LibraryDataManager.shared.booksById[stateBook.id] else {
+        guard let book = LibraryCatalogStore.shared.booksById[stateBook.id] else {
             cleanUpState()
             return
         }

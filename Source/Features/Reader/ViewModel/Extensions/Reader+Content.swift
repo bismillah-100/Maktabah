@@ -67,7 +67,7 @@ extension ReaderViewModel {
             completion(nil)
             return
         }
-        let dm = LibraryDataManager.shared
+        let dm = LibraryCatalogStore.shared
         guard let bookOnLibrary = dm.getBook([currentBook.id]).first else {
             completion(nil)
             return

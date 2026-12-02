@@ -97,7 +97,7 @@ final class SearchViewModel: ViewModelBase {
     // MARK: - Private
 
     let searchEngine = SearchEngine()
-    let ldm = LibraryDataManager.shared
+    let ldm = LibraryCatalogStore.shared
     let searchWork = Mutex<Task<Void, Never>?>(nil)
     let completionDismissTask = Mutex<Task<Void, Never>?>(nil)
     let tracksCatalogHierarchy: Bool

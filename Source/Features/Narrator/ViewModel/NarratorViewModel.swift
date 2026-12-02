@@ -134,7 +134,7 @@ final class NarratorViewModel: ViewModelBase {
     func loadData() async {
         defer { state = .loaded }
         guard tabaqaGroups.isEmpty else { return }
-        async let booksData: () = LibraryDataManager.shared.loadData()
+        async let booksData: () = LibraryCatalogStore.shared.loadData()
         async let rowiData: () = dataManager.loadData()
         _ = await (rowiData, booksData)
         tabaqaGroups = dataManager.tabaqaGroups

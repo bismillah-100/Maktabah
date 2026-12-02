@@ -117,7 +117,7 @@ final class QuranDataManager {
     func buildTafseerMap() {
         tafseerBooks.removeAll(keepingCapacity: true)
 
-        for cat in LibraryDataManager.shared.allRootCategories {
+        for cat in LibraryCatalogStore.shared.allRootCategories {
             guard cat.id == 127 || cat.id == 70 else { continue }
             for case let book as BooksData in cat.children where book.tafseerNam != nil {
                 tafseerBooks.append(book)

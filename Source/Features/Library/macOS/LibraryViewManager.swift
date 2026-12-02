@@ -27,7 +27,7 @@ class LibraryViewManager: NSObject {
 
     var cancellables = Set<AnyCancellable>()
     var lifecycleSubscriptions: [LifecycleSubscription] = []
-    let dataManager = LibraryDataManager.shared
+    let dataManager = LibraryCatalogStore.shared
     let historyManager = HistoryViewModel.shared
     private let selectionSubject = PassthroughSubject<Int, Never>()
     private var bookInfoPopover: NSPopover?
@@ -567,9 +567,9 @@ extension LibraryViewManager: NSMenuDelegate {
     }
 
     func showBookInfo(for book: BooksData, atRow targetRow: Int? = nil) {
-        LibraryDataManager.shared.loadBookInfo(book.id) { [weak self] in
+        LibraryCatalogStore.shared.loadBookInfo(book.id) { [weak self] in
             guard let self else { return }
-            let resolvedBook = LibraryDataManager.shared.booksById[book.id] ?? book
+            let resolvedBook = LibraryCatalogStore.shared.booksById[book.id] ?? book
             if book !== resolvedBook {
                 book.info = resolvedBook.info
                 book.bithoqoh = resolvedBook.bithoqoh
