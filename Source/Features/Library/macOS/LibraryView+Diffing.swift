@@ -122,8 +122,8 @@ extension LibraryViewManager {
                 return cat
             }()]
             outlineView.reloadData()
-            if viewModel.isFlatMode, let selectedBook = viewModel.selectedBookName {
-                restoreFlatSelection(byBookName: selectedBook)
+            if viewModel.isFlatMode, let selectedBookId = viewModel.selectedBookId {
+                restoreFlatSelection(byBookId: selectedBookId)
             }
             return
         }
@@ -168,8 +168,8 @@ extension LibraryViewManager {
         outlineView.endUpdates()
         isUpdatingOutline = false
 
-        if viewModel.isFlatMode, let selectedBook = viewModel.selectedBookName {
-            restoreFlatSelection(byBookName: selectedBook)
+        if viewModel.isFlatMode, let selectedBookId = viewModel.selectedBookId {
+            restoreFlatSelection(byBookId: selectedBookId)
         }
     }
 
@@ -211,7 +211,7 @@ extension LibraryViewManager {
 
     private func insertHierarchicalBook(_ book: BooksData, inCategory categoryId: Int) {
         guard let category = findCategoryInDisplayed(categoryId) else { return }
-        viewModel.bookLookup[book.book] = (category, book)
+        viewModel.bookLookup[book.id] = (category, book)
 
         guard viewModel.searchQuery.isEmpty else {
             refreshSearchFilterAfterInsertion()
@@ -259,6 +259,17 @@ extension LibraryViewManager {
             var reloadedIds = Set<Int>()
             for category in categoriesToReload where reloadedIds.insert(category.id).inserted {
                 outlineView.reloadItem(category, reloadChildren: true)
+            }
+            if !reloadedIds.isEmpty,
+               let selectedBookId = viewModel.selectedBookId,
+               let selectedCategory = viewModel.bookLookup[selectedBookId]?.category,
+               reloadedIds.contains(selectedCategory.id),
+               outlineView.isItemExpanded(selectedCategory),
+               !outlineView.selectedRowIndexes.contains(where: {
+                   (outlineView.item(atRow: $0) as? BooksData)?.id == selectedBookId
+               })
+            {
+                restoreSelection(byBookId: selectedBookId)
             }
         }
 
@@ -342,22 +353,28 @@ extension LibraryViewManager {
     ) {
         var foundInLookup = false
         var matchedCategory: CategoryData?
-        var titleChanged = false
-        for (oldName, value) in viewModel.bookLookup where value.book.id == bookId {
+        var positionChanged = false
+        var isNewInstance = false
+        if let value = viewModel.bookLookup[bookId] {
             foundInLookup = true
-            viewModel.bookLookup.removeValue(forKey: oldName)
-            viewModel.bookLookup[book.book] = (value.category, book)
-            titleChanged = oldName != book.book
+            isNewInstance = value.book !== book
+            let currentIndex = value.category.children.firstIndex { ($0 as? BooksData)?.id == bookId }
+            if isNewInstance, let currentIndex {
+                value.category.children[currentIndex] = book
+            }
+            let outlineRow = outlineView.row(forItem: value.book)
+            let outlineIndex = outlineRow >= 0 ? outlineView.childIndex(forItem: value.book) : -1
+            positionChanged = currentIndex != nil && outlineIndex >= 0 && currentIndex != outlineIndex
+            viewModel.bookLookup[bookId] = (value.category, book)
             if value.category.id != book.catId {
                 needsTreeRebuild = true
             } else {
                 matchedCategory = value.category
             }
-            break
         }
         guard !needsTreeRebuild else { return }
         if let matchedCategory {
-            if titleChanged {
+            if positionChanged || isNewInstance {
                 categoriesToReload.append(matchedCategory)
             } else {
                 outlineView.reloadItem(book, reloadChildren: false)
@@ -374,7 +391,7 @@ extension LibraryViewManager {
     func removeBookFromDisplayed(bookId: Int) {
         viewModel.selectedBookIds.remove(bookId)
 
-        let lookupEntry = viewModel.bookLookup.values.first(where: { $0.book.id == bookId })
+        let lookupEntry = viewModel.bookLookup.removeValue(forKey: bookId)
         if let existingBook = lookupEntry?.book {
             deselectAndClearLookup(for: existingBook)
         }
@@ -412,9 +429,8 @@ extension LibraryViewManager {
         if row >= 0, outlineView.isRowSelected(row) {
             outlineView.deselectRow(row)
         }
-        viewModel.bookLookup.removeValue(forKey: book.book)
-        if viewModel.selectedBookName == book.book {
-            viewModel.selectedBookName = nil
+        if viewModel.selectedBookId == book.id {
+            viewModel.selectedBookId = nil
         }
     }
 
@@ -434,7 +450,6 @@ extension LibraryViewManager {
         guard let childIndex = parent.children.firstIndex(where: { ($0 as? BooksData)?.id == bookId }) else {
             return false
         }
-        let bookName = (parent.children[childIndex] as? BooksData)?.book
 
         isUpdatingOutline = true
         outlineView.beginUpdates()
@@ -446,17 +461,14 @@ extension LibraryViewManager {
         outlineView.endUpdates()
         isUpdatingOutline = false
 
-        if let bookName {
-            viewModel.bookLookup.removeValue(forKey: bookName)
-            if viewModel.selectedBookName == bookName {
-                viewModel.selectedBookName = nil
-            }
+        if viewModel.selectedBookId == bookId {
+            viewModel.selectedBookId = nil
         }
         return true
     }
 
-    // In All Books mode, displayedCategories shares CategoryData instances with allRootCategories,
-    // which removeBookFromMemory already mutated before emitting the lifecycle event.
+    /// In All Books mode, displayedCategories shares CategoryData instances with allRootCategories,
+    /// which removeBookFromMemory already mutated before emitting the lifecycle event.
     private func removePreMutatedChild(bookId: Int, parent: CategoryData, parentItem: Any?) -> Bool {
         guard !viewModel.isFlatMode,
               !parent.children.isEmpty,
@@ -565,14 +577,14 @@ extension LibraryViewManager {
             isUpdatingOutline = false
         }
 
-        viewModel.bookLookup[book.book] = (leaf, book)
+        viewModel.bookLookup[book.id] = (leaf, book)
 
         if viewModel.searchQuery.isEmpty {
             viewModel.baseCategories = viewModel.displayedCategories
         }
 
-        if let bookName = viewModel.selectedBookName {
-            restoreSelection(byBookName: bookName)
+        if let bookId = viewModel.selectedBookId {
+            restoreSelection(byBookId: bookId)
         }
     }
 
