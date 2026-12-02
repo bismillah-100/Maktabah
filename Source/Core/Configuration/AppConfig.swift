@@ -7,6 +7,7 @@
 
 import Foundation
 import OSLog
+import Synchronization
 #if canImport(AppKit)
 import AppKit
 #elseif canImport(iOS)
@@ -23,6 +24,29 @@ enum AppConfig {
     static let bookIndexURLKey = "book_index_url"
     static let appcastURLKey = "appcast_url"
     static var fm: FileManager { .default }
+    private struct CachedBookmark: Sendable {
+        let data: Data
+        let url: URL
+        let didStartAccess: Bool
+    }
+
+    private struct ResolvedPathState: Sendable {
+        var cache: [String: CachedBookmark] = [:]
+        var retiredURLs: [URL] = []
+
+        mutating func retireCachedEntry(for key: String, unlessSameAs currentURL: URL? = nil) {
+            guard let previous = cache.removeValue(forKey: key),
+                  previous.didStartAccess
+            else { return }
+            if let currentURL, (previous.url as NSURL) === (currentURL as NSURL) {
+                return
+            }
+            retiredURLs.append(previous.url)
+        }
+    }
+
+    private static let resolvedPathState = Mutex(ResolvedPathState())
+    private static let bookmarkResolveLock = NSLock()
 
     /// Target FTS index version
     static let currentFtsVersion: Int = 5
@@ -373,37 +397,78 @@ enum AppConfig {
     }
 
     static func resolvedPath(for key: String) -> URL? {
-        guard let data = UserDefaults.standard.data(forKey: key), !data.isEmpty else {
+        if let data = UserDefaults.standard.data(forKey: key),
+           !data.isEmpty,
+           let cached = resolvedPathState.withLock({ $0.cache[key] }),
+           cached.data == data
+        {
+            return cached.url
+        }
+
+        return bookmarkResolveLock.withLock {
+            guard let latestData = UserDefaults.standard.data(forKey: key), !latestData.isEmpty else {
+                resolvedPathState.withLock { $0.retireCachedEntry(for: key) }
+                return nil
+            }
+
+            if let cached = resolvedPathState.withLock({ $0.cache[key] }), cached.data == latestData {
+                return cached.url
+            }
+
+            var isStale = false
+            do {
+                #if os(macOS)
+                let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
+                #else
+                let options: URL.BookmarkResolutionOptions = []
+                #endif
+
+                let url = try URL(
+                    resolvingBookmarkData: latestData,
+                    options: options,
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                )
+
+                let didStartAccess = url.startAccessingSecurityScopedResource()
+                var storedData = latestData
+                if isStale, let refreshed = writeBookmarkData(url: url, key: key) {
+                    storedData = refreshed
+                }
+                resolvedPathState.withLock { state in
+                    state.retireCachedEntry(for: key, unlessSameAs: url)
+                    state.cache[key] = CachedBookmark(data: storedData, url: url, didStartAccess: didStartAccess)
+                }
+                return url
+            } catch {
+                Logger.app.error("Bookmark resolve error: \(error.localizedDescription, privacy: .public)")
+            }
             return nil
         }
-
-        var isStale = false
-        do {
-            #if os(macOS)
-            let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
-            #else
-            let options: URL.BookmarkResolutionOptions = []
-            #endif
-
-            let url = try URL(
-                resolvingBookmarkData: data,
-                options: options,
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            )
-
-            _ = url.startAccessingSecurityScopedResource()
-            if isStale {
-                saveBookmark(url: url, key: key)
-            }
-            return url
-        } catch {
-            Logger.app.error("Bookmark resolve error: \(error.localizedDescription, privacy: .public)")
-        }
-        return nil
     }
 
     static func saveBookmark(url: URL, key: String) {
+        bookmarkResolveLock.withLock {
+            guard writeBookmarkData(url: url, key: key) != nil else { return }
+            resolvedPathState.withLock { state in
+                state.retireCachedEntry(for: key)
+            }
+        }
+    }
+
+    static func releaseRetiredScopedResources() {
+        let urls = resolvedPathState.withLock { state -> [URL] in
+            let drained = state.retiredURLs
+            state.retiredURLs.removeAll()
+            return drained
+        }
+        for url in urls {
+            url.stopAccessingSecurityScopedResource()
+        }
+    }
+
+    @discardableResult
+    private static func writeBookmarkData(url: URL, key: String) -> Data? {
         do {
             #if os(macOS)
             let options: URL.BookmarkCreationOptions = .withSecurityScope
@@ -414,8 +479,10 @@ enum AppConfig {
                                                     includingResourceValuesForKeys: nil,
                                                     relativeTo: nil)
             UserDefaults.standard.set(bookmarkData, forKey: key)
+            return bookmarkData
         } catch {
             Logger.app.error("Gagal membuat bookmark: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 
@@ -702,6 +769,7 @@ enum AppConfig {
                 // 4. Re-initialize databases at the default location
                 setupAnnotationsAndResults()
                 HistoryDatabaseManager.shared.setupDatabase()
+                releaseRetiredScopedResources()
 
                 CloudKitSyncManager.shared.setupAndInitialSync()
                 await MainActor.run { completion(nil) }
