@@ -147,6 +147,43 @@ final class IntegrationCache: Sendable {
         }
     }
 
+    /// Terapkan batch perubahan integrasi secara berurutan dengan 1× tulis JSON per arsip terdampak.
+    func applyArchiveChanges(_ changes: [BookCacheInvalidationPlan.ArchiveChange]) {
+        guard !changes.isEmpty, configProvider.isUsingBundleMode else { return }
+
+        var operationsByArchive: [Int: [(bookId: Int, isMark: Bool)]] = [:]
+        for change in changes {
+            if let oldArchiveId = change.oldArchiveId, oldArchiveId > 0, oldArchiveId != change.newArchiveId {
+                operationsByArchive[oldArchiveId, default: []].append((change.bookId, false))
+            }
+            if let newArchiveId = change.newArchiveId, newArchiveId > 0 {
+                operationsByArchive[newArchiveId, default: []].append((change.bookId, true))
+            }
+        }
+
+        for archiveId in operationsByArchive.keys.sorted() {
+            guard let operations = operationsByArchive[archiveId] else { continue }
+
+            lockForArchive(archiveId).withLock {
+                ensureLoadedLocked(archiveId: archiveId)
+                state.withLock { state in
+                    var books = state.integrated[archiveId] ?? []
+                    for op in operations {
+                        if op.isMark {
+                            books.insert(op.bookId)
+                        } else {
+                            books.remove(op.bookId)
+                        }
+                    }
+                    state.integrated[archiveId] = books
+                    state.loadedArchives.insert(archiveId)
+                    state.generations[archiveId, default: 0] &+= 1
+                }
+                persistCache(for: archiveId)
+            }
+        }
+    }
+
     /// Bangun cache untuk archive tertentu dengan scan SQLite sekali.
     /// Hanya perlu dipanggil bila cache file belum ada.
     func build(for archiveId: Int) {
