@@ -587,12 +587,29 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         onIntegrating: (@Sendable () async -> Void)? = nil,
         onProgress: (@Sendable (IntegratePhase) async -> Void)? = nil
     ) async throws {
-        guard configProvider.isUsingBundleMode else { return }
+        let integrated = try await writeBundleBookToArchive(
+            book,
+            onDownloadProgress: onDownloadProgress,
+            onIntegrating: onIntegrating,
+            onProgress: onProgress
+        )
+        if integrated {
+            await finalizeBatchBundleIntegrations([book])
+        }
+    }
+
+    @discardableResult
+    func writeBundleBookToArchive(
+        _ book: BooksData,
+        onDownloadProgress: (@Sendable (_ bytesWritten: Int64, _ totalBytes: Int64) -> Void)? = nil,
+        onIntegrating: (@Sendable () async -> Void)? = nil,
+        onProgress: (@Sendable (IntegratePhase) async -> Void)? = nil
+    ) async throws -> Bool {
+        guard configProvider.isUsingBundleMode else { return false }
         guard book.archive > 0 else { throw BookArchiveIntegrateError.invalidArchiveId(book.archive) }
 
         if archiveEngine.isBookIntegratedOnDisk(archiveId: book.archive, bookId: book.id) {
-            await finalizeBundleIntegration(book: book)
-            return
+            return true
         }
 
         let sourceURL = try await resolveValidSourceURL(
@@ -641,15 +658,28 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
             }
         )
 
-        await finalizeBundleIntegration(book: book)
+        return true
     }
 
-    private func finalizeBundleIntegration(book: BooksData) async {
+    func finalizeBatchBundleIntegrations(_ books: [BooksData]) async {
+        guard !books.isEmpty else { return }
+
+        let archiveChanges = books.map {
+            BookCacheInvalidationPlan.ArchiveChange(bookId: $0.id, oldArchiveId: nil, newArchiveId: $0.archive)
+        }
+        let bookIds = Set(books.map(\.id))
+        let archiveIds = Set(books.map(\.archive).filter { $0 > 0 })
+
         cacheCoordinator.invalidateSynchronously(
-            plan: .integrated(bookId: book.id, archiveId: book.archive)
+            plan: BookCacheInvalidationPlan(
+                archiveChanges: archiveChanges,
+                invalidatedBookIds: bookIds,
+                invalidatedArchiveIds: archiveIds,
+                resetAll: false
+            )
         )
         await emitLifecycleEvent(
-            .integrated(bookIds: [book.id], archiveIds: [book.archive])
+            .integrated(bookIds: bookIds, archiveIds: archiveIds)
         )
     }
 

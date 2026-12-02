@@ -120,6 +120,7 @@ extension LibraryViewModel {
     ) async -> Int {
         let integrateTotal = successfulDownloads.count
         var completedIntegrations = 0
+        var integratedBooks: [BooksData] = []
 
         progressState.mode = .integrating
         progressState.message = String(localized: .Library.downloadCompleteBeginIntegrating)
@@ -130,7 +131,7 @@ extension LibraryViewModel {
             guard !Task.isCancelled else { break }
             if !IntegrationCache.shared.isBookIntegrated(book) {
                 do {
-                    try await BookMutationEngine.shared.ensureBookIntegrated(
+                    let didWrite = try await BookMutationEngine.shared.writeBundleBookToArchive(
                         book,
                         onIntegrating: {},
                         onProgress: { phase in
@@ -139,6 +140,13 @@ extension LibraryViewModel {
                             }
                         }
                     )
+                    if didWrite {
+                        integratedBooks.append(book)
+                        if integratedBooks.count >= 10 {
+                            await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
+                            integratedBooks.removeAll(keepingCapacity: true)
+                        }
+                    }
                 } catch {
                     downloadResults[book.id] = .failure(error)
                 }
@@ -147,6 +155,8 @@ extension LibraryViewModel {
             progressState.detail = "\(completedIntegrations) / \(integrateTotal)"
             progressState.progress = integrateTotal > 0 ? Double(completedIntegrations) / Double(integrateTotal) : 0
         }
+
+        await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
         return completedIntegrations
     }
 
