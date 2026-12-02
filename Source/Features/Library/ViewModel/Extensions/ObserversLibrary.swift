@@ -43,7 +43,7 @@ extension LibraryViewModel {
             migrateBookId(from: oldId, to: newId)
 
         case .libraryFolderChanged:
-            selectedBookName = nil
+            selectedBookId = nil
             reloadTask.withLock { currentTask in
                 if currentTask == nil {
                     currentTask = Task { [weak self] in
@@ -55,7 +55,7 @@ extension LibraryViewModel {
             }
 
         case .bundledDataCleaned:
-            selectedBookName = nil
+            selectedBookId = nil
             #if os(iOS)
             refreshLibraryPresentationAfterMutation()
             #else
@@ -90,8 +90,8 @@ extension LibraryViewModel {
             _hasBuiltAuthorHierarchy = true
         }
         selectedBookIds = selectedBookIds.filter { dataManager.booksById[$0] != nil }
-        if let selected = selectedBookName, bookLookup[selected] == nil {
-            selectedBookName = nil
+        if let selectedId = selectedBookId, dataManager.booksById[selectedId] == nil {
+            selectedBookId = nil
         }
         applyFilter(showOnlyDownloaded ? .downloaded : filterMode)
     }

@@ -130,7 +130,7 @@ struct LibraryFlatModeTests {
         #expect(outlineView.row(forItem: bookB1) == 1)
 
         outlineView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
-        manager.viewModel.selectedBookName = bookA1.book
+        manager.viewModel.selectedBookId = bookA1.id
 
         // Distinct instances with identical IDs, titles, and order must keep existing rows
         let bookA2 = BooksData(id: 101, book: "Sahih al-Bukhari", archive: 1, muallif: 1)
@@ -214,8 +214,8 @@ struct LibraryFlatModeTests {
         manager.viewModel.displayedCategories = [category]
         manager.viewModel.baseCategories = [category]
         manager.viewModel.bookLookup = [
-            bookA.book: (category: category, book: bookA),
-            bookB.book: (category: category, book: bookB),
+            bookA.id: (category: category, book: bookA),
+            bookB.id: (category: category, book: bookB),
         ]
         outlineView.reloadData()
         outlineView.expandItem(category)
@@ -223,7 +223,7 @@ struct LibraryFlatModeTests {
         let rowA = outlineView.row(forItem: bookA)
         #expect(rowA >= 0)
         outlineView.selectRowIndexes(IndexSet(integer: rowA), byExtendingSelection: false)
-        manager.viewModel.selectedBookName = bookA.book
+        manager.viewModel.selectedBookId = bookA.id
 
         // Simulate removeBookFromMemory mutating the shared allRootCategories/displayedCategories array first
         category.children.removeAll { ($0 as? BooksData)?.id == bookA.id }
@@ -232,20 +232,20 @@ struct LibraryFlatModeTests {
 
         #expect(outlineView.row(forItem: bookA) == -1)
         #expect(outlineView.row(forItem: bookB) >= 0)
-        #expect(manager.viewModel.selectedBookName == nil)
-        #expect(manager.viewModel.bookLookup[bookA.book] == nil)
+        #expect(manager.viewModel.selectedBookId == nil)
+        #expect(manager.viewModel.bookLookup[bookA.id] == nil)
 
         // Simulate last child removed + category stripped from shared root array before diff handler runs
         let rowB = outlineView.row(forItem: bookB)
         #expect(rowB >= 0)
         outlineView.selectRowIndexes(IndexSet(integer: rowB), byExtendingSelection: false)
-        manager.viewModel.selectedBookName = bookB.book
+        manager.viewModel.selectedBookId = bookB.id
         category.children.removeAll()
         manager.viewModel.displayedCategories.removeAll()
 
         manager.removeBookFromDisplayed(bookId: bookB.id)
 
         #expect(outlineView.numberOfRows == 0)
-        #expect(manager.viewModel.selectedBookName == nil)
+        #expect(manager.viewModel.selectedBookId == nil)
     }
 }
