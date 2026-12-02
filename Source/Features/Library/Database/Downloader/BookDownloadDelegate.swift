@@ -27,6 +27,7 @@ final class DownloadStreamDelegate: NSObject, URLSessionDownloadDelegate, Sendab
     private let customHttpError: (@Sendable (HTTPURLResponse) -> Error?)?
     private let httpErrorMutex = Mutex<Error?>(nil)
     private let stagedTempURL = Mutex<URL?>(nil)
+    private let lastProgressTime = Mutex<ContinuousClock.Instant?>(nil)
     private var httpError: Error? {
         httpErrorMutex.withLock { $0 }
     }
@@ -61,7 +62,18 @@ final class DownloadStreamDelegate: NSObject, URLSessionDownloadDelegate, Sendab
         totalBytesExpectedToWrite: Int64
     ) {
         let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedSize
-        continuation.yield(.progress(bytesWritten: totalBytesWritten, totalBytes: total))
+        let isDone = total > 0 && totalBytesWritten >= total
+        let shouldEmit = lastProgressTime.withLock { last in
+            let now = ContinuousClock.now
+            if !isDone, let last, now - last < .milliseconds(50) {
+                return false
+            }
+            last = now
+            return true
+        }
+        if shouldEmit {
+            continuation.yield(.progress(bytesWritten: totalBytesWritten, totalBytes: total))
+        }
     }
 
     func urlSession(
