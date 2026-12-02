@@ -652,13 +652,13 @@ extension iOSAnnotationViewController: UICollectionViewDelegate {
 
     private func resolveBook(for groupNode: SwiftUIAnnotationNode) -> BooksData? {
         if let bkId = groupNode.children?.first(where: { $0.annotation != nil })?.annotation?.bkId {
-            return LibraryDataManager.shared.booksById[bkId] ?? LibraryDataManager.shared.getBook([bkId]).first
+            return LibraryCatalogStore.shared.booksById[bkId] ?? LibraryCatalogStore.shared.getBook([bkId]).first
         }
         for sectionID in dataSource.snapshot().sectionIdentifiers {
             let items = dataSource.snapshot(for: sectionID).items
             if items.contains(where: { $0.node.id == groupNode.id }) {
                 if let ann = items.compactMap(\.node.annotation).first {
-                    return LibraryDataManager.shared.booksById[ann.bkId] ?? LibraryDataManager.shared.getBook([ann.bkId]).first
+                    return LibraryCatalogStore.shared.booksById[ann.bkId] ?? LibraryCatalogStore.shared.getBook([ann.bkId]).first
                 }
             }
         }

@@ -76,7 +76,7 @@ class iOSSearchFilterViewController: iOSHierarchicalCollectionViewController {
         UICollectionView.CellRegistration { [weak self] cell, _, book in
             guard let self else { return }
             let isSelected = selectedBookIds.contains(book.id)
-            let indentationLevel = LibraryDataManager.shared.categoryLevel(for: book)
+            let indentationLevel = LibraryCatalogStore.shared.categoryLevel(for: book)
             let config = ListContentConfiguration(
                 text: book.book,
                 font: font,

@@ -54,7 +54,7 @@ extension HistoryViewModel {
         let fIds = favoriteBookIds
         let allNeededIds = Set(hIds).union(Set(fIds))
 
-        let books = LibraryDataManager.shared.getBook(Array(allNeededIds))
+        let books = LibraryCatalogStore.shared.getBook(Array(allNeededIds))
         let booksDict = Dictionary(uniqueKeysWithValues: books.map { ($0.id, $0) })
 
         historyBooks = hIds.compactMap { booksDict[$0] }

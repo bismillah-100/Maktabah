@@ -180,7 +180,7 @@ struct SearchModeView: View {
 
     private func handleSelection(_ item: SearchResultItem) {
         let table = item.tableName.hasPrefix("b") ? String(item.tableName.dropFirst()) : item.tableName
-        if let tableInt = Int(table), let bookData = LibraryDataManager.shared.getBook([tableInt]).first {
+        if let tableInt = Int(table), let bookData = LibraryCatalogStore.shared.getBook([tableInt]).first {
             let shouldRecord = UserDefaults.standard.recordSearchHistory
             let searchEvent = ReaderHighlightEvent(
                 query: navigationManager.searchViewModel.query,

@@ -37,7 +37,7 @@ final class SearchHitResolver {
         }
 
         guard let payload = await Task.detached(priority: .userInitiated, operation: { () -> (snippet: String, keywords: [String])? in
-            guard let content = await LibraryDataManager.shared.fetchSingleContent(
+            guard let content = await LibrarySearchCoordinator.shared.fetchSingleContent(
                 archive: item.archive,
                 table: item.tableName,
                 rowId: item.bookId
@@ -46,7 +46,7 @@ final class SearchHitResolver {
             }
 
             let bookId = Int(item.tableName.dropFirst()) ?? 0
-            let book = LibraryDataManager.shared.getBook([bookId]).first
+            let book = LibraryCatalogStore.shared.getBook([bookId]).first
             let isMultilingual = book?.isMultiLanguage ?? false
             let isImported = book?.isImported ?? false
 

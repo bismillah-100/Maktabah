@@ -78,7 +78,7 @@ class iOSLibraryViewController: iOSHierarchicalCollectionViewController {
             let indentationLevel: Int = if isAuthorMode {
                 1
             } else {
-                (LibraryDataManager.shared.categoryLevel(for: book) ?? 0) == 0 ? 1 : 2
+                (LibraryCatalogStore.shared.categoryLevel(for: book) ?? 0) == 0 ? 1 : 2
             }
 
             let config = ListContentConfiguration(

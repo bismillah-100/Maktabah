@@ -54,7 +54,7 @@ class iOSNavigationManager {
     }
 
     private func handleDeletedBooks(_ bookIds: Set<Int>, removedFromCatalog: Set<Int>) {
-        let ldm = LibraryDataManager.shared
+        let ldm = LibraryCatalogStore.shared
         let tabsToClose = openTabs.filter { tab in
             guard bookIds.contains(tab.book.id) else { return false }
             return removedFromCatalog.contains(tab.book.id)
@@ -80,7 +80,7 @@ class iOSNavigationManager {
             handleDeletedBooks(bookIds, removedFromCatalog: removedFromCatalog)
 
         case let .updated(bookIds, _, _), let .integrated(bookIds, _, _):
-            let ldm = LibraryDataManager.shared
+            let ldm = LibraryCatalogStore.shared
             for i in 0 ..< openTabs.count where bookIds.contains(openTabs[i].book.id) {
                 if let freshBook = ldm.booksById[openTabs[i].book.id] {
                     let oldTab = openTabs[i]
@@ -108,7 +108,7 @@ class iOSNavigationManager {
     }
 
     private func handleBookIdMigrated(oldId: Int, newId: Int) {
-        let ldm = LibraryDataManager.shared
+        let ldm = LibraryCatalogStore.shared
         guard let newBookData = ldm.booksById[newId] else { return }
 
         for i in 0 ..< openTabs.count where openTabs[i].book.id == oldId {

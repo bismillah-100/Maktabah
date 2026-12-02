@@ -232,7 +232,7 @@ final class FtsMigrationManager {
         resetMigrationState()
 
         try await withBackgroundTask {
-            LibraryDataManager.shared.closeAllArchiveConnections()
+            ArchiveConnectionPool.shared.closeAll()
             let maxConcurrent = min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))
 
             do {
@@ -594,7 +594,7 @@ final class FtsMigrationManager {
                 let ftsExists = fileManager.fileExists(atPath: ftsPath)
 
                 if ftsExists {
-                    LibraryDataManager.shared.closeAllArchiveConnections()
+                    ArchiveConnectionPool.shared.closeAll()
                     if isOptimizeOnly {
                         try await self.optimizeSingleArchive(archiveId: archiveId)
                     } else {

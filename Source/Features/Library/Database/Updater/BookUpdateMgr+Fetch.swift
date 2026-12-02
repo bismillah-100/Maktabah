@@ -23,7 +23,7 @@ extension BookUpdateManager {
         Logger.library.debug("📋 [Fetch Updates] Found \(entries.count) entries in CSV")
 
         let versions = (try? CatalogSQLiteWriter.shared.fetchAllBookVersions()) ?? [:]
-        let booksById = LibraryDataManager.shared.booksById
+        let booksById = LibraryCatalogStore.shared.booksById
         let items = entries.map { createUpdateItem(from: $0, versions: versions, booksById: booksById) }
 
         let needsUpdateCount = items.reduce(into: 0) { count, item in

@@ -187,7 +187,7 @@ struct OfflineImportFormView: View {
             HStack {
                 if viewModel.isBookIdTaken {
                     if let id = Int(viewModel.customBookIdText) {
-                        let system = LibraryDataManager.isCoreBook(id: id)
+                        let system = CoreBookOriginClassifier.shared.isCoreBook(id: id)
                         statusBadge(
                             text: system
                                 ? String(localized: .Library.idReservedBySystem)
@@ -235,7 +235,7 @@ struct OfflineImportFormView: View {
     private var selectBookField: some View {
         AdaptiveLabeledContent("Select Book") {
             let title = viewModel.selectedBookId.flatMap { bookId in
-                LibraryDataManager.shared.booksById[bookId].map { "\($0.book) (ID: \(bookId))" }
+                LibraryCatalogStore.shared.booksById[bookId].map { "\($0.book) (ID: \(bookId))" }
             }
             pickerSelectorButton(title: title) {
                 viewModel.showBookPicker = true

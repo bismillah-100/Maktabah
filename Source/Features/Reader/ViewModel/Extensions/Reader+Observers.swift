@@ -42,7 +42,7 @@ extension ReaderViewModel {
         
         case let .updated(bookIds, _, _), let .integrated(bookIds, _, _):
             guard let id = currentBook?.id, bookIds.contains(id),
-                  let freshBook = LibraryDataManager.shared.booksById[id]
+                  let freshBook = LibraryCatalogStore.shared.booksById[id]
             else { return }
             if AppConfig.isUsingBundleMode, !IntegrationCache.shared.isBookIntegrated(freshBook) {
                 #if os(macOS)

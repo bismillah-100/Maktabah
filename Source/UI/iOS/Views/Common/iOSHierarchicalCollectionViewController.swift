@@ -89,7 +89,7 @@ class iOSHierarchicalCollectionViewController: BaseHierarchicalListViewControlle
             indentationLevel = category.level
         case let .book(book):
             root = false
-            let level = LibraryDataManager.shared.categoryLevel(for: book)
+            let level = LibraryCatalogStore.shared.categoryLevel(for: book)
             indentationLevel = level == 0 ? 1 : 2
         case .loadMore:
             return 16
