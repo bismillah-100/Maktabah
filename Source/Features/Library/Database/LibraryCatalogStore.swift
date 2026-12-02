@@ -298,22 +298,38 @@ final class LibraryCatalogStore: Sendable {
     func getBook(_ ids: [Int]) -> [BooksData] {
         guard !ids.isEmpty else { return [] }
 
-        let idsToFetch: [Int] = state.withLock { state in
-            let missing = ids.filter { state.booksById[$0] == nil }
-            return Array(Set(missing))
+        let (cached, idsToFetch): ([BooksData]?, [Int]) = state.withLock { state in
+            var found: [BooksData] = []
+            found.reserveCapacity(ids.count)
+            var missing: [Int] = []
+
+            for id in ids {
+                if let book = state.booksById[id] {
+                    found.append(book)
+                } else {
+                    missing.append(id)
+                }
+            }
+
+            if missing.isEmpty {
+                return (found, [])
+            }
+            return (nil, Array(Set(missing)))
         }
 
-        if !idsToFetch.isEmpty {
-            do {
-                let fetchedBooks = try db.fetchBooks(byIds: idsToFetch)
-                state.withLock { state in
-                    for book in fetchedBooks {
-                        state.booksById[book.id] = book
-                    }
+        if let cached {
+            return cached
+        }
+
+        do {
+            let fetchedBooks = try db.fetchBooks(byIds: idsToFetch)
+            state.withLock { state in
+                for book in fetchedBooks {
+                    state.booksById[book.id] = book
                 }
-            } catch {
-                Logger.library.error("Failed to fetch books: \(error.localizedDescription, privacy: .public)")
             }
+        } catch {
+            Logger.library.error("Failed to fetch books: \(error.localizedDescription, privacy: .public)")
         }
 
         return state.withLock { state in
@@ -323,6 +339,24 @@ final class LibraryCatalogStore: Sendable {
 
     func bookTitle(forId bookId: Int) -> String {
         state.withLock { $0.booksById[bookId]?.book ?? "" }
+    }
+
+    func bookTitlesSnapshot(for tableNames: Set<String> = []) -> [Int: String] {
+        guard !tableNames.isEmpty else {
+            return state.withLock { $0.booksById.mapValues(\.book) }
+        }
+        return state.withLock { state in
+            var titles: [Int: String] = [:]
+            titles.reserveCapacity(tableNames.count)
+            for tableName in tableNames {
+                let idString = tableName.hasPrefix("b") ? tableName.dropFirst() : Substring(tableName)
+                guard let bookId = Int(idString),
+                      let title = state.booksById[bookId]?.book
+                else { continue }
+                titles[bookId] = title
+            }
+            return titles
+        }
     }
 
     func archiveInfo(for archiveId: Int) -> ArchiveInfo? {
