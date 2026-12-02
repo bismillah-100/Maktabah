@@ -16,7 +16,7 @@ struct CatalogUpdateDelta: Sendable {
 final class LibraryCatalogStore: Sendable {
     static let shared = LibraryCatalogStore()
 
-    let db: DatabaseManager
+    private let db: DatabaseManager
     private let configProvider: any ConfigurationProviding
     private let integrationCache: IntegrationCache
     private let indexCache: BookDownloadIndexCache

@@ -67,18 +67,6 @@ final class LibrarySearchCoordinator: Sendable {
         configProvider.current.archiveDatabasePath(archiveId: archiveId)
     }
 
-    func getArchiveConnection(archiveId: Int) -> BookConnection? {
-        connectionPool.connection(for: archiveId)
-    }
-
-    func closeAllArchiveConnections() {
-        connectionPool.closeAll()
-    }
-
-    func closeArchiveConnection(archiveId: Int) {
-        connectionPool.close(archiveId: archiveId)
-    }
-
     func fetchSingleContent(archive: String, table: String, rowId: Int) async -> BookContent? {
         guard let archiveId = Int(archive) else { return nil }
 
@@ -87,7 +75,7 @@ final class LibrarySearchCoordinator: Sendable {
             return cached
         }
 
-        guard let conn = getArchiveConnection(archiveId: archiveId) else { return nil }
+        guard let conn = connectionPool.connection(for: archiveId) else { return nil }
         return await Task.detached(priority: .userInitiated) {
             conn.getContent(bkid: bookId, contentId: rowId)
         }.value
