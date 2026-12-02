@@ -102,7 +102,9 @@ struct LiveConfigurationProvider: ConfigurationProviding {
     var current: StorageConfiguration {
         let archiveBase = archiveFilesPath
         let booksBase = archiveBase.map {
-            URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent("Books", isDirectory: true).path
+            URL(fileURLWithPath: $0, isDirectory: true)
+                .appendingPathComponent(AppConfig.booksDirectoryName, isDirectory: true)
+                .path
         }
 
         return StorageConfiguration(
