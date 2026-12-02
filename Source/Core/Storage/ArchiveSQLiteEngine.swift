@@ -157,6 +157,7 @@ final class ArchiveSQLiteEngine: Sendable {
         bookId: Int,
         archiveId: Int,
         sourceURL: URL,
+        precompressedStagingURL: URL? = nil,
         lease _: ArchiveWriteLease,
         onProgress: (@Sendable (IntegratePhase) async -> Void)? = nil
     ) async throws {
@@ -171,16 +172,21 @@ final class ArchiveSQLiteEngine: Sendable {
             ftsSourceURL: sourceURL
         )
         var isSuccess = false
-        let compressedStagingURL = FileManager.default.temporaryDirectory
+        let ownStagingURL = precompressedStagingURL == nil
+        let compressedStagingURL = precompressedStagingURL ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("stage_zstd_\(bookId)_\(UUID().uuidString).sqlite")
         defer {
-            FileManager.default.removeDatabaseAndSidecars(at: compressedStagingURL)
+            if ownStagingURL {
+                FileManager.default.removeDatabaseAndSidecars(at: compressedStagingURL)
+            }
             session.cleanup(committed: isSuccess)
         }
 
         await onProgress?(.data)
-        try FileManager.default.copyItem(at: sourceURL, to: compressedStagingURL)
-        try convertBookDatabase(at: compressedStagingURL, bookId: bookId)
+        if ownStagingURL {
+            try FileManager.default.copyItem(at: sourceURL, to: compressedStagingURL)
+            try convertBookDatabase(at: compressedStagingURL, bookId: bookId)
+        }
 
         try session.copyTablesAndCommit(compressedSourceURL: compressedStagingURL)
         isSuccess = true
@@ -456,10 +462,12 @@ final class ArchiveSQLiteEngine: Sendable {
         }
 
         try ArchiveDatabaseTools.withTransaction(db: db) {
+            let cctx = ZSTD_createCCtx()
+            defer { ZSTD_freeCCtx(cctx) }
             try exec(db, "DROP TABLE IF EXISTS \(tempTable);")
             let createSQL = ArchiveDatabaseTools.makeCreateTableSQL(tableName: tempTable, columns: columns)
             try exec(db, createSQL)
-            try copyRowsCompressingNass(db: db, sourceTable: tableName, targetTable: tempTable, columns: columns)
+            try copyRowsCompressingNass(db: db, sourceTable: tableName, targetTable: tempTable, columns: columns, cctx: cctx)
             try exec(db, "DROP TABLE \(tableName);")
             try exec(db, "ALTER TABLE \(tempTable) RENAME TO \(tableName);")
         }
@@ -891,7 +899,8 @@ final class ArchiveSQLiteEngine: Sendable {
         db: OpaquePointer,
         sourceTable: String,
         targetTable: String,
-        columns: [ArchiveDatabaseTools.TableColumnInfo]
+        columns: [ArchiveDatabaseTools.TableColumnInfo],
+        cctx: OpaquePointer?
     ) throws {
         let columnNames = columns.map(\.name)
         let selectSQL = "SELECT \(columnNames.joined(separator: ", ")) FROM \(sourceTable);"
@@ -912,24 +921,33 @@ final class ArchiveSQLiteEngine: Sendable {
         defer { sqlite3_finalize(insertStmt) }
 
         while sqlite3_step(selectStmt) == SQLITE_ROW {
-            sqlite3_reset(insertStmt)
-            for (index, column) in columns.enumerated() {
-                let colIndex = Int32(index)
-                if column.name.lowercased() == "nass" {
-                    bindCompressedNass(from: selectStmt, to: insertStmt, colIndex: colIndex)
-                } else if let selectStmt, let insertStmt {
-                    bindColumnValue(from: selectStmt, to: insertStmt, columnIndex: colIndex)
+            try autoreleasepool {
+                sqlite3_reset(insertStmt)
+                for (index, column) in columns.enumerated() {
+                    let colIndex = Int32(index)
+                    if column.name.lowercased() == "nass" {
+                        bindCompressedNass(from: selectStmt, to: insertStmt, colIndex: colIndex, cctx: cctx)
+                    } else if let selectStmt, let insertStmt {
+                        bindColumnValue(from: selectStmt, to: insertStmt, columnIndex: colIndex)
+                    }
                 }
-            }
 
-            if sqlite3_step(insertStmt) != SQLITE_DONE {
-                throw sqliteError(db, message: "Gagal insert konversi.")
+                if sqlite3_step(insertStmt) != SQLITE_DONE {
+                    throw sqliteError(db, message: "Gagal insert konversi.")
+                }
             }
         }
     }
 
-    private func bindCompressedNass(from selectStmt: OpaquePointer?, to insertStmt: OpaquePointer?, colIndex: Int32) {
-        if let text = selectStmt?.columnString(colIndex), let compressed = ZstdDecompressor.compressData(text) {
+    private func bindCompressedNass(
+        from selectStmt: OpaquePointer?,
+        to insertStmt: OpaquePointer?,
+        colIndex: Int32,
+        cctx: OpaquePointer?
+    ) {
+        if let text = selectStmt?.columnString(colIndex),
+           let compressed = ZstdDecompressor.compressData(text, using: cctx)
+        {
             _ = compressed.withUnsafeBytes { bytes in
                 sqlite3_bind_blob(insertStmt, colIndex + 1, bytes.baseAddress, Int32(compressed.count), sqliteTransient)
             }
