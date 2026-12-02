@@ -453,7 +453,7 @@ class TarjamahGlobalManager: @unchecked Sendable {
             }
 
             var item = mutT
-            if let bookData = LibraryDataManager.shared.getBook([item.bk]).first {
+            if let bookData = LibraryCatalogStore.shared.getBook([item.bk]).first {
                 item.bookTitle = bookData.book
                 item.archive = bookData.archive
             }
@@ -529,7 +529,7 @@ class TarjamahGlobalManager: @unchecked Sendable {
             let tarjamahs = try await conn.queryTarjamah(sql: sql, params: [.int(rowaId)], isIsoName: false)
             let uniqueBookIds = Array(Set(tarjamahs.map(\.bk)))
             let booksById = Dictionary(
-                LibraryDataManager.shared.getBook(uniqueBookIds).map { ($0.id, $0) },
+                LibraryCatalogStore.shared.getBook(uniqueBookIds).map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first }
             )
             results.reserveCapacity(tarjamahs.count)
@@ -602,7 +602,7 @@ class TarjamahGlobalManager: @unchecked Sendable {
     /// Load konten single (Atomic operation)
     func loadTarjamahContent(_ tarjamah: TarjamahMen, query: String) async throws -> TarjamahResult? {
         let book: BooksData? = await Task.detached {
-            LibraryDataManager.shared.getBook([tarjamah.bk]).first
+            LibraryCatalogStore.shared.getBook([tarjamah.bk]).first
         }.value
         var archiveId = tarjamah.archive
         if archiveId == nil {

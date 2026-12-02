@@ -63,7 +63,7 @@ final class BulkDownloadVC: NSViewController {
     // MARK: Data
 
     private(set) var dataVM: LibraryViewManager?
-    private let data = LibraryDataManager.shared
+    private let data = LibraryCatalogStore.shared
 
     /// Status per bookId — dipakai BulkDownloadModalCenter untuk update UI
     private(set) var bookStatuses: [Int: BulkBookStatus] = [:]

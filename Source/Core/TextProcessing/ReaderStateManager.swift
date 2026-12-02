@@ -47,7 +47,7 @@ class ReaderStateManager {
 
         case let .updated(bookIds, _, _), let .integrated(bookIds, _, _):
             if let currentId = next.currentBook?.id, bookIds.contains(currentId),
-               let fresh = LibraryDataManager.shared.booksById[currentId]
+               let fresh = LibraryCatalogStore.shared.booksById[currentId]
             {
                 next.currentBook = fresh
             }
@@ -72,13 +72,13 @@ class ReaderStateManager {
     }
 
     private static func sanitizeIdChanged(_ state: inout ReaderState, oldId: Int, newId: Int) {
-        if state.currentBook?.id == oldId, let fresh = LibraryDataManager.shared.booksById[newId] {
+        if state.currentBook?.id == oldId, let fresh = LibraryCatalogStore.shared.booksById[newId] {
             state.currentBook = fresh
         }
         if let results = state.searchResults {
             let oldTable = "b\(oldId)"
             let newTable = "b\(newId)"
-            let newTitle = LibraryDataManager.shared.booksById[newId]?.book
+            let newTitle = LibraryCatalogStore.shared.booksById[newId]?.book
             state.searchResults = results.map { item in
                 guard item.tableName == oldTable else { return item }
                 return item.migratingBook(toTable: newTable, bookTitle: newTitle)

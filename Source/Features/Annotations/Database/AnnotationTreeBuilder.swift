@@ -214,7 +214,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         }
 
         if UserDefaults.standard.hideMissingBookAnnotations,
-           LibraryDataManager.shared.getBook([annotation.bkId]).isEmpty
+           LibraryCatalogStore.shared.getBook([annotation.bkId]).isEmpty
         {
             return
         }
@@ -297,7 +297,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         }
 
         if UserDefaults.standard.hideMissingBookAnnotations,
-           LibraryDataManager.shared.getBook([annotation.bkId]).isEmpty
+           LibraryCatalogStore.shared.getBook([annotation.bkId]).isEmpty
         {
             return
         }
@@ -344,7 +344,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effectiveAnnotations = annotations
         if UserDefaults.standard.hideMissingBookAnnotations, !annotations.isEmpty {
             let uniqueBkIds = Array(Set(annotations.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effectiveAnnotations = annotations.filter { existingBkIds.contains($0.bkId) }
             let validIds = Set(effectiveAnnotations.compactMap(\.id))
             effectiveIds = ids.filter { validIds.contains($0) }
@@ -474,7 +474,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effectiveAnnotations = annotations
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(effectiveAnnotations.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effectiveAnnotations = effectiveAnnotations.filter { existingBkIds.contains($0.bkId) }
         }
         guard !effectiveAnnotations.isEmpty else { return }
@@ -558,7 +558,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effective = annotations
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(effective.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effective = effective.filter { existingBkIds.contains($0.bkId) }
         }
 
@@ -651,13 +651,13 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
 
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(anns.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             anns = anns.filter { existingBkIds.contains($0.bkId) }
         }
 
         var bookTitles: [Int: String] = [:]
         let uniqueBkIds = Array(Set(anns.map(\.bkId)))
-        for book in LibraryDataManager.shared.getBook(uniqueBkIds) {
+        for book in LibraryCatalogStore.shared.getBook(uniqueBkIds) {
             bookTitles[book.id] = book.book
         }
 
@@ -853,7 +853,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
     // MARK: - Book Mode Helpers
 
     private func resolveBookTitle(for bkId: Int) -> String? {
-        LibraryDataManager.shared.getBook([bkId]).first?.book
+        LibraryCatalogStore.shared.getBook([bkId]).first?.book
     }
 
     private func findOrCreateBookNode(for bkId: Int, in root: AnnotationNode) -> AnnotationNode {
@@ -868,7 +868,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
             return existing
         }
 
-        guard let book = LibraryDataManager.shared.getBook([bkId]).first else {
+        guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else {
             let fallbackTitle = "Unknown Book (\(bkId))"
             let fallbackNode = AnnotationNode(
                 title: fallbackTitle,

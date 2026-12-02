@@ -14,7 +14,7 @@ import Synchronization
 final class LibraryViewModel: ViewModelBase {
     // MARK: - Shared
 
-    let dataManager: LibraryDataManager = .shared
+    let dataManager: LibraryCatalogStore = .shared
     let historyManager: HistoryViewModel = .shared
 
     // MARK: - State Properties

@@ -175,7 +175,7 @@ final class WidgetUpdateCoordinator: @unchecked Sendable {
 
         // Batch query judul buku sekaligus
         let bookIds = recents.map(\.bookId)
-        let books = LibraryDataManager.shared.getBook(bookIds)
+        let books = LibraryCatalogStore.shared.getBook(bookIds)
         let bookTitleMap = Dictionary(books.map { ($0.id, $0.book) },
                                       uniquingKeysWith: { first, _ in first })
 
@@ -201,7 +201,7 @@ final class WidgetUpdateCoordinator: @unchecked Sendable {
 
         // Batch query judul buku sekaligus
         let bookIds = allAnnotations.map(\.bkId)
-        let books = LibraryDataManager.shared.getBook(bookIds)
+        let books = LibraryCatalogStore.shared.getBook(bookIds)
         let bookTitleMap = Dictionary(books.map { ($0.id, $0.book) }, uniquingKeysWith: { first, _ in first })
 
         let annotationItems = allAnnotations.map { annotation -> AnnotationSnapshot.Item in

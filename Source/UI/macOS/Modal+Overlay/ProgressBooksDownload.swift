@@ -57,7 +57,7 @@ final class BundleArchiveDownloadProgressState: Identifiable {
 
         var sizeString = ""
         let size = book.compressedDownloadSize
-            ?? LibraryDataManager.shared.getBook([book.id]).first?.compressedDownloadSize
+            ?? LibraryCatalogStore.shared.getBook([book.id]).first?.compressedDownloadSize
 
         if let size, size > 0 {
             book.compressedDownloadSize = size

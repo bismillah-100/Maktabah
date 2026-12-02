@@ -121,7 +121,7 @@ enum AnnotationRowHeightCalculator {
         case .book:
             return page + tags
         case .tag, .timeline:
-            let bookTitle = LibraryDataManager.shared.booksById[annotation.bkId]?.book ?? String(localized: .Library.bookNotFound(annotation.bkId))
+            let bookTitle = LibraryCatalogStore.shared.booksById[annotation.bkId]?.book ?? String(localized: .Library.bookNotFound(annotation.bkId))
             return page + tags + "\n" + bookTitle
         }
     }
