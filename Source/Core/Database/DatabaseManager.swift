@@ -285,6 +285,15 @@ final class DatabaseManager: Sendable {
         }) ?? []
     }
 
+    func fetchAuthorNames() -> [(id: Int, name: String)] {
+        guard let dbSpecial else { return [] }
+        let sql = "SELECT \(colAuthId), \(colAuthName) FROM \(authTableName) ORDER BY \(colAuthName)"
+
+        return (try? dbSpecial.fetch(query: sql) { row in
+            (id: row.int(at: 0), name: row.string(at: 1) ?? "")
+        }) ?? []
+    }
+
     func fetchBook(byId bookId: Int) throws -> BooksData? {
         guard let db else {
             throw NSError(domain: "No database connection", code: 1)
