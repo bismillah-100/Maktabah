@@ -432,6 +432,7 @@ final class TestMaktabahHarness {
             archiveEngine: archiveEngine,
             catalogWriter: catalogWriter,
             catalogStore: catalogStore,
+            databaseManager: databaseManager,
             classifier: classifier,
             writeCoordinator: writeCoordinator,
             cacheCoordinator: cacheCoordinator,

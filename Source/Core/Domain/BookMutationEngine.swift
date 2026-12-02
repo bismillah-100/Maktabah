@@ -79,6 +79,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
     private let archiveEngine: ArchiveSQLiteEngine
     private let catalogWriter: CatalogSQLiteWriter
     private let catalogStore: LibraryCatalogStore
+    private let databaseManager: DatabaseManager
     private let classifier: CoreBookOriginClassifier
     private let writeCoordinator: ArchiveWriteCoordinator
     private let cacheCoordinator: BookCacheCoordinator
@@ -93,6 +94,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         archiveEngine: ArchiveSQLiteEngine = .shared,
         catalogWriter: CatalogSQLiteWriter = .shared,
         catalogStore: LibraryCatalogStore = .shared,
+        databaseManager: DatabaseManager = .shared,
         classifier: CoreBookOriginClassifier = .shared,
         writeCoordinator: ArchiveWriteCoordinator = .shared,
         cacheCoordinator: BookCacheCoordinator = .shared,
@@ -125,6 +127,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         self.archiveEngine = archiveEngine
         self.catalogWriter = catalogWriter
         self.catalogStore = catalogStore
+        self.databaseManager = databaseManager
         self.classifier = classifier
         self.writeCoordinator = writeCoordinator
         self.cacheCoordinator = cacheCoordinator
@@ -615,7 +618,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         cacheCoordinator.closeAllArchiveConnections()
         catalogWriter.resetSchemaCache()
         catalogStore.resetState()
-        catalogStore.db.setupFolders()
+        databaseManager.setupFolders()
         reloadSpecialConnection()
         cacheCoordinator.invalidateSynchronously(plan: .fullReset)
         (lifecycleBus ?? .shared).emit(.libraryFolderChanged)
@@ -699,7 +702,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
     }
 
     private func resolveExistingArchiveId(for bookId: Int) -> Int? {
-        catalogStore.booksById[bookId]?.archive ?? (try? catalogStore.db.fetchBook(byId: bookId)?.archive)
+        catalogStore.booksById[bookId]?.archive ?? (try? databaseManager.fetchBook(byId: bookId)?.archive)
     }
 
     private func performOfflineDiskWrite(
