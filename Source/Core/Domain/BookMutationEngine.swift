@@ -226,7 +226,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         }
 
         if catalogWriter.bookExists(id: bookId),
-           !(try catalogWriter.bookNeedsUpdate(id: bookId, newVersion: stagedUpdate.entry.versionName))
+           try !(catalogWriter.bookNeedsUpdate(id: bookId, newVersion: stagedUpdate.entry.versionName))
         {
             return StagedOnlineApplyReceipt(
                 result: BookUpdateResult(
@@ -610,6 +610,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         catalogStore.db.setupFolders()
         reloadSpecialConnection()
         cacheCoordinator.invalidateSynchronously(plan: .fullReset)
+        AppConfig.releaseRetiredScopedResources()
         (lifecycleBus ?? .shared).emit(.libraryFolderChanged)
     }
 
