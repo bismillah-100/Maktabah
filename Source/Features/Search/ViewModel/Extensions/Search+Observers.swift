@@ -10,7 +10,9 @@ extension SearchViewModel {
 
     func setupObservers() {
         #if os(iOS)
-        setupDebouncedFilters()
+        if tracksCatalogHierarchy {
+            setupDebouncedFilters()
+        }
         #endif
         observeBookLifecycle(phase: .domainState) { [weak self] event in
             self?.handleBookLifecycleEvent(event)
@@ -18,6 +20,9 @@ extension SearchViewModel {
     }
 
     func notifySearchReload() {
+        #if os(iOS)
+        guard tracksCatalogHierarchy else { return }
+        #endif
         Task { [weak self] in
             #if os(macOS)
             self?.searchNeedsReload.send(())
