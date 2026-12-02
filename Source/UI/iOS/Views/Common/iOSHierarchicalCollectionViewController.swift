@@ -242,9 +242,13 @@ class iOSHierarchicalCollectionViewController: BaseHierarchicalListViewControlle
     }
 
     func reconfigureCategories(including extraItems: [LibraryItem] = []) {
-        var items: [LibraryItem] = dataSource.snapshot().itemIdentifiers.filter {
-            if case .category = $0 { return true }
-            return false
+        var items: [LibraryItem] = collectionView.indexPathsForVisibleItems.compactMap { indexPath in
+            guard let item = dataSource.itemIdentifier(for: indexPath),
+                  case .category = item
+            else {
+                return nil
+            }
+            return item
         }
         items.append(contentsOf: extraItems)
         reconfigureItems(items)
