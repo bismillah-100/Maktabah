@@ -424,6 +424,20 @@ extension BookConnection {
         getPageAggregate(function: "MIN", bkid: bkid, part: part)
     }
 
+    func getPageRangeInPart(bkid: String, part: Int) -> (min: Int, max: Int) {
+        guard let db else { return (0, 0) }
+
+        let querySQL = """
+        SELECT COALESCE(MIN(page), 0), COALESCE(MAX(page), 0)
+        FROM b\(bkid)
+        WHERE part = ?
+        """
+
+        return (try? db.fetch(query: querySQL, parameters: [String(part)]) { row in
+            (Int(row.int64(at: 0)), Int(row.int64(at: 1)))
+        }.first) ?? (0, 0)
+    }
+
     private func getPageAggregate(function: String, bkid: String, part: Int) -> Int {
         guard let db else { return 0 }
 
