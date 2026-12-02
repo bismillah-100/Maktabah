@@ -80,9 +80,9 @@ class ResultsViewModel {
         syncReloadTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 100_000_000)
             guard !Task.isCancelled, let self else { return }
-            await getFolders()
+            await getFolders(notify: false)
             guard !Task.isCancelled else { return }
-            await dbLoadAllResults()
+            await dbLoadAllResults(notify: true)
         }
     }
 }
