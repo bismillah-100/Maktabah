@@ -116,6 +116,10 @@ enum ZstdDecompressor {
     }
 
     static func compressData(_ text: String, level: Int32 = 10) -> Data? {
+        compressData(text, using: nil, level: level)
+    }
+
+    static func compressData(_ text: String, using cctx: OpaquePointer?, level: Int32 = 10) -> Data? {
         let inputData = Data(text.utf8)
         guard !inputData.isEmpty else { return Data() }
 
@@ -124,13 +128,24 @@ enum ZstdDecompressor {
 
         let compressedSize = output.withUnsafeMutableBytes { outPtr -> Int in
             inputData.withUnsafeBytes { inPtr in
-                ZSTD_compress(
-                    outPtr.baseAddress,
-                    bound,
-                    inPtr.baseAddress,
-                    inputData.count,
-                    level
-                )
+                if let cctx {
+                    ZSTD_compressCCtx(
+                        cctx,
+                        outPtr.baseAddress,
+                        bound,
+                        inPtr.baseAddress,
+                        inputData.count,
+                        level
+                    )
+                } else {
+                    ZSTD_compress(
+                        outPtr.baseAddress,
+                        bound,
+                        inPtr.baseAddress,
+                        inputData.count,
+                        level
+                    )
+                }
             }
         }
 

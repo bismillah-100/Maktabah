@@ -44,6 +44,22 @@ actor ArchiveWriteCoordinator {
         bookId: Int,
         operation: @escaping @Sendable (ArchiveWriteLease) async throws -> Void
     ) async throws {
+        try await runDeduplicatedIntegration(
+            archiveId: archiveId,
+            bookId: bookId,
+            prepareBeforeLease: {},
+            operation: { _, lease in
+                try await operation(lease)
+            }
+        )
+    }
+
+    func runDeduplicatedIntegration<Prepared: Sendable>(
+        archiveId: Int,
+        bookId: Int,
+        prepareBeforeLease: @escaping @Sendable () async throws -> Prepared,
+        operation: @escaping @Sendable (Prepared, ArchiveWriteLease) async throws -> Void
+    ) async throws {
         if let existing = inFlightIntegrations[bookId],
            bookTails[bookId]?.id == existing.tokenId
         {
@@ -54,6 +70,7 @@ actor ArchiveWriteCoordinator {
         let (tokenId, workTask) = enqueue(
             archiveIds: [archiveId],
             bookIds: [bookId],
+            prepareBeforeLease: prepareBeforeLease,
             operation: operation
         )
         inFlightIntegrations[bookId] = (tokenId, workTask)
@@ -69,15 +86,19 @@ actor ArchiveWriteCoordinator {
         let (_, workTask) = enqueue(
             archiveIds: archiveIds,
             bookIds: bookIds,
-            operation: operation
+            prepareBeforeLease: {},
+            operation: { _, lease in
+                try await operation(lease)
+            }
         )
         return try await workTask.value
     }
 
-    private func enqueue<T: Sendable>(
+    private func enqueue<Prepared: Sendable, T: Sendable>(
         archiveIds: Set<Int>,
         bookIds: Set<Int>,
-        operation: @escaping @Sendable (ArchiveWriteLease) async throws -> T
+        prepareBeforeLease: @escaping @Sendable () async throws -> Prepared,
+        operation: @escaping @Sendable (Prepared, ArchiveWriteLease) async throws -> T
     ) -> (UInt64, Task<T, Error>) {
         let tokenId = nextTokenId
         nextTokenId += 1
@@ -101,10 +122,18 @@ actor ArchiveWriteCoordinator {
                 await pred.value
             }
 
+            let prepared: Prepared
+            do {
+                prepared = try await prepareBeforeLease()
+            } catch {
+                await self?.release(tokenId: tokenId, archiveIds: archiveIds, bookIds: bookIds)
+                throw error
+            }
+
             pool.suspend(archiveIds: archiveIds)
             do {
                 let lease = ArchiveWriteLease(archiveIds: archiveIds, bookIds: bookIds)
-                let result = try await operation(lease)
+                let result = try await operation(prepared, lease)
                 pool.resume(archiveIds: archiveIds)
                 await self?.release(tokenId: tokenId, archiveIds: archiveIds, bookIds: bookIds)
                 return result
