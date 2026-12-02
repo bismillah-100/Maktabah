@@ -197,7 +197,7 @@ final class BulkDownloadModalCenter {
         return downloadResults
     }
 
-    nonisolated private func handleBookCompleted(
+    private nonisolated func handleBookCompleted(
         book: BooksData,
         result: Result<URL, Error>,
         report: BoundedBulkDownloader.ProgressReport,
@@ -223,6 +223,7 @@ final class BulkDownloadModalCenter {
 
     private func executeSerialIntegrations(successfulDownloads: [BooksData], vc: BulkDownloadVC, integrateTotal: Int) async -> Int {
         var completedIntegrations = 0
+        var integratedBooks: [BooksData] = []
         vc.updateIntegrateProgress(completed: 0, total: integrateTotal)
 
         for book in successfulDownloads {
@@ -238,34 +239,12 @@ final class BulkDownloadModalCenter {
                 continue
             }
 
-            do {
-                try await BookMutationEngine.shared.ensureBookIntegrated(
-                    book,
-                    onIntegrating: {
-                        await MainActor.run {
-                            vc.updateStatus(bookId: book.id, status: .integrating)
-                        }
-                    },
-                    onProgress: { phase in
-                        await MainActor.run {
-                            // Perbarui status badge di baris kitab dalam outline
-                            switch phase {
-                            case .fts:
-                                vc.updateStatus(bookId: book.id, status: .integratingFTS)
-                            case .data:
-                                vc.updateStatus(bookId: book.id, status: .integratingData)
-                            }
-                            // Perbarui label status utama dengan nama kitab + fase
-                            vc.updateCurrentBook(book.book, phase: phase)
-                        }
-                    }
-                )
-                vc.updateStatus(bookId: book.id, status: .done)
-            } catch {
-                vc.updateStatus(
-                    bookId: book.id,
-                    status: .failed(error.localizedDescription)
-                )
+            if await integrateSingleBundleBook(book, vc: vc) {
+                integratedBooks.append(book)
+                if integratedBooks.count >= 10 {
+                    await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
+                    integratedBooks.removeAll(keepingCapacity: true)
+                }
             }
 
             completedIntegrations += 1
@@ -274,7 +253,43 @@ final class BulkDownloadModalCenter {
                 total: integrateTotal
             )
         }
+
+        await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
         return completedIntegrations
+    }
+
+    private func integrateSingleBundleBook(_ book: BooksData, vc: BulkDownloadVC) async -> Bool {
+        do {
+            let didWrite = try await BookMutationEngine.shared.writeBundleBookToArchive(
+                book,
+                onIntegrating: {
+                    await MainActor.run {
+                        vc.updateStatus(bookId: book.id, status: .integrating)
+                    }
+                },
+                onProgress: { phase in
+                    await MainActor.run {
+                        // Perbarui status badge di baris kitab dalam outline
+                        switch phase {
+                        case .fts:
+                            vc.updateStatus(bookId: book.id, status: .integratingFTS)
+                        case .data:
+                            vc.updateStatus(bookId: book.id, status: .integratingData)
+                        }
+                        // Perbarui label status utama dengan nama kitab + fase
+                        vc.updateCurrentBook(book.book, phase: phase)
+                    }
+                }
+            )
+            vc.updateStatus(bookId: book.id, status: .done)
+            return didWrite
+        } catch {
+            vc.updateStatus(
+                bookId: book.id,
+                status: .failed(error.localizedDescription)
+            )
+            return false
+        }
     }
 
     private func finalizeProcess(books: [BooksData], vc: BulkDownloadVC, completedIntegrations: Int, integrateTotal: Int) {
