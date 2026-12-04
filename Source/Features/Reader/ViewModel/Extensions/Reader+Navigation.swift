@@ -74,6 +74,9 @@ extension ReaderViewModel {
            totalParts > 0
         {
             navigationLimitsTask?.cancel()
+            #if os(macOS)
+            onNavigationLimitsChanged?()
+            #endif
             return
         }
 
@@ -86,7 +89,8 @@ extension ReaderViewModel {
             let (minPg, maxPg) = await bookConnection.getPageRangeInPart(bkid: bkid, part: juz)
             guard !Task.isCancelled else { return }
 
-            await MainActor.run {
+            await MainActor.run { [weak self] in
+                guard let self else { return }
                 let activeJuz = (self.currentPart ?? 0) < 1 ? 1 : (self.currentPart ?? 0)
                 guard !Task.isCancelled, self.currentBook?.id == bookId, activeJuz == juz else { return }
                 self.totalParts = total
@@ -111,8 +115,11 @@ extension ReaderViewModel {
             )
             else { return }
 
-            await MainActor.run { [result] in
-                self.updateContentState(with: result)
+            await MainActor.run { [weak self, result] in
+                self?.updateContentState(with: result)
+                #if os(macOS)
+                self?.updateNavigationLimits()
+                #endif
             }
         }
     }
@@ -128,8 +135,8 @@ extension ReaderViewModel {
             )
             else { return }
 
-            await MainActor.run { [result] in
-                self.updateContentState(with: result)
+            await MainActor.run { [weak self, result] in
+                self?.updateContentState(with: result)
             }
         }
     }
