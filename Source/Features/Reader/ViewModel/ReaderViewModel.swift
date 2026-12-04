@@ -242,7 +242,6 @@ class ReaderViewModel: ViewModelBase {
         updateWindowTitle(
             book: currentBook, page: currentPage, part: currentPart
         )
-        onNavigationLimitsChanged?()
         #endif
 
         #if os(iOS)
