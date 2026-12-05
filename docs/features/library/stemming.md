@@ -9,11 +9,12 @@ Berikut adalah diagram interaksi komponen yang merepresentasikan jalur integrasi
 ```mermaid
 flowchart TD
     subgraph Ingestion ["Ingestion & Trigger"]
-        DLM["BookDownloadManager"] -->|"Download Selesai"| BAI["BookArchiveIntegrator"]
+        DLM["BookDownloadManager"] -->|"Download Selesai"| BME["BookMutationEngine"]
         MIG["FtsMigrationManager"] -->|"Migrasi Versi < 2"| ADT["ArchiveDatabaseTools"]
     end
 
-    BAI -->|"ensureBookIntegrated"| Phase{"IntegratePhase"}
+    BME -->|"Acquire Lease (ArchiveWriteCoordinator)"| ASE["ArchiveSQLiteEngine"]
+    ASE -->|"integrateDownloadedBook"| Phase{"IntegratePhase"}
     
     Phase -->|".data"| Copy["Database Table Copy"]
     Phase -->|".fts"| ADT
@@ -33,7 +34,7 @@ flowchart TD
     classDef db fill:#f9731626,stroke:#ea580c,stroke-width:2px;
     classDef event fill:#be185d26,stroke:#9d174d,stroke-width:2px,color:#9d174d;
 
-    class DLM,BAI,MIG,ADT,Copy,Prep,Stem store;
+    class DLM,BME,ASE,MIG,ADT,Copy,Prep,Stem store;
     class DB_Archive,DB_Source,DB_Fts db;
     class Phase vm;
 ```
@@ -43,36 +44,28 @@ flowchart TD
 Desain arsitektur FTS Maktabah menerapkan pemisahan yang jelas antar-lapisan:
 
 *   **Network & Cache Layer (`BookDownloadManager`)**: Bertanggung jawab secara spesifik pada pengambilan data Zstd/SQLite dari jaringan dan dekompresi berkas.
-*   **Coordination Layer (`BookArchiveIntegrator`, `FtsMigrationManager`)**: Mengatur waktu eksekusi integrasi dan *indexing*, sinkronisasi antar-*Task/Thread*, serta pelaporan progres.
-*   **Database & Core Engine (`ArchiveDatabaseTools`)**: Menyediakan operasi primitif SQLite, kompresi blob, *stemming* teks Arab, dan pembuatan struktur tabel virtual FTS5.
+*   **Coordination Layer (`BookMutationEngine`, `ArchiveWriteCoordinator`, `FtsMigrationManager`)**: Mengatur waktu eksekusi integrasi dan *indexing*, serialisasi *write-lease* antar-*Task*/*thread*, serta pelaporan progres.
+*   **Database & Core Engine (`ArchiveSQLiteEngine`, `ArchiveDatabaseTools`)**: Menyediakan operasi primitif SQLite, kompresi blob Zstd, *stemming* teks Arab, dan pembuatan struktur tabel virtual FTS5.
 
 ## Bedah Komponen Teknis
 
-### 1. BookArchiveIntegrator (Class)
+### ArchiveWriteCoordinator (Actor) & ArchiveSQLiteEngine (Class)
 
-Komponen ini mengatur integrasi kitab individual yang baru selesai diunduh.
-
-#### Struct & Class
+Komponen ini menggantikan peran `BookArchiveIntegrator` untuk mengatur integrasi kitab individual yang baru selesai diunduh maupun mutasi arsip lainnya di bawah `ArchiveWriteLease`.
 
 ```swift
-actor BookArchiveSingleFlight {
-    static let shared = BookArchiveSingleFlight()
-    private var bookTasks: [Int: Task<Void, Error>] = [:]
-    private var archiveTail: [Int: Task<Void, Error>] = [:]
-    // (1)!
+actor ArchiveWriteCoordinator {
+    static let shared = ArchiveWriteCoordinator()
+    // FIFO write-lease per archiveId dan bookId + suspensi ArchiveConnectionPool
 }
 
-final class BookArchiveIntegrator: @unchecked Sendable {
-    static let shared = BookArchiveIntegrator()
-    private let pendingVacuumArchiveIds: Set<Int>
-    // (2)!
+final class ArchiveSQLiteEngine: Sendable {
+    static let shared = ArchiveSQLiteEngine()
+    // Eksekusi SQLite atomik (integrateDownloadedBook, upsertStagedBook, removeBookTables, renameBookId, vacuumArchive)
 }
 ```
 
-1.  `BookArchiveSingleFlight` memastikan deduplikasi (satu kitab tidak diindeks dua kali secara bersamaan) dan serialisasi per-arsip.
-2.  Menggunakan atribut `@unchecked Sendable` karena *mutable state*-nya dilindungi oleh struktur internal atau dijalankan pada antrean khusus.
-
-#### Enum & Status
+#### IntegratePhase (Enum)
 
 ```swift
 enum IntegratePhase {
