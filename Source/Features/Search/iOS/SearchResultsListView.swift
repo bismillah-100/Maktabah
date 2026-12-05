@@ -80,9 +80,8 @@ struct SearchResultRow: View {
                         guard !keywords.isEmpty else { return }
                         if let resolved = await SearchHitResolver.shared.resolveSnippet(
                             for: item,
-                            keywords: keywords,
-                            mode: mode,
-                            nearDistance: nearDistance
+                            config: (keywords, nearDistance),
+                            mode: mode
                         ) {
                             resolvedSnippet = resolved
                         }

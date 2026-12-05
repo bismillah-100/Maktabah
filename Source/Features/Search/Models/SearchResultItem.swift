@@ -22,6 +22,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
     let bookTitle: String
     let page: Int
     let part: Int
+    let chapterTitle: String?
     private nonisolated(unsafe) let rawAttributedText: NSAttributedString?
 
     var attributedText: NSAttributedString {
@@ -42,6 +43,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
             bookTitle: updatedTitle ?? bookTitle,
             page: page,
             part: part,
+            chapterTitle: chapterTitle,
             attributedText: rawAttributedText
         )
     }
@@ -56,6 +58,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         case bookTitle
         case page
         case part
+        case chapterTitle
         case attributedText
     }
 
@@ -66,6 +69,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         bookTitle: String,
         page: Int,
         part: Int,
+        chapterTitle: String? = nil,
         attributedText: NSAttributedString? = nil
     ) {
         self.archive = archive
@@ -74,6 +78,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         self.bookTitle = bookTitle
         self.page = page
         self.part = part
+        self.chapterTitle = chapterTitle
         rawAttributedText = attributedText
     }
 
@@ -86,6 +91,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         try container.encode(bookTitle, forKey: .bookTitle)
         try container.encode(page, forKey: .page)
         try container.encode(part, forKey: .part)
+        try container.encodeIfPresent(chapterTitle, forKey: .chapterTitle)
         if let rawAttributedText {
             try container.encode(rawAttributedText.archivedData(), forKey: .attributedText)
         }
@@ -100,6 +106,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         bookTitle = try container.decode(String.self, forKey: .bookTitle)
         page = try container.decode(Int.self, forKey: .page)
         part = try container.decode(Int.self, forKey: .part)
+        chapterTitle = try container.decodeIfPresent(String.self, forKey: .chapterTitle)
 
         if let data = try container.decodeIfPresent(Data.self, forKey: .attributedText) {
             rawAttributedText = NSAttributedString.unarchiveSecure(from: data)
