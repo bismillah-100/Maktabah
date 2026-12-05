@@ -82,6 +82,26 @@ final class LibrarySearchCoordinator: Sendable {
         }.value
     }
 
+    nonisolated func fetchSingleContentAndChapter(
+        archive: String,
+        table: String,
+        rowId: Int
+    ) async -> SearchContent {
+        guard let archiveId = Int(archive) else { return .init() }
+
+        let bookId = table.hasPrefix("b") ? String(table.dropFirst()) : table
+        let cachedContent: BookContent? = if let bookIdInt = Int(bookId) {
+            pageCacheLookup(bookIdInt, rowId)
+        } else { nil }
+
+        guard let conn = connectionPool.connection(for: archiveId) else {
+            return .init(content: cachedContent)
+        }
+
+        return .init(content: cachedContent ?? conn.getContent(bkid: bookId, contentId: rowId),
+                     chapterTitle: conn.getChapterTitle(bkid: bookId, contentId: rowId))
+    }
+
     func getCheckedTables(_ items: [Any]) -> Set<String> {
         var checkedTables = Set<String>()
 
