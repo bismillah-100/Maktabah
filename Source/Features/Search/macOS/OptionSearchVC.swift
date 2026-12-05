@@ -25,11 +25,22 @@ class OptionSearchVC: NSViewController {
     @IBOutlet weak var displayResults: NSButton!
     @IBOutlet weak var insertNewResults: NSButton!
 
+    private static let groupHeaderCellIdentifier = NSUserInterfaceItemIdentifier("SearchGroupHeaderCell")
+
     /// Menu Item Copy
     lazy var copyMenuItem: NSMenuItem = {
         let item = NSMenuItem()
         item.title = String(localized: "Copy")
         item.action = #selector(copy(_:))
+        item.target = self
+        return item
+    }()
+
+    /// Menu Item Delete (baris terpilih atau seluruh grup kitab)
+    lazy var deleteMenuItem: NSMenuItem = {
+        let item = NSMenuItem()
+        item.title = String(localized: "Delete")
+        item.action = #selector(deleteClickedRows(_:))
         item.target = self
         return item
     }()
@@ -51,13 +62,21 @@ class OptionSearchVC: NSViewController {
     weak var libraryViewManager: LibraryViewManager?
 
     var bkId: String = "" {
-        didSet { viewModel.targetBookId = bkId }
+        didSet {
+            viewModel.targetBookId = bkId
+            updateGroupingVisibility()
+        }
     }
 
     var onSelectedItem: (@MainActor (Int, String, SearchMode, String) -> Void)?
     var onCleanUp: (@MainActor () -> Void)?
 
     var compactConfigured: Bool = false
+
+    private enum ResolutionTarget {
+        case chapter
+        case snippet
+    }
 
     private final class CellTaskBox {
         let task: Task<Void, Never>
@@ -67,6 +86,7 @@ class OptionSearchVC: NSViewController {
         }
     }
 
+    private var tableModel = SearchTableModel()
     private var cancellables = Set<AnyCancellable>()
     private var lifecycleSubscription: LifecycleSubscription?
     private var resultsLoadingTask: Task<Void, Never>?
@@ -84,9 +104,27 @@ class OptionSearchVC: NSViewController {
         cellTasks.removeAllObjects()
     }
 
+    private func cancelCellTask(for cell: NSTableCellView) {
+        cellTasks.object(forKey: cell)?.task.cancel()
+        cellTasks.removeObject(forKey: cell)
+    }
+
+    private func updateGroupingVisibility() {
+        let shouldShow = bkId.isEmpty && !compactConfigured
+        guard tableModel.showsGroupHeaders != shouldShow else { return }
+        tableModel.showsGroupHeaders = shouldShow
+        if !viewModel.results.isEmpty {
+            cancelAllCellTasks()
+            tableModel.rebuild(from: viewModel.results)
+            tableView?.reloadData()
+        }
+        updateChapterColumnTitleForVisibleTopRow()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         setupTableView()
+        updateGroupingVisibility()
         resetProgressBar()
         searchField.focusRingType = .none
         searchField.recentsAutosaveName = "SearchInSelectedBooks"
@@ -108,9 +146,11 @@ class OptionSearchVC: NSViewController {
             // Fallback on earlier versions
         }
 
-        tableView.menu = NSMenu()
-        tableView.menu?.addItem(copyMenuItem)
-        tableView.menu?.delegate = self
+        let menu = NSMenu()
+        menu.addItem(copyMenuItem)
+        menu.addItem(deleteMenuItem)
+        menu.delegate = self
+        tableView.menu = menu
 
         tableView.allowsMultipleSelection = true
 
@@ -197,7 +237,6 @@ class OptionSearchVC: NSViewController {
             segmentedControl.setImage(menuImage, forSegment: 1)
         }
 
-        // Atur lebar manual untuk tombol menu jika perlu
         segmentedControl.setWidth(30, forSegment: 1)
 
         segmentedControl.target = self
@@ -274,11 +313,9 @@ class OptionSearchVC: NSViewController {
         stackView.spacing = 4
         helpButton.isHidden = true
         searchField.placeholderString = "searchInThisBook".localized
-        if let ismKitabColumn {
-            tableView.removeTableColumn(ismKitabColumn)
-        }
-        tableView.sizeToFit()
         compactConfigured = true
+        updateGroupingVisibility()
+        tableView.sizeToFit()
     }
 
     private func bindViewModelPublishers() {
@@ -308,8 +345,11 @@ class OptionSearchVC: NSViewController {
                 progressTable.doubleValue = 0
                 progressTable.isHidden = false
 
+                cancelAllCellTasks()
+                tableModel.reset()
                 tableView.reloadData()
                 tableView.sortDescriptors.removeAll()
+                updateChapterColumnTitleForVisibleTopRow()
             }
             .store(in: &cancellables)
 
@@ -325,7 +365,11 @@ class OptionSearchVC: NSViewController {
         viewModel.searchNeedsReload
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                self?.tableView.reloadData()
+                guard let self else { return }
+                cancelAllCellTasks()
+                tableModel.rebuild(from: viewModel.results)
+                tableView.reloadData()
+                updateChapterColumnTitleForVisibleTopRow()
             }
             .store(in: &cancellables)
     }
@@ -335,11 +379,7 @@ class OptionSearchVC: NSViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
-                let prevCount = tableView.numberOfRows
-                let newCount = viewModel.results.count
-                if newCount > prevCount {
-                    tableView.insertRows(at: IndexSet(prevCount ..< newCount))
-                }
+                appendUnprojectedResults()
             }
             .store(in: &cancellables)
 
@@ -364,16 +404,76 @@ class OptionSearchVC: NSViewController {
             .store(in: &cancellables)
     }
 
+    private func appendUnprojectedResults() {
+        let prevCount = tableModel.projectedResultCount
+        let newCount = viewModel.results.count
+        guard newCount > prevCount else { return }
+
+        let insertedRange = tableModel.append(viewModel.results[prevCount ..< newCount])
+        if !insertedRange.isEmpty {
+            tableView.insertRows(at: IndexSet(insertedRange))
+            updateChapterColumnTitleForVisibleTopRow()
+        }
+    }
+
     private func setupTableView() {
         tableView.delegate = self
         tableView.dataSource = self
         tableView.target = self
+        tableView.floatsGroupRows = false
         tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("Content"))?.sortDescriptorPrototype = nil
+        ismKitabColumn?.title = String(localized: "Chapter")
+        ismKitabColumn?.sortDescriptorPrototype = nil
         ReusableFunc.registerNib(
             tableView: tableView,
-            nibName: .resultNib, // CellIViewIdentifier.resultNib
-            cellIdentifier: .resultAndOutlineChild // CellIViewIdentifier.resultAndOutlineChild
+            nibName: .resultNib,
+            cellIdentifier: .resultAndOutlineChild
         )
+
+        if let clipView = tableView.enclosingScrollView?.contentView {
+            clipView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clipView)
+                .sink { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.updateChapterColumnTitleForVisibleTopRow()
+                    }
+                }
+                .store(in: &cancellables)
+        }
+    }
+
+    private func updateChapterColumnTitleForVisibleTopRow() {
+        guard isViewLoaded, let ismKitabColumn else { return }
+        guard tableModel.showsGroupHeaders, !tableModel.isEmpty else {
+            let defaultTitle = String(localized: "Chapter")
+            if ismKitabColumn.title != defaultTitle {
+                ismKitabColumn.title = defaultTitle
+                tableView.headerView?.needsDisplay = true
+            }
+            return
+        }
+
+        let topY: CGFloat = if let clipView = tableView.enclosingScrollView?.contentView {
+            max(0, clipView.documentVisibleRect.minY + clipView.contentInsets.top + 2)
+        } else {
+            max(0, tableView.visibleRect.minY + 2)
+        }
+
+        let detectedRow = tableView.row(at: CGPoint(x: 0, y: topY))
+        let topRow = detectedRow >= 0 ? detectedRow : 0
+        let newTitle: String = switch tableModel.row(at: topRow) {
+        case let .groupHeader(_, bookTitle):
+            bookTitle
+        case let .result(item):
+            item.bookTitle
+        case nil:
+            String(localized: "Chapter")
+        }
+
+        if ismKitabColumn.title != newTitle {
+            ismKitabColumn.title = newTitle
+            tableView.headerView?.needsDisplay = true
+        }
     }
 
     @IBAction func saveResults(_ sender: NSButton) {
@@ -396,10 +496,12 @@ class OptionSearchVC: NSViewController {
         stopSearch(sender)
         cancelAllCellTasks()
         viewModel.clearResults()
+        tableModel.reset()
         searchField.stringValue = ""
         searchText = ""
         tableView.reloadData()
         tableView.sortDescriptors.removeAll()
+        updateChapterColumnTitleForVisibleTopRow()
         onCleanUp?()
         if !bkId.isEmpty {
             libraryViewManager = nil
@@ -557,7 +659,66 @@ class OptionSearchVC: NSViewController {
     }
 
     @IBAction func copy(_ sender: Any?) {
-        ReusableFunc.copyResults(results, tableView: tableView)
+        let clickedRow = tableView.clickedRow
+        let selectedRows = tableView.selectedRowIndexes
+
+        let targetRows: IndexSet = if clickedRow >= 0, !selectedRows.contains(clickedRow) {
+            IndexSet(integer: clickedRow)
+        } else {
+            selectedRows
+        }
+
+        let itemsToCopy: [SearchResultItem] = targetRows.compactMap { rowIndex in
+            guard let item = tableModel.resultItem(at: rowIndex) else { return nil }
+            if item.hasResolvedSnippet {
+                return item
+            }
+            if let cachedSnippet = SearchHitResolver.shared.cachedSnippet(for: item) {
+                return SearchResultItem(
+                    archive: item.archive,
+                    tableName: item.tableName,
+                    bookId: item.bookId,
+                    bookTitle: item.bookTitle,
+                    page: item.page,
+                    part: item.part,
+                    chapterTitle: item.chapterTitle,
+                    attributedText: cachedSnippet
+                )
+            }
+            return item
+        }
+
+        guard !itemsToCopy.isEmpty else {
+            ReusableFunc.showAlert(
+                title: String(localized: "noSelection"),
+                message: String(localized: "pleaseSelectARow")
+            )
+            return
+        }
+
+        itemsToCopy.copyToClipboard(at: IndexSet(itemsToCopy.indices))
+    }
+
+    @objc private func deleteClickedRows(_ sender: Any?) {
+        let clickedRow = tableView.clickedRow
+        guard let clickedDisplayRow = tableModel.row(at: clickedRow) else { return }
+
+        let removal: (removedTableRows: IndexSet, removedItemIds: Set<String>)
+        switch clickedDisplayRow {
+        case .groupHeader:
+            removal = tableModel.removeGroup(at: clickedRow)
+        case .result:
+            let selectedRows = tableView.selectedRowIndexes
+            let targetRows = selectedRows.contains(clickedRow)
+                ? selectedRows
+                : IndexSet(integer: clickedRow)
+            removal = tableModel.removeResultRows(at: targetRows)
+        }
+
+        guard !removal.removedTableRows.isEmpty else { return }
+        viewModel.removeResults(withIds: removal.removedItemIds)
+        tableView.removeRows(at: removal.removedTableRows, withAnimation: .slideUp)
+        updateChapterColumnTitleForVisibleTopRow()
     }
 
     deinit {
@@ -572,7 +733,15 @@ class OptionSearchVC: NSViewController {
 
 extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int {
-        results.count
+        tableModel.count
+    }
+
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+        tableModel.isGroupHeader(at: row)
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        !tableModel.isGroupHeader(at: row)
     }
 
     func tableView(
@@ -580,61 +749,103 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
         viewFor tableColumn: NSTableColumn?,
         row: Int
     ) -> NSView? {
-        guard
-            let cell = tableView.makeView(
-                withIdentifier: NSUserInterfaceItemIdentifier(
-                    CellIViewIdentifier.resultAndOutlineChild.rawValue
-                ),
-                owner: self
-            ) as? NSTableCellView
-        else {
+        guard let displayRow = tableModel.row(at: row) else { return nil }
+
+        switch displayRow {
+        case let .groupHeader(_, bookTitle):
+            return makeGroupHeaderCell(in: tableView, title: bookTitle)
+
+        case let .result(item):
+            guard let identifier = tableColumn?.identifier,
+                  let cell = tableView.makeView(
+                      withIdentifier: NSUserInterfaceItemIdentifier(
+                          CellIViewIdentifier.resultAndOutlineChild.rawValue
+                      ),
+                      owner: self
+                  ) as? NSTableCellView
+            else {
+                return nil
+            }
+
+            if identifier.rawValue == "Book" {
+                if let chapter = item.chapterTitle ?? SearchHitResolver.shared.cachedChapterTitle(for: item) {
+                    cancelCellTask(for: cell)
+                    cell.textField?.stringValue = chapter
+                } else {
+                    scheduleHitResolution(for: cell, item: item, target: .chapter)
+                }
+                return cell
+            } else if identifier.rawValue == "Content" {
+                if let snippet = (item.hasResolvedSnippet ? item.attributedText : nil) ?? SearchHitResolver.shared.cachedSnippet(for: item) {
+                    cancelCellTask(for: cell)
+                    cell.textField?.attributedStringValue = snippet
+                } else {
+                    scheduleHitResolution(for: cell, item: item, target: .snippet)
+                }
+                return cell
+            } else if identifier.rawValue == "Page" {
+                cancelCellTask(for: cell)
+                cell.textField?.stringValue = "\(item.page)"
+                return cell
+            } else if identifier.rawValue == "Part" {
+                cancelCellTask(for: cell)
+                cell.textField?.stringValue = "\(item.part)"
+                return cell
+            }
+
             return nil
         }
+    }
 
-        let item = results[row]
-
-        guard let identifier = tableColumn?.identifier else { return nil }
-
-        cell.textField?.allowsExpansionToolTips = true
-        cell.textField?.lineBreakMode = .byTruncatingTail
-        cell.textField?.usesSingleLineMode = true
-        cell.textField?.maximumNumberOfLines = 1
-
-        if identifier.rawValue == "Book" {
-            cell.textField?.stringValue = item.bookTitle
-            return cell
-        } else if identifier.rawValue == "Content" {
-            if let snippet = (item.hasResolvedSnippet ? item.attributedText : nil) ?? SearchHitResolver.shared.cachedSnippet(for: item) {
-                cell.textField?.attributedStringValue = snippet
-            } else {
-                scheduleSnippetResolution(for: cell, item: item)
-            }
-            return cell
-        } else if identifier.rawValue == "Page" {
-            cell.textField?.stringValue = "\(item.page)"
-            return cell
-        } else if identifier.rawValue == "Part" {
-            cell.textField?.stringValue = "\(item.part)"
-            return cell
+    private func makeGroupHeaderCell(in tableView: NSTableView, title: String) -> NSTableCellView {
+        if let existing = tableView.makeView(
+            withIdentifier: Self.groupHeaderCellIdentifier,
+            owner: self
+        ) as? NSTableCellView {
+            existing.textField?.stringValue = title
+            return existing
         }
 
-        return nil
+        let cell = NSTableCellView()
+        cell.identifier = Self.groupHeaderCellIdentifier
+
+        let textField = NSTextField(labelWithString: title)
+        textField.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        textField.textColor = .labelColor
+        textField.lineBreakMode = .byTruncatingTail
+        textField.usesSingleLineMode = true
+        textField.alignment = .right
+        textField.maximumNumberOfLines = 1
+        textField.allowsExpansionToolTips = true
+        textField.translatesAutoresizingMaskIntoConstraints = false
+
+        cell.addSubview(textField)
+        cell.textField = textField
+
+        NSLayoutConstraint.activate([
+            textField.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 6),
+            textField.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -6),
+            textField.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ])
+
+        return cell
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
         guard let sd = tableView.sortDescriptors.first, let sdKey = sd.key,
               let key = SearchSortKey(rawValue: sdKey) else { return }
         viewModel.sortResults(by: key, ascending: sd.ascending)
+        cancelAllCellTasks()
+        tableModel.rebuild(from: viewModel.results)
         tableView.reloadData()
+        updateChapterColumnTitleForVisibleTopRow()
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         let row = tableView.selectedRow
-        guard row >= 0, row < results.count else {
-            Logger.search.debug("result out of range")
+        guard tableModel.resultItem(at: row) != nil else {
             return
         }
-        // didSelectItem sekarang adalah fungsi async di LibraryViewDelegate
         Task { await didSelectItem(row) }
         if !bkId.isEmpty {
             view.window?.performClose(nil)
@@ -642,15 +853,19 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        24
+        tableModel.isGroupHeader(at: row) ? 26 : 24
     }
 
     @inline(__always)
-    private func scheduleSnippetResolution(for cell: NSTableCellView, item: SearchResultItem) {
-        cell.textField?.stringValue = "..."
+    private func scheduleHitResolution(
+        for cell: NSTableCellView,
+        item: SearchResultItem,
+        target: ResolutionTarget
+    ) {
+        cell.textField?.stringValue = target == .snippet ? "..." : ""
         let itemId = item.id
 
-        cellTasks.object(forKey: cell)?.task.cancel()
+        cancelCellTask(for: cell)
 
         let loadTask = Task { @MainActor [weak self, weak cell] in
             do {
@@ -661,10 +876,10 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
 
             guard let self, let cell, !Task.isCancelled else { return }
             let currentRow = tableView.row(for: cell)
-            guard currentRow >= 0, currentRow < results.count, results[currentRow].id == itemId else { return }
+            guard tableModel.resultItem(at: currentRow)?.id == itemId else { return }
 
             let keywords = FtsQueryParser.extractKeywords(query: viewModel.query, mode: viewModel.searchMode)
-            if let resolved = await SearchHitResolver.shared.resolveSnippet(
+            if let resolved = await SearchHitResolver.shared.resolveHit(
                 for: item,
                 keywords: keywords,
                 mode: viewModel.searchMode,
@@ -672,8 +887,13 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
             ) {
                 guard !Task.isCancelled else { return }
                 let finalRow = tableView.row(for: cell)
-                if finalRow >= 0, finalRow < results.count, results[finalRow].id == itemId {
-                    cell.textField?.attributedStringValue = resolved
+                guard tableModel.resultItem(at: finalRow)?.id == itemId else { return }
+
+                switch target {
+                case .chapter:
+                    cell.textField?.stringValue = resolved.chapterTitle
+                case .snippet:
+                    cell.textField?.attributedStringValue = resolved.snippet
                 }
             }
         }
@@ -699,7 +919,10 @@ extension OptionSearchVC: NSSearchFieldDelegate {
 
 extension OptionSearchVC: LibraryViewDelegate {
     func didSelectItem(_ row: Int) async {
-        let book = results[row]
+        guard let book = tableModel.resultItem(at: row) else {
+            Logger.search.debug("selected row is not a result item")
+            return
+        }
 
         guard let bookData = viewModel.resolveBook(from: book) else {
             Logger.search.debug("bookData not cached")
@@ -717,7 +940,6 @@ extension OptionSearchVC: LibraryViewDelegate {
             HistoryViewModel.shared.addBookToHistory(bookData.id)
         }
 
-        // Penggunaan Task sudah benar di sini, tidak perlu Task.detached lagi
         await delegate?.didSelectBook(for: bookData, loadContent: false)
         await itemDelegate?.didSelectResult(
             for: book.bookId,
@@ -740,7 +962,9 @@ extension OptionSearchVC: ResultsDelegate {
             view.window?.endSheet(sheet)
         }
         viewModel.clearResults()
+        tableModel.reset()
         tableView.reloadData()
+        updateChapterColumnTitleForVisibleTopRow()
         stopSearch(nil)
         resultsLoadingTask?.cancel()
         resultsLoadingTask = nil
@@ -771,7 +995,7 @@ extension OptionSearchVC: ResultsDelegate {
             onInsert: { [weak self] prev, newCount in
                 guard let self else { return }
                 progressTable.doubleValue += Double(newCount - prev)
-                tableView.insertRows(at: IndexSet(prev ..< newCount))
+                appendUnprojectedResults()
             },
             onFinish: { [weak self] in
                 guard let self else { return }
@@ -803,8 +1027,10 @@ extension OptionSearchVC: ReaderStateComponent {
         }
 
         viewModel.restore(from: state)
+        tableModel.rebuild(from: viewModel.results)
 
         tableView.reloadData()
+        updateChapterColumnTitleForVisibleTopRow()
         searchField.stringValue = viewModel.query
         searchText = viewModel.query
 
@@ -819,9 +1045,11 @@ extension OptionSearchVC: ReaderStateComponent {
         resultsLoadingTask = nil
         cancelAllCellTasks()
         viewModel.cleanUpState()
+        tableModel.reset()
         searchField?.stringValue = ""
         searchText = ""
         tableView?.sortDescriptors.removeAll()
+        updateChapterColumnTitleForVisibleTopRow()
         optionsSegment?.selectedSegment = SearchMode.phrase.rawValue
         nearDistanceField?.stringValue = "\(viewModel.nearDistance)"
         nearDistanceField?.isHidden = true
@@ -839,6 +1067,21 @@ extension OptionSearchVC: ReaderStateComponent {
 extension OptionSearchVC: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let clickedRow = tableView.clickedRow
-        copyMenuItem.isHidden = clickedRow < 0
+        guard let displayRow = tableModel.row(at: clickedRow) else {
+            copyMenuItem.isHidden = true
+            deleteMenuItem.isHidden = true
+            return
+        }
+
+        switch displayRow {
+        case .groupHeader:
+            copyMenuItem.isHidden = true
+            deleteMenuItem.isHidden = false
+            deleteMenuItem.title = String(localized: "Delete Book Results")
+        case .result:
+            copyMenuItem.isHidden = false
+            deleteMenuItem.isHidden = false
+            deleteMenuItem.title = String(localized: "Delete")
+        }
     }
 }

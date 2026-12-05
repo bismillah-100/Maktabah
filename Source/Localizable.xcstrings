@@ -1182,6 +1182,9 @@
         }
       }
     },
+    "Chapter" : {
+
+    },
     "Choose Folder" : {
       "localizations" : {
         "ar" : {
@@ -1899,6 +1902,9 @@
           }
         }
       }
+    },
+    "Delete Book Results" : {
+
     },
     "Delete Folder" : {
       "localizations" : {

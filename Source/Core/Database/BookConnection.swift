@@ -264,6 +264,28 @@ extension BookConnection {
         return nil
     }
 
+    /// Mengambil judul bab terdekat sebelum atau tepat pada `contentId`.
+    /// Mengembalikan `nil` jika kitab tidak memiliki tabel TOC atau belum masuk bab pertama.
+    func getChapterTitle(bkid: String, contentId: Int) -> String? {
+        guard let db else { return nil }
+        let numericId = BookTableName.numericIdString(from: bkid)
+
+        let querySQL = """
+        SELECT tit
+        FROM t\(numericId)
+        WHERE id <= ?
+        ORDER BY id DESC
+        LIMIT 1
+        """
+
+        let title = try? db.fetch(query: querySQL, parameters: [contentId]) { row in
+            row.string(at: 0)
+        }.compactMap(\.self).first
+
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed?.isEmpty == false) ? trimmed : nil
+    }
+
     /// UPDATED: getContent dengan decompress otomatis
     func getContent(bkid: String, contentId: Int, quran: Bool = false)
         -> BookContent?
