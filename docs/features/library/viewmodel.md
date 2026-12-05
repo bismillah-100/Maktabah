@@ -20,7 +20,7 @@ Sumber kode:
 @Observable
 final class LibraryViewModel: ViewModelBase {
     // Singletons
-    let dataManager: LibraryDataManager = .shared
+    let dataManager: LibraryCatalogStore = .shared
     let historyManager: HistoryViewModel = .shared
 
     // State Display
@@ -50,15 +50,13 @@ final class LibraryViewModel: ViewModelBase {
 Pengamatan mutasi sistem dikelola secara terpisah di `ObserversLibrary.swift` untuk menjaga prinsip *Single Responsibility*:
 
 ```text
-[ NotificationCenter / Background Events ]
+[ BookLifecycleBus (.domainState) & NotificationCenter ]
              │
-             ├── .libraryFolderChanged ────────► Reload Library Task (Mutex Protected)
+             ├── .libraryFolderChanged / .bundledDataCleaned ──► Reload Library Task (Mutex Protected)
              │
-             ├── .bookIntegrated (iOS) ────────► Update Displayed Categories
+             ├── .integrated / .updated / .deleted / .idChanged ► Update Displayed Categories & State
              │
-             ├── .booksChanged ────────────────► Refresh Categories & Trigger Update Check
-             │
-             └── refreshSubject (Combine) ─────► Debounce 300ms ──► Apply Filter
+             └── refreshSubject (Combine) ──────────────────────► Debounce 300ms ──► Apply Filter
 ```
 
 ### A. Debounced Streams (refreshSubject)

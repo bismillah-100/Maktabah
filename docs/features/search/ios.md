@@ -22,7 +22,7 @@ flowchart TD
     SMV ~~~ COMP
     
     COMP["SearchComponents (InputBar, Progress, Toolbar)"]
-    RLIST["SearchResultsListView"]
+    RLIST["SearchResultsListView → SearchResultsCollectionView"]
     
     SMV --> COMP
     SMV --> RLIST
@@ -67,8 +67,10 @@ mindmap
       SearchProgressView["Indikator rasio progres pencarian"]
       SearchToolbar["Tombol filter cakupan & menu pengurutan"]
     Penyajian Hasil
-      SearchResultsListView["LazyVStack / List performa tinggi"]
-      SearchResultItem["Sel baris RTL dengan info juz & halaman"]
+      SearchResultsListView["SwiftUI wrapper untuk UICollectionView"]
+      SearchResultItem["Baris RTL: kitab, bab, juz, halaman"]
+      Grouping["Grouping per kitab + diffable snapshot"]
+      Delete["Trailing swipe delete"]
       AttributedString["Sorotan kuning native pada kata cocok"]
     Penyaring Cakupan
       FilterSheet["Jembatan UIViewControllerRepresentable"]
@@ -136,10 +138,14 @@ sequenceDiagram
 * **`SearchProgressView`**: Bilah kemajuan yang menampilkan rasio pencarian secara riil (jumlah arsip/halaman yang telah dipindai dari total koleksi).
 * **`SearchToolbar`**: Bilah tombol aksi untuk menyaring cakupan pustaka, mengubah mode pencarian (Frasa, Dan/Atau, Dekat), serta mengatur urutan hasil pencarian.
 
-### 3. SearchResultsListView (Struct) & Rendering Teks Tersorot
+### SearchResultsListView (Struct)
 
-* Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL).
+* Menjadi wrapper SwiftUI untuk `SearchResultsCollectionView`, yaitu `UICollectionViewController` berbasis diffable data source.
+* Mengelompokkan hasil berdasarkan `tableName` dan mempertahankan urutan kemunculan kitab.
+* Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman.
 * **Kompatibilitas AttributedString**: Mengonversi `NSAttributedString` (*Foundation*) dari hasil pencarian FTS menjadi tipe nilai SwiftUI `AttributedString`, memungkinkan *rendering* sorotan warna kuning pada suku kata yang cocok secara *native* tanpa hambatan performa tata letak.
+* `UICollectionViewDataSourcePrefetching` menjalankan resolusi snippet sebelum sel terlihat. Hasil resolusi menyimpan snippet, judul bab, dan `remainingCount`.
+* Aksi geser pada sisi trailing menghapus hasil dari daftar aktif dan menyinkronkan `SearchViewModel`.
 
 ### 4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope
 

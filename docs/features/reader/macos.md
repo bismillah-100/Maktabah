@@ -175,6 +175,7 @@ Ketika pengguna mengklik kanan pada teks atau melakukan seleksi:
 * **`openHistory(book: BooksData, contentId: Int?) async throws`**: Membuka buku dan melompat ke posisi bacaan terakhir.
 * **Proteksi Status Restorasi pada ReaderStateComponent**: Pada metode `updateState(_:)`, perekaman koordinat `state.scrollPosition = scrollView.contentView.bounds.origin` diproteksi dengan guard `pendingRestoreTask == nil`. Hal ini mencegah koordinat sementara yang belum tuntas (*intermediate scroll position*) tersimpan secara keliru ke dalam `ReaderState` saat pemulihan posisi sedang berjalan.
 * **Pemulihan Seleksi Outline Seketika**: Saat beralih tab (`applyState`), apabila `libraryVC?.dataVM.isSetupComplete == true`, sistem langsung memanggil `libraryVC?.dataVM.restoreSelection(byBookName: book.book)` agar baris kitab aktif pada *outline view* segera tersorot tanpa jeda.
+* **Pemulihan Seleksi TOC setelah Search**: Saat query pada `SidebarVC` dibersihkan, semua node hasil filter di-*collapse*, lalu node TOC untuk `currentContentId` dipilih dan parent-nya di-*expand* melalui callback `onSearchCleared`.
 * **Perekaman Histori Bersyarat**: Pembaruan seleksi buku ke `LibraryViewModel` membedakan antara aksi navigasi aktif dan pemuatan pratinjau:
   ```swift
   if viewModel.recordHistory {

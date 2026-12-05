@@ -145,7 +145,7 @@ struct SavedResultsItem {
 *   `tableName` (`String`): Nama tabel sumber di arsip (misalnya `"b123"`).
 *   `query` (`String`): Teks kueri pencarian asli yang menghasilkan kecocokan.
 *   `bookId` (`Int`): ID unik kitab yang bersangkutan.
-*   `bookTitle` (`String`): Judul lengkap kitab yang diambil dari `LibraryDataManager`.
+*   `bookTitle` (`String`): Judul lengkap kitab yang diambil dari `LibraryCatalogStore`.
 *   `searchMode` (`Int`): Mode pencarian yang digunakan saat kueri dieksekusi.
 *   `nearDistance` (`Int`): Jarak kedekatan kata yang digunakan.
 

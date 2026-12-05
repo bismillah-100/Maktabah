@@ -141,7 +141,7 @@ Digunakan pada arsip versi lama yang belum dimigrasikan:
 - `0bok` $\rightarrow$ `BooksData`
 - `Auth` $\rightarrow$ `Muallif`
 
-`LibraryDataManager` membangun struktur hierarki kategori (`CategoryData.children`) dan *cache* `booksById`.
+`LibraryCatalogStore` membangun struktur hierarki kategori (`CategoryData.children`) dan *cache* `booksById`.
 
 ### Konten Kitab
 

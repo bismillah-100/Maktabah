@@ -13,17 +13,22 @@ flowchart TD
     
     LVM ~~~ Core
     
-    subgraph Core ["Core Engine & Database"]
-        DM["LibraryDataManager (Mutex Protected)"]
+    subgraph Core ["Core Engine, Store & Mutation"]
+        LCS["LibraryCatalogStore (Mutex Protected)"]
+        BME["BookMutationEngine (Unified Write)"]
+        BLB["BookLifecycleBus (@MainActor)"]
         BDM["BookDownloadManager (SingleFlight)"]
-        BAI["BookArchiveIntegrator (Actor)"]
+        AWC["ArchiveWriteCoordinator (Actor)"]
     end
     
-    LVM -->|"Query / Cache"| DM
+    LVM -->|"Query / Cache"| LCS
     LVM -->|"Download Book"| BDM
-    LVM -->|"Integrate Archive"| BAI
+    LVM -->|"Mutate (Import/Update/Delete)"| BME
+    BME -->|"Acquire Lease"| AWC
+    BME -->|"Emit Event"| BLB
+    BLB -->|"Invalidate & Sync"| LVM
     
-    DM --> SQLite[("main.sqlite (Katalog)")]
+    LCS --> SQLite[("main.sqlite (Katalog)")]
     BDM <-->|"Fetch zstd"| GitHub["GitHub Releases"]
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
@@ -34,7 +39,8 @@ flowchart TD
 
     class MAC,IOS ui;
     class LVM vm;
-    class DM,BDM,BAI,GitHub store;
+    class LCS,BME,BDM,AWC,GitHub store;
+    class BLB event;
     class SQLite db;
 ```
 
@@ -45,10 +51,10 @@ flowchart TD
 Modul Library disusun secara modular ke dalam beberapa sub-dokumen teknis:
 
 * **[Data Models](models.md)**: Model katalog inti (`BooksData`, `CategoryData`, `Muallif`), entitas pembaruan (`BookUpdateModels`), dan enum filter antarmuka pengguna.
-* **[Database & Core Persistence](database.md)**: Integrasi `LibraryDataManager` dengan `DatabaseManager` dan arsitektur *caching in-memory* berbasis `Mutex`.
-* **[Download & Archive Integration](download-integration.md)**: Mekanisme `BookDownloadManager`, deduplikasi HTTP `SingleFlight`, dan integrasi arsip `BookArchiveIntegrator` berbasis *Actor*.
+* **[Database & Core Persistence](database.md)**: Dekomposisi menjadi `LibraryCatalogStore` (penyimpanan katalog berbasis `Mutex`), `CoreBookOriginClassifier`, `ArchiveConnectionPool`, `ArchiveWriteCoordinator`, `BookLifecycleBus`, dan `BookMutationEngine`.
+* **[Download & Archive Integration](download-integration.md)**: Mekanisme `BookDownloadManager`, deduplikasi HTTP `SingleFlight`, `IntegrationCache` (`integration_cache_v2`), serta integrasi arsip melalui `ArchiveWriteCoordinator` dan `ArchiveSQLiteEngine`.
 * **[FTS Indexing & Stemming](stemming.md)**: Proses pembuatan indeks FTS5, dekompresi Zstandard (zstd), normalisasi teks Arab, dan migrasi FTS.
 * **[iOS Implementation](ios.md)**: Implementasi SwiftUI (`iOSLibraryView`), jembatan UIKit (`LibraryViewControllerWrapper`), mode *toolbar*, dan impor luring (*offline import*).
 * **[macOS Implementation](macos.md)**: Implementasi AppKit (`LibraryVC`), manajemen struktur hierarki multi-kolom (`LibraryViewManager`), dan *batch diffing*.
 * **[Protocols & Delegation](protocols.md)**: Kontrak `LibraryDelegate`, `LibraryViewDelegate`, dan `SearchableLibrarySidebar`.
-* **[ViewModel, State & Combine](viewmodel.md)**: Arsitektur `@Observable LibraryViewModel`, pengelolaan *state* katalog, *pagination*, mode filter, dan observasi Combine/NotificationCenter.
+* **[ViewModel, State & Combine](viewmodel.md)**: Arsitektur `@Observable LibraryViewModel`, pengelolaan *state* katalog, *pagination*, mode filter, dan observasi Combine/`BookLifecycleBus`.

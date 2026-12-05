@@ -90,6 +90,8 @@ mindmap
 Sistem basis data dirancang secara modular agar tidak terjadi tumpang tindih peran:
 
 - **DatabaseManager**: Berperan sebagai pengelola basis data pusat (katalog buku, penulis, metadata utama). Modul ini tidak menangani isi buku, melainkan fokus pada pengelolaan lokasi berkas, status ketersediaan arsip, dan pemuatan *cache*.
+- **CatalogSQLiteWriter & ArchiveSQLiteEngine**: Lapisan tulis (*writer*) tingkat rendah yang terpisah untuk operasi mutasi atomik pada `main.sqlite` / `special.sqlite` (`CatalogSQLiteWriter`) serta berkas arsip buku dan indeks FTS5 (`ArchiveSQLiteEngine`), yang diorkestrasi oleh `BookMutationEngine`.
+- **BookCacheCoordinator**: Koordinator terpusat untuk menutup koneksi arsip (`ArchiveConnectionPool`) dan menginvalidasi *cache* *runtime* (`BookPageCache`, `BookConnection`, `DatabaseManager`, `IntegrationCache`, `BookDownloadManager`, dan `SearchHitResolver`) secara presisi per buku/arsip.
 - **SQLiteDatabase**: Merupakan *wrapper* tingkat rendah ke C-API SQLite (`libsqlite3`). Modul ini murni bertanggung jawab untuk eksekusi kueri, *prepared statements*, manajemen *locking*, dan abstraksi tingkat rendah.
 - **BookConnection**: Menangani interaksi langsung dengan basis data arsip buku khusus (*archive*). Bertugas mengambil konten buku, memproses struktur daftar isi / TOC (*Table of Contents*), mendelegasikan dekompresi teks Zstandard (Zstd), serta mengelola `BookPageCache`.
 - **CoreDatabaseDownloader**: Modul *standalone* yang memisahkan logika pengunduhan berkas (`main.sqlite` dan `special.sqlite`) dari GitHub Releases, ekstraksi dekompresi Zstd, serta pembaruan versi.
@@ -131,13 +133,16 @@ class SQLiteDatabase: @unchecked Sendable {
 Merupakan *singleton* utama penampung data katalog Maktabah.
 
 ```swift
-class DatabaseManager {
-    nonisolated(unsafe) static let shared: DatabaseManager
-    private(set) var db: SQLiteDatabase?
-    private(set) var dbSpecial: SQLiteDatabase?
-    private let lock = NSLock()
-    var shortsCache: [String: ShortsMapping]
-    private var archiveAvailabilityCache: [Int: Bool]
+final class DatabaseManager: Sendable {
+    static let shared: DatabaseManager
+    private struct DatabaseState: Sendable {
+        var db: SQLiteDatabase?
+        var dbSpecial: SQLiteDatabase?
+        var shortsCache: [String: ShortsMapping] = [:]
+        var archiveAvailabilityCache: [Int: Bool] = [:]
+    }
+    private let state: Mutex<DatabaseState>
+    private let configProvider: any ConfigurationProviding
 }
 ```
 
