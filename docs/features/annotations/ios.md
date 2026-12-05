@@ -156,7 +156,7 @@ Ketika pengguna mengetuk item di `UICollectionView`:
     *   **Item Anotasi**: Memancarkan *callback* `onAnnotationSelected(node)`.
 2.  **Navigasi Reader via Coordinator**:
     `AnnotationViewControllerWrapper.Coordinator` menerima anotasi terpilih:
-    *   Memeriksa apakah data kitab telah terpasang melalui `LibraryDataManager.shared.getBook([ann.bkId])`.
+    *   Memeriksa apakah data kitab telah terpasang melalui `LibraryCatalogStore.shared.getBook([ann.bkId])`.
     *   Jika kitab ditemukan, memanggil `navigationManager.openBook(book, options: OpenBookOptions(contentId: Int(ann.contentId), annotationEvent: ReaderAnnotationEvent(annotation: ann)))` untuk membuka halaman dan menyorot teks pada `iOSReaderView`.
     *   Jika kitab belum diunduh, memancarkan notifikasi `Notification.Name.annotationMissingBook`.
 3.  **Peringatan Kitab Belum Terunduh (*Missing Book Alert*)**:

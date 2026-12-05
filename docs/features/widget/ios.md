@@ -42,7 +42,7 @@ private func handleOpenURL(_ url: URL, bManager: iOSNavigationManager) {
         switch deepLink {
         case let .annotation(annId):
             if let annotation = AnnotationStore.shared.loadAnnotationById(annId),
-               let book = LibraryDataManager.shared.getBook([annotation.bkId]).first
+               let book = LibraryCatalogStore.shared.getBook([annotation.bkId]).first
             {
                 await MainActor.run {
                     bManager.openBook(
@@ -56,7 +56,7 @@ private func handleOpenURL(_ url: URL, bManager: iOSNavigationManager) {
             }
 
         case let .history(bkId, contentId):
-            if let book = LibraryDataManager.shared.getBook([bkId]).first {
+            if let book = LibraryCatalogStore.shared.getBook([bkId]).first {
                 await MainActor.run {
                     bManager.openBook(book, options: OpenBookOptions(contentId: contentId))
                 }
@@ -66,7 +66,7 @@ private func handleOpenURL(_ url: URL, bManager: iOSNavigationManager) {
 }
 ```
 
-1. **Resolusi Entitas**: ID buku dan konten diambil secara efisien melalui `LibraryDataManager.shared.getBook([bkId])`.
+1. **Resolusi Entitas**: ID buku dan konten diambil secara efisien melalui `LibraryCatalogStore.shared.getBook([bkId])`.
 2. **MainActor Dispatch**: Pembaruan state navigasi dipindahkan ke `@MainActor` agar perubahan binding UI berjalan mulus tanpa gangguan visual (*visual glitch*).
 3. **Adaptive Reader Push**: `iOSNavigationManager` memicu navigasi tumpukan (*navigation stack push*) pada iPhone atau pembaruan split-detail reader pada iPad.
 

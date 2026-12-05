@@ -59,7 +59,7 @@ final class SearchHitResolver {
 
 - **Alur Resolusi**:
   1. Memeriksa *cache* `NSCache` menggunakan kunci unik `item.id`.
-  2. Jika belum tersedia, membaca baris teks spesifik secara langsung dari basis data arsip melalui `LibraryDataManager.shared.fetchSingleContent`.
+  2. Jika belum tersedia, membaca baris teks spesifik secara langsung dari basis data arsip melalui `LibrarySearchCoordinator.shared.fetchSingleContent`.
   3. Membersihkan teks Arab (`cleaningLineBreaks`, `stripSpanTags`), menormalisasi angka (`convertToArabicDigits`), dan mencari rentang kata kunci.
   4. Menyimpan hasil `NSAttributedString` yang telah disorot warnanya ke dalam *cache* 1000 item.
 
@@ -78,7 +78,7 @@ Di AppKit (macOS), ekstensi ini memanfaatkan *Combine Publishers* seperti `searc
 
 ### 2. Library (`Search+Library.swift`)
 
-Bertindak sebagai adapter dan delegator menuju `LibraryDataManager` untuk melacak tabel SQLite (*resolve*) terhadap pustaka kitab terkait.
+Bertindak sebagai adapter dan delegator menuju `LibrarySearchCoordinator` dan `LibraryCatalogStore` untuk melacak tabel SQLite (*resolve*) terhadap pustaka kitab terkait.
 
 ### 3. Observers (`Search+Observers.swift`)
 

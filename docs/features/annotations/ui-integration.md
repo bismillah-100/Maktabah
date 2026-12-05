@@ -77,7 +77,7 @@ Saat pengguna memilih baris catatan, sistem menavigasi pembaca ke kitab dan hala
 ### iOS: SwiftUI Coordinator & Navigation Manager
 
 * **Alur**: Pengguna mengetuk sel $\rightarrow$ `iOSAnnotationViewController.didSelectItemAt` $\rightarrow$ memicu *closure* `onAnnotationSelected` $\rightarrow$ diterima oleh `AnnotationViewControllerWrapper.Coordinator.handleSelection(_:)`.
-* **Pemeriksaan Kitab**: *Coordinator* memeriksa ketersediaan kitab via `LibraryDataManager.shared.getBook([ann.bkId])`:
+* **Pemeriksaan Kitab**: *Coordinator* memeriksa ketersediaan kitab via `LibraryCatalogStore.shared.getBook([ann.bkId])`:
     * Jika tersedia: Menjalankan `iOSNavigationManager.openBook(book, initialContentId: Int(ann.contentId), targetAnnotation: ann)`.
     * Jika belum diunduh: Mengirimkan `Notification.Name.annotationMissingBook` untuk memunculkan modal peringatan di level SwiftUI `AnnotationListView`.
 

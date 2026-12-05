@@ -33,17 +33,19 @@ The codebase is organized into three primary layers under `Source/`:
 ### Project Structure & Layering
 
 - **`Source/Core/`**: Platform-agnostic core business logic, database wrappers, sync, and text processing.
-  - `Database/`: Low-level SQLite management (`SQLiteDatabase`, `DatabaseManager`, `BookConnection`, `CoreDatabaseDownloader`, `ZstdDecompressor`, `FtsMigrationManager`).
+  - `Database/`: Low-level SQLite management and cache coordination (`SQLiteDatabase`, `DatabaseManager`, `BookConnection`, `BookCacheCoordinator`, `CoreDatabaseDownloader`, `ZstdDecompressor`, `FtsMigrationManager`).
+  - `Domain/`: Unified book write orchestration and cross-store ID migration (`BookMutationEngine`, `UserDataMigratable`).
+  - `Storage/`: Storage path configuration and low-level SQLite writers (`StorageConfiguration`, `ConfigurationProviding`, `ArchiveSQLiteEngine`, `CatalogSQLiteWriter`).
   - `CloudKit/`: Sync engine & handlers (`CloudKitCoreManager`, `CloudKitSyncManager`, `AnnotationSyncHandler`, `HistorySyncHandler`, `ResultSyncHandler`, `PendingSyncCoordinator`).
   - `SearchEngine/`: High-performance concurrent FTS5 search engine across archives (`SearchEngine`, `SearchWorker`, `SQLiteConnectionPool`, `FtsQueryParser`).
   - `Configuration/`: App configuration, typography, network monitoring, and updates (`AppConfig`, `AppUpdate`, `NetworkMonitor`, `ArabicFont`).
-  - `TextProcessing/`: Arabic typography, Harakat handling, and text layout (`ArabicTextRenderer`, `TextViewState`, `ArabicRangeCalculator`).
+  - `TextProcessing/`: Arabic typography, Harakat handling, text layout, and reader tab state (`ArabicTextRenderer`, `TextViewState`, `ArabicRangeCalculator`, `ReaderStateManager`).
   - `AppCoordinator/`: App lifecycle, state coordination, and widgets (`AppMode`, `ScreenTimeManager`, `WidgetUpdateCoordinator`).
-  - `Models/` & `ViewModels/`: Shared models, notification tokens, and base view model protocols.
+  - `Models/` & `ViewModels/`: Shared models (`BookLifecycleEvent`, `BookTableName`), notification tokens, and base view model protocols (`ViewModelBase`).
 
 - **`Source/Features/`**: Domain-driven feature modules containing MVVM components (ViewModel, Database, Models, Protocols, macOS & iOS views):
   - `Reader/`: Book reading experience (`IbarotTextVC`, `iOSReaderTabView`, `iOSReaderView`, `ReaderViewModel`, `BookPageCache`, `TOC`, `BackgroundColor`).
-  - `Library/`: Catalog browsing, book download/update management (`LibraryVC`, `iOSLibraryView`, `LibraryViewModel`, `BookDownloadManager`, `BookUpdateManager`, `Library.xcstrings`).
+  - `Library/`: Catalog store, lifecycle bus, archive write coordination, search coordination, and download/update management (`LibraryCatalogStore`, `BookLifecycleBus`, `ArchiveConnectionPool`, `ArchiveWriteCoordinator`, `CoreBookOriginClassifier`, `LibrarySearchCoordinator`, `IntegrationCache`, `LibraryVC`, `iOSLibraryView`, `LibraryViewModel`, `BookDownloadManager`, `BookUpdateManager`, `Library.xcstrings`).
   - `Annotations/`: Highlight, note, and tag management (`AnnotationsVC`, `iOSAnnotationViewController`, `AnnotationStore`, `AnnotationRepository`, `AnnotationCoordinator`, `AnnotationViewModel`, `Annotation.xcstrings`).
   - `Bookmarks/`: Search results bookmarking and folder hierarchy (`SavedResults`, `iOSSavedResultsView`, `ResultsHandler`, `ResultsViewModel`).
   - `History/`: Reading history tracking (`HistoryDatabaseManager`, `HistoryViewModel`).
@@ -59,14 +61,19 @@ The codebase is organized into three primary layers under `Source/`:
 
 - **`Source/Extensions/`**: Cross-platform Foundation, AppKit, and UIKit extensions.
 
-### Database Layer
+### Database, Storage & Mutation Layer
 
 - **`SQLiteDatabase`**: Thread-safe SQLite wrapper (NSRecursiveLock) via `libsqlite3`. Exposes `fetch()` and `execute()`.
-- **`DatabaseManager`**: Singleton managing two connections: `main.sqlite` (book catalog) and `special.sqlite` (authors, abbreviations).
+- **`DatabaseManager`**: Singleton managing `main.sqlite` (book catalog) and `special.sqlite` (authors, abbreviations), plus archive availability and short-title caches.
+- **`StorageConfiguration` / `ConfigurationProviding`**: Abstracts database, archive, user-data, and integration-cache paths (`LiveConfigurationProvider` for production, `StaticConfigurationProvider` for isolated parallel tests).
+- **`LibraryCatalogStore`**: Thread-safe (`Mutex`) in-memory catalog store (categories, books, authors, archives) with hierarchical filtering and `CoreBookOriginClassifier` for distinguishing core vs. imported/custom books.
+- **`BookMutationEngine`**: Unified mutation entry point (`BookMutationExecuting`) for offline book imports, staged online updates, deletions, and reversible book ID changes across `CatalogSQLiteWriter`, `ArchiveSQLiteEngine`, and `UserDataMigratable` user stores (`AnnotationStore`, `ResultsHandler`, `HistoryDatabaseManager`).
+- **`ArchiveWriteCoordinator` & `ArchiveConnectionPool`**: Actor-serialized FIFO write leases (`ArchiveWriteLease`) that suspend/resume `BookConnection` pooling per archive during SQLite mutations.
+- **`BookLifecycleBus` & `BookCacheCoordinator`**: Two-phase `@MainActor` lifecycle event bus (`BookLifecycleEvent`) guaranteeing synchronous cache invalidation → `.domainState` → `.presentation` updates.
 - **`BookConnection`**: Per-book connection to archive SQLite files. Content blobs are LZString-compressed and decompressed on read. Tracks `currentArchiveId` and provides idempotent `connect(archive:force:)`. Tables `b{id}` (content) and `t{id}` (TOC) per archive.
 - **`BookDownloadManager`**: Per-book downloader. Metadata is stored in `index.json` hosted on GitHub Releases to locate download links.
 - **`CoreDatabaseDownloader`**: Downloads + decompresses (zstd) core DBs from GitHub Releases on initial launch or update.
-- **`SearchEngine`**: Engine to search FTS table with multiple concurrent connections via `SQLiteConnectionPool` on `1-20.sqlite` archives. `SearchWorker` caches Unified FTS schema per archive via Mutex.
+- **`SearchEngine` & `LibrarySearchCoordinator`**: `LibrarySearchCoordinator` orchestrates archive table resolution and FTS5 searches via `SearchEngine` / `SQLiteConnectionPool` on `1-20.sqlite` archives. `SearchWorker` caches Unified FTS schema per archive via Mutex.
 - Archives live in `~/Library/Application Support/Maktabah/Caches/Archives/` (custom) or bundled.
 
 ### Reader Architecture
@@ -90,7 +97,16 @@ The codebase is organized into three primary layers under `Source/`:
 
 ### Key Singletons
 
-- `DatabaseManager.shared` — core/special SQLite
+- `DatabaseManager.shared` — core/special SQLite connections and runtime caches
+- `LibraryCatalogStore.shared` — thread-safe in-memory catalog store (categories, books, authors, archives)
+- `BookMutationEngine.shared` — unified book import, update, delete, and ID migration coordinator
+- `BookLifecycleBus.shared` — two-phase `@MainActor` lifecycle event bus
+- `ArchiveConnectionPool.shared` / `ArchiveWriteCoordinator.shared` — pooled `BookConnection` management and serialized archive write leases
+- `BookCacheCoordinator.shared` — precision runtime cache invalidation
+- `ArchiveSQLiteEngine.shared` / `CatalogSQLiteWriter.shared` — low-level archive and catalog SQLite writers
+- `LibrarySearchCoordinator.shared` — FTS search orchestration and single-page content lookup
+- `IntegrationCache.shared` — per-archive JSON cache (`integration_cache_v2`) for O(1) integration checks
+- `CoreBookOriginClassifier.shared` — core vs. custom/imported book & author classification
 - `AnnotationStore.shared` / `AnnotationRepository.shared` — annotations data access & caching
 - `ResultsHandler.shared` — bookmarks / saved search results data access
 - `BookPageCache.shared` — LRU cache for `BookContent`
