@@ -132,6 +132,14 @@ enum AppConfig {
 !!! tip "Pemulihan Mode Bundel Otomatis (BootstrapManager)"
     Pada siklus inisialisasi aplikasi (khususnya di iOS melalui `BootstrapManager`), apabila konfigurasi diarahkan ke *Custom Mode* namun validasi `hasCustomDatabaseFolder()` gagal menemukan direktori fisik yang sah, sistem secara aman mengalihkan konfigurasi kembali ke *Bundle Mode* (`isUsingBundleMode = true`) guna mencegah kegagalan peluncuran (*crash/unresponsive launch*).
 
+### StorageConfiguration (Struct) & ConfigurationProviding (Protocol)
+
+Selain `AppConfig` yang statis, lapisan penyimpanan modern mengonsumsi abstraksi `ConfigurationProviding` agar *store* dan *engine* dapat diuji secara terisolasi tanpa menyentuh `UserDefaults`:
+
+* **`ConfigurationProviding` (*protocol* `Sendable`)**: Menyediakan resolusi *path* berbasis konfigurasi aktif, seperti `mainDatabasePath`, `specialDatabasePath`, `updatesWorkingDirectory`, `historyDatabaseURL`, `annotationsDatabaseURL`, `resultsDatabaseURL`, `bookFilesPath`, `integrationCacheDirectory` (`integration_cache_v2`), `archiveDatabasePath(archiveId:)`, dan `archiveFtsDatabasePath(archiveId:)`.
+* **`LiveConfigurationProvider` (*struct*)**: Implementasi produksi yang meneruskan pembacaan ke `AppConfig`.
+* **`StaticConfigurationProvider` (*struct*)**: Implementasi statis terisolasi yang membungkus `StorageConfiguration` khusus untuk pengujian unit paralel.
+
 ### SettingsActions (Enum)
 
 `SettingsActions` memfasilitasi interaksi I/O eksternal dan pemindahan berkas.
@@ -186,7 +194,7 @@ final class SettingsViewModel {
 
 **Penjelasan Status Utama:**
 
-* `isVacuuming`: Penanda status (*flag*) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat `BookArchiveIntegrator.shared.vacuumPendingArchives()` berjalan di latar belakang (*background thread*). Penanda ini digunakan pada `AppDelegate` macOS untuk menjalankan perintah `VACUUM` saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.
+* `isVacuuming`: Penanda status (*flag*) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat `BookMutationEngine.shared.vacuumPendingArchives()` berjalan di latar belakang (*background thread*). Penanda ini digunakan pada `AppDelegate` macOS untuk menjalankan perintah `VACUUM` saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.
 * `showCollisionAlert`: Menginstruksikan `SettingsView` untuk menampilkan peringatan konflik berkas saat migrasi.
 * `pendingCollisionAction`: Menyimpan titik URL untuk melanjutkan proses migrasi setelah opsi penyelesaian konflik (timpa atau pertahankan) dipilih oleh pengguna.
 

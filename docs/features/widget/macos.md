@@ -90,7 +90,7 @@ private func handleDeepLink(_ deepLink: WidgetDeepLink) async {
         } catch { ... }
 
     case let .history(bkId, contentId):
-        guard let book = LibraryDataManager.shared.getBook([bkId]).first else { return }
+        guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else { return }
         do {
             try await ibarotVC.openHistory(book: book, contentId: contentId)
         } catch { ... }

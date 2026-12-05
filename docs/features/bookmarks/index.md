@@ -15,7 +15,7 @@ flowchart TD
 
     DB["ResultsHandler"]
     SYNC["CloudKitSyncManager (ResultSyncHandler)"]
-    MD["LibraryDataManager (Book Metadata Lookup)"]
+    MD["LibraryCatalogStore (Book Metadata Lookup)"]
 
     RVM -->|"Upsert / Load"| DB
     RVM -->|"Sync CloudKit"| SYNC
