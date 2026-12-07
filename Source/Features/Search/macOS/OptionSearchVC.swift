@@ -35,6 +35,15 @@ class OptionSearchVC: NSViewController {
         return item
     }()
 
+    /// Menu Item Delete (baris terpilih atau seluruh grup kitab)
+    lazy var deleteMenuItem: NSMenuItem = {
+        let item = NSMenuItem()
+        item.title = String(localized: "Delete")
+        item.action = #selector(deleteClickedRows(_:))
+        item.target = self
+        return item
+    }()
+
     lazy var viewModel: SearchViewModel = .init()
 
     var results: [SearchResultItem] {
@@ -155,6 +164,7 @@ class OptionSearchVC: NSViewController {
 
         let menu = NSMenu()
         menu.addItem(copyMenuItem)
+        menu.addItem(deleteMenuItem)
         menu.delegate = self
         tableView.menu = menu
 
@@ -725,6 +735,28 @@ class OptionSearchVC: NSViewController {
         itemsToCopy.copyToClipboard(at: IndexSet(itemsToCopy.indices))
     }
 
+    @objc private func deleteClickedRows(_ sender: Any?) {
+        let clickedRow = tableView.clickedRow
+        guard let clickedDisplayRow = tableModel.row(at: clickedRow) else { return }
+
+        let removal: (removedTableRows: IndexSet, removedItemIds: Set<String>)
+        switch clickedDisplayRow {
+        case .groupHeader:
+            removal = tableModel.removeGroup(at: clickedRow)
+        case .result:
+            let selectedRows = tableView.selectedRowIndexes
+            let targetRows = selectedRows.contains(clickedRow)
+                ? selectedRows
+                : IndexSet(integer: clickedRow)
+            removal = tableModel.removeResultRows(at: targetRows)
+        }
+
+        guard !removal.removedTableRows.isEmpty else { return }
+        viewModel.removeResults(withIds: removal.removedItemIds)
+        tableView.removeRows(at: removal.removedTableRows, withAnimation: .slideUp)
+        updateChapterColumnTitleForVisibleTopRow()
+    }
+
     deinit {
         Logger.search.debug("deinit OptionSearchVC")
         cancellables.removeAll()
@@ -1040,6 +1072,21 @@ extension OptionSearchVC: ReaderStateComponent {
 extension OptionSearchVC: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let clickedRow = tableView.clickedRow
-        copyMenuItem.isHidden = tableModel.resultItem(at: clickedRow) == nil
+        guard let displayRow = tableModel.row(at: clickedRow) else {
+            copyMenuItem.isHidden = true
+            deleteMenuItem.isHidden = true
+            return
+        }
+
+        switch displayRow {
+        case .groupHeader:
+            copyMenuItem.isHidden = true
+            deleteMenuItem.isHidden = false
+            deleteMenuItem.title = String(localized: "Delete Book Results")
+        case .result:
+            copyMenuItem.isHidden = false
+            deleteMenuItem.isHidden = false
+            deleteMenuItem.title = String(localized: "Delete")
+        }
     }
 }
