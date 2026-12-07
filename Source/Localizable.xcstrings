@@ -1916,6 +1916,22 @@
         }
       }
     },
+    "Delete Book Results" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف نتائج الكتاب"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Hasil Kitab"
+          }
+        }
+      }
+    },
     "Delete Folder" : {
       "localizations" : {
         "ar" : {

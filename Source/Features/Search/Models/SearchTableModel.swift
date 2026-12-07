@@ -70,4 +70,88 @@ struct SearchTableModel {
         projectedResultCount += newItems.count
         return startIndex ..< rows.count
     }
+
+    /// Menghapus baris hasil pada `targetRows`.
+    /// Group header yang kehilangan seluruh baris hasilnya otomatis ikut dihapus.
+    mutating func removeResultRows(
+        at targetRows: IndexSet
+    ) -> (removedTableRows: IndexSet, removedItemIds: Set<String>) {
+        var removedTableRows = IndexSet()
+        var removedItemIds = Set<String>()
+
+        for index in targetRows where rows.indices.contains(index) {
+            if case let .result(item) = rows[index] {
+                removedTableRows.insert(index)
+                removedItemIds.insert(item.id)
+            }
+        }
+
+        guard !removedTableRows.isEmpty else {
+            return (IndexSet(), [])
+        }
+
+        if showsGroupHeaders {
+            var idx = 0
+            while idx < rows.count {
+                if case .groupHeader = rows[idx] {
+                    var next = idx + 1
+                    var hasRemainingResult = false
+                    while next < rows.count {
+                        if case .groupHeader = rows[next] { break }
+                        if !removedTableRows.contains(next) {
+                            hasRemainingResult = true
+                            break
+                        }
+                        next += 1
+                    }
+                    if !hasRemainingResult {
+                        removedTableRows.insert(idx)
+                    }
+                    idx = next
+                } else {
+                    idx += 1
+                }
+            }
+        }
+
+        removeIndices(removedTableRows)
+        projectedResultCount = max(0, projectedResultCount - removedItemIds.count)
+        return (removedTableRows, removedItemIds)
+    }
+
+    /// Menghapus satu group header beserta seluruh baris hasil di bawahnya.
+    mutating func removeGroup(
+        at headerIndex: Int
+    ) -> (removedTableRows: IndexSet, removedItemIds: Set<String>) {
+        guard case .groupHeader = row(at: headerIndex) else {
+            return (IndexSet(), [])
+        }
+
+        var removedTableRows = IndexSet(integer: headerIndex)
+        var removedItemIds = Set<String>()
+
+        var next = headerIndex + 1
+        while next < rows.count {
+            if case let .result(item) = rows[next] {
+                removedTableRows.insert(next)
+                removedItemIds.insert(item.id)
+                next += 1
+            } else {
+                break
+            }
+        }
+
+        removeIndices(removedTableRows)
+        projectedResultCount = max(0, projectedResultCount - removedItemIds.count)
+        return (removedTableRows, removedItemIds)
+    }
+
+    private mutating func removeIndices(_ indices: IndexSet) {
+        var remaining: [SearchDisplayRow] = []
+        remaining.reserveCapacity(max(0, rows.count - indices.count))
+        for (index, row) in rows.enumerated() where !indices.contains(index) {
+            remaining.append(row)
+        }
+        rows = remaining
+    }
 }
