@@ -141,14 +141,14 @@ extension SearchViewModel {
         keywords: [String],
         mode: SearchMode,
         nearDistance: Int
-    ) -> (String, NSAttributedString) {
+    ) -> (SnippetResult, NSAttributedString) {
         if mode == .near {
             let snippet = normalized.snippetNear(keywords: keywords, nearDistance: nearDistance, contextLength: 60)
-            let attributed = snippet.highlightedAttributedText(keywords: keywords, nearDistance: nearDistance)
+            let attributed = snippet.text.highlightedAttributedText(keywords: keywords, nearDistance: nearDistance)
             return (snippet, attributed)
         } else {
             let snippet = normalized.snippetAround(keywords: keywords, contextLength: 60)
-            let attributed = snippet.highlightedAttributedText(keywords: keywords)
+            let attributed = snippet.text.highlightedAttributedText(keywords: keywords)
             return (snippet, attributed)
         }
     }
