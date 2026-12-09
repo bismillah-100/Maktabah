@@ -229,12 +229,12 @@ extension String {
         findArabicMatchHits(keywords: keywords).map { (range: $0.range, keywordIndex: $0.keywordIndex) }
     }
 
-    func snippetAround(keywords: [String], contextLength: Int = 60) -> String {
+    func snippetAround(keywords: [String], contextLength: Int = 60) -> SnippetResult {
         let hits = findArabicMatchHits(keywords: keywords)
         guard !hits.isEmpty else {
-            return fallbackPrefixSnippet(contextLength: contextLength)
+            return SnippetResult(text: fallbackPrefixSnippet(contextLength: contextLength),
+                                 remainingCount: 0)
         }
-
         let windows = buildAroundWindows(from: hits, contextLength: contextLength)
         return buildMultiWindowSnippet(windows: windows, baseContextLength: contextLength)
     }
@@ -309,27 +309,26 @@ extension String {
     private func buildMultiWindowSnippet(
         windows: [(range: NSRange, score: Int)],
         baseContextLength: Int
-    ) -> String {
+    ) -> SnippetResult {
+        let maxVisible = 3
         let sorted = windows.sorted {
             if $0.score != $1.score { return $0.score > $1.score }
             return $0.range.location < $1.range.location
         }
-
-        var selected: [NSRange] = []
+        var accepted: [NSRange] = []
         let minGap = baseContextLength
-
         for item in sorted {
-            let overlaps = selected.contains { existing in
+            let overlaps = accepted.contains { existing in
                 let lhsEnd = existing.location + existing.length + minGap
                 let rhsEnd = item.range.location + item.range.length + minGap
                 return item.range.location < lhsEnd && existing.location < rhsEnd
             }
             if !overlaps {
-                selected.append(item.range)
-                if selected.count == 3 { break }
+                accepted.append(item.range)
             }
         }
-
+        let selected = Array(accepted.prefix(maxVisible))
+        let remainingCount = accepted.count - selected.count
         let perClusterContext: Int = switch selected.count {
         case 1: baseContextLength
         case 2: max(25, baseContextLength / 2)
@@ -346,15 +345,23 @@ extension String {
         }
 
         guard !pieces.isEmpty else {
-            return fallbackPrefixSnippet(contextLength: baseContextLength)
+            return .init(
+                text: fallbackPrefixSnippet(contextLength: baseContextLength),
+                remainingCount: 0
+            )
         }
-        return collapseWhitespaceIfNeeded(pieces.joined(separator: " … "))
+
+        return .init(
+            text: collapseWhitespaceIfNeeded(pieces.joined(separator: " ~ ")),
+            remainingCount: remainingCount
+        )
     }
 
-    func snippetNear(keywords: [String], nearDistance: Int, contextLength: Int = 60) -> String {
+    func snippetNear(keywords: [String], nearDistance: Int, contextLength: Int = 60) -> SnippetResult {
         let hits = findArabicMatchHits(keywords: keywords)
         guard !hits.isEmpty else {
-            return fallbackPrefixSnippet(contextLength: contextLength)
+            return .init(text: fallbackPrefixSnippet(contextLength: contextLength),
+                         remainingCount: 0)
         }
 
         let uniqueKeywordsCount = Set(hits.map(\.keywordIndex)).count

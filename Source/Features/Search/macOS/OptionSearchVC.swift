@@ -25,6 +25,7 @@ class OptionSearchVC: NSViewController {
     @IBOutlet weak var insertNewResults: NSButton!
 
     private static let groupHeaderCellIdentifier = NSUserInterfaceItemIdentifier("SearchGroupHeaderCell")
+    private static let contentCellIdentifier = NSUserInterfaceItemIdentifier("SearchContentCell")
 
     /// Menu Item Copy
     lazy var copyMenuItem: NSMenuItem = {
@@ -785,20 +786,18 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
         guard let displayRow = tableModel.row(at: row) else { return nil }
 
         switch displayRow {
-        case let .groupHeader(_, bookTitle):
-            return makeGroupHeaderCell(in: tableView, title: bookTitle)
-
+        case let .groupHeader(_, bookTitle): return makeGroupHeaderCell(in: tableView, title: bookTitle)
         case let .result(item):
-            guard let identifier = tableColumn?.identifier,
-                  let cell = tableView.makeView(
-                      withIdentifier: NSUserInterfaceItemIdentifier(
-                          CellIViewIdentifier.resultAndOutlineChild.rawValue
-                      ),
-                      owner: self
-                  ) as? NSTableCellView
-            else {
-                return nil
+            guard let identifier = tableColumn?.identifier else { return nil }
+
+            if identifier.rawValue == "Content" {
+                return makeContentCell(in: tableView, item: item)
             }
+
+            guard let cell = tableView.makeView(
+                withIdentifier: NSUserInterfaceItemIdentifier(CellIViewIdentifier.resultAndOutlineChild.rawValue),
+                owner: self
+            ) as? NSTableCellView else { return nil }
 
             if identifier.rawValue == "Book" {
                 if let chapter = item.chapterTitle ?? SearchHitResolver.shared.cachedChapterTitle(for: item) {
@@ -806,14 +805,6 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
                     cell.textField?.stringValue = chapter
                 } else {
                     scheduleHitResolution(for: cell, item: item, target: .chapter)
-                }
-                return cell
-            } else if identifier.rawValue == "Content" {
-                if let snippet = (item.hasResolvedSnippet ? item.attributedText : nil) ?? SearchHitResolver.shared.cachedSnippet(for: item) {
-                    cancelCellTask(for: cell)
-                    cell.textField?.attributedStringValue = snippet
-                } else {
-                    scheduleHitResolution(for: cell, item: item, target: .snippet)
                 }
                 return cell
             } else if identifier.rawValue == "Page" {
@@ -843,6 +834,31 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
         }
 
         cell.titleLabel.stringValue = title
+        return cell
+    }
+
+    private func makeContentCell(in tableView: NSTableView, item: SearchResultItem) -> NSTableCellView {
+        let cell: SearchContentCellView
+        if let existing = tableView.makeView(
+            withIdentifier: Self.contentCellIdentifier, owner: self
+        ) as? SearchContentCellView {
+            cell = existing
+        } else {
+            cell = SearchContentCellView()
+            cell.identifier = Self.contentCellIdentifier
+        }
+
+        if item.hasResolvedSnippet {
+            cancelCellTask(for: cell)
+            cell.textField?.attributedStringValue = item.attributedText
+            cell.setRemainingCount(0)
+        } else if let hit = SearchHitResolver.shared.cachedHit(for: item) {
+            cancelCellTask(for: cell)
+            cell.textField?.attributedStringValue = hit.snippet
+            cell.setRemainingCount(hit.remainingCount)
+        } else {
+            scheduleHitResolution(for: cell, item: item, target: .snippet)
+        }
         return cell
     }
 
@@ -909,6 +925,7 @@ extension OptionSearchVC: NSTableViewDataSource, NSTableViewDelegate {
                     cell.textField?.stringValue = resolved.chapterTitle
                 case .snippet:
                     cell.textField?.attributedStringValue = resolved.snippet
+                    (cell as? SearchContentCellView)?.setRemainingCount(resolved.remainingCount)
                 }
             }
         }
