@@ -17,8 +17,6 @@ enum CellIViewIdentifier: String {
     case bookmarkParentNib = "FolderCellView"
     case bookmarkChild = "ResultCell"
     case bookmarkChildNib = "ResultCellView"
-    case searchCellNib = "SearchCellView"
-    case searchCell = "searchCellView"
     case tagNib = "Tag"
     case tagCell = "tagCell"
 }
