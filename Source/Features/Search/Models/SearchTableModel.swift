@@ -155,3 +155,25 @@ struct SearchTableModel {
         rows = remaining
     }
 }
+
+// Sequence+Grouping.swift
+extension Sequence {
+    /// Mengelompokkan elemen berdasarkan key, mempertahankan urutan kemunculan pertama.
+    func groupedPreservingOrder<Key: Hashable>(
+        by keyFor: (Element) -> Key
+    ) -> [(key: Key, elements: [Element])] {
+        var indexByKey: [Key: Int] = [:]
+        var groups: [(key: Key, elements: [Element])] = []
+
+        for element in self {
+            let key = keyFor(element)
+            if let i = indexByKey[key] {
+                groups[i].elements.append(element)
+            } else {
+                indexByKey[key] = groups.count
+                groups.append((key, [element]))
+            }
+        }
+        return groups
+    }
+}
