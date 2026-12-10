@@ -8,77 +8,97 @@ struct SearchResultsListView: View {
     var nearDistance: Int = 10
     let onSelect: (SearchResultItem) -> Void
 
-    private var keywords: [String] {
-        FtsQueryParser.extractKeywords(query: query, mode: mode)
-    }
-
     var body: some View {
-        let currentKeywords = keywords
-        ThemeList(isGrouped: false) {
-            ForEach(results) { item in
-                Button(action: { onSelect(item) }) {
-                    SearchResultRow(
-                        item: item,
-                        showsBookTitle: showsBookTitle,
-                        keywords: currentKeywords,
-                        mode: mode,
-                        nearDistance: nearDistance
-                    )
-                }
-            }
-        }
-        .listStyle(.plain)
+        SearchResultsCollectionView(
+            results: results,
+            configuration: .init(
+                groupsByBook: showsBookTitle,
+                keywords: FtsQueryParser.extractKeywords(query: query, mode: mode),
+                mode: mode,
+                nearDistance: nearDistance
+            ),
+            onSelect: onSelect
+        )
+        .ignoresSafeArea()
     }
 }
 
 struct SearchResultRow: View {
     let item: SearchResultItem
+    private let searchHitResolver = SearchHitResolver.shared
     var showsBookTitle: Bool = true
     var keywords: [String] = []
     var mode: SearchMode = .phrase
     var nearDistance: Int = 10
+    var autoResolve: Bool = true
+    var cachedHit: CachedSearchHit? = nil
+
     @State private var resolvedSnippet: NSAttributedString?
 
+    private var resolvedCache: CachedSearchHit? {
+        cachedHit ?? searchHitResolver.cachedHit(for: item)
+    }
+
+    private var displayedSnippet: NSAttributedString? {
+        if item.hasResolvedSnippet { return item.attributedText }
+        return resolvedSnippet ?? resolvedCache?.snippet
+    }
+
+    private var displayedRemainingCount: Int {
+        resolvedCache?.remainingCount ?? 0
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ThemeVStack(alignment: .leading, spacing: 4) {
             HStack {
                 if showsBookTitle {
                     Text(item.bookTitle)
                         .font(ReaderViewModel.kfgqpcTitle)
                         .foregroundColor(.primary)
-                        .multilineTextAlignment(.leading)
+                    Divider()
+                        .frame(maxHeight: 18)
+                }
 
+                if let chapterTitle = item.chapterTitle ?? resolvedCache?.chapterTitle {
+                    Text(chapterTitle)
+                        .font(ReaderViewModel.kfgqpcTitle)
+                        .foregroundStyle(.secondary)
                     Divider()
                         .frame(maxHeight: 18)
                 }
 
                 Text(
                     "ص: \(item.page)".convertToArabicDigits() +
-                        " -" + "ج: \(item.part)".convertToArabicDigits()
+                    " -" + "ج: \(item.part)".convertToArabicDigits()
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
             }
+            .lineLimit(1)
+            .multilineTextAlignment(.leading)
 
-            if let snippet = (item.hasResolvedSnippet ? item.attributedText : nil) ?? resolvedSnippet ?? SearchHitResolver.shared.cachedSnippet(for: item) {
+            if let snippet = displayedSnippet {
                 Text(AttributedString(snippet))
                     .font(ReaderViewModel.kfgqpc)
                     .lineLimit(3)
                     .foregroundColor(.primary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text("...")
-                    .font(ReaderViewModel.kfgqpc)
-                    .foregroundColor(.secondary)
-                    .task(id: item.id) {
-                        do {
-                            try await Task.sleep(for: .seconds(0.05))
-                        } catch {
-                            return
+                    .overlay(alignment: .bottomTrailing) {
+                        if displayedRemainingCount > 0 {
+                            remainingBadge(
+                                text: "+ " + String(displayedRemainingCount).convertToArabicDigits(),
+                                textColor: .primary,
+                                background: .appCellBackground
+                            )
                         }
-                        guard !keywords.isEmpty else { return }
-                        if let resolved = await SearchHitResolver.shared.resolveSnippet(
+                    }
+            } else if autoResolve {
+                placeholderView
+                    .task(id: item.id) {
+                        try? await Task.sleep(for: .seconds(0.05))
+                        guard !Task.isCancelled, !keywords.isEmpty else { return }
+                        if let resolved = await searchHitResolver.resolveSnippet(
                             for: item,
                             config: (keywords, nearDistance),
                             mode: mode
@@ -86,11 +106,33 @@ struct SearchResultRow: View {
                             resolvedSnippet = resolved
                         }
                     }
+            } else {
+                placeholderView
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+
+    private var placeholderView: some View {
+        Text("...")
+            .font(ReaderViewModel.kfgqpc)
+            .foregroundColor(.secondary)
+    }
+
+    func remainingBadge(text: String, textColor: Color, background: Color = .blue) -> some View {
+        Text(text)
+            .font(.caption)
+            .fontWeight(.medium)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(background)
+            .foregroundColor(textColor)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(textColor.opacity(0.3), lineWidth: 1)
+            )
     }
 }
 
