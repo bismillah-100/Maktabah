@@ -156,18 +156,22 @@ struct SearchModeView: View {
             items = viewModel.results
         } else {
             let normalizedFilter = kitabFilter.normalizeArabic()
-            items = viewModel.results.filter {
-                $0.bookTitle
-                    .normalizeArabic()
-                    .contains(normalizedFilter)
+            var matchedTables: [String: Bool] = [:]
+            items = viewModel.results.filter { item in
+                if let cached = matchedTables[item.tableName] {
+                    return cached
+                }
+                let matches = item.bookTitle.normalizeArabic().contains(normalizedFilter)
+                matchedTables[item.tableName] = matches
+                return matches
             }
         }
 
         return SearchResultsListView(
             results: items,
-            query: viewModel.query,
-            mode: viewModel.searchMode,
-            nearDistance: viewModel.nearDistance
+            query: viewModel.activeQuery,
+            mode: viewModel.activeSearchMode,
+            nearDistance: viewModel.activeNearDistance
         ) { item in
             handleSelection(item)
         }
@@ -183,10 +187,10 @@ struct SearchModeView: View {
         if let tableInt = Int(table), let bookData = LibraryCatalogStore.shared.getBook([tableInt]).first {
             let shouldRecord = UserDefaults.standard.recordSearchHistory
             let searchEvent = ReaderHighlightEvent(
-                query: navigationManager.searchViewModel.query,
+                query: navigationManager.searchViewModel.activeQuery,
                 contentId: item.bookId,
-                mode: navigationManager.searchViewModel.searchMode,
-                nearDistance: navigationManager.searchViewModel.nearDistance
+                mode: navigationManager.searchViewModel.activeSearchMode,
+                nearDistance: navigationManager.searchViewModel.activeNearDistance
             )
             navigationManager.openBook(
                 bookData,

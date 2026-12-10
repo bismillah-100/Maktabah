@@ -12,6 +12,20 @@ extension SearchViewModel {
         selectedBookIds = bookIds
     }
 
+    func resetAndUpdateQuery() {
+        results = []
+        SearchHitResolver.shared.clearCache()
+        totalTables = 0
+        completedTables = 0
+        completedRowsInTable = 0
+        totalRowsInTable = 0
+        #if os(iOS)
+        activeQuery = query
+        activeSearchMode = searchMode
+        activeNearDistance = nearDistance
+        #endif
+    }
+
     func startSearch() async {
         if query.isEmpty { return }
 
@@ -32,13 +46,7 @@ extension SearchViewModel {
         isSearching = true
         isPaused = false
         cancelCompletionDismiss()
-
-        results = []
-        SearchHitResolver.shared.clearCache()
-        totalTables = 0
-        completedTables = 0
-        completedRowsInTable = 0
-        totalRowsInTable = 0
+        resetAndUpdateQuery()
 
         let tablesToScan = resolveTablesToScan()
         if tablesToScan.isEmpty {
@@ -98,6 +106,9 @@ extension SearchViewModel {
         stopSearch()
         results.removeAll()
         SearchHitResolver.shared.clearCache()
+        #if os(iOS)
+        activeQuery = ""
+        #endif
     }
 
     func sortResults(by key: SearchSortKey, ascending: Bool) {

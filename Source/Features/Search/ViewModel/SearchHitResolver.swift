@@ -52,7 +52,7 @@ final class SearchHitResolver {
         cachedHit(for: item)?.chapterTitle
     }
 
-    func resolveHit(
+    @discardableResult func resolveHit(
         for item: SearchResultItem,
         keywords: [String],
         mode: SearchMode,
@@ -74,24 +74,14 @@ final class SearchHitResolver {
                 self?.inFlightTasks.removeValue(forKey: itemId)
             }
 
-            guard let self, let payload = await resolveContent(item: item, mode: mode, config: (keywords, nearDistance)), !Task.isCancelled
+            guard let self, !Task.isCancelled,
+                  let resolvedPayload = await buildCachedHit(item: item, mode: mode, config: (keywords, nearDistance))
             else {
                 return nil
             }
 
-            let attributed: NSAttributedString = if mode == .near {
-                payload.snippet.text.highlightedAttributedText(keywords: payload.keywords, nearDistance: nearDistance)
-            } else {
-                payload.snippet.text.highlightedAttributedText(keywords: payload.keywords)
-            }
-
-            let resolved = CachedSearchHit(
-                snippet: attributed,
-                chapterTitle: payload.chapterTitle,
-                remainingCount: payload.snippet.remainingCount
-            )
-            cache.setObject(resolved, forKey: key)
-            return resolved
+            cache.setObject(resolvedPayload, forKey: key)
+            return resolvedPayload
         }
 
         inFlightTasks[itemId] = task
@@ -139,6 +129,28 @@ final class SearchHitResolver {
             snippet: snippet,
             keywords: keywordsConverted,
             chapterTitle: searchContent.chapterTitle
+        )
+    }
+
+    nonisolated private func buildCachedHit(
+        item: SearchResultItem,
+        mode: SearchMode,
+        config: SearchConfig
+    ) async -> CachedSearchHit? {
+        guard let payload = await resolveContent(item: item, mode: mode, config: config),
+              !Task.isCancelled
+        else { return nil }
+
+        let attributed: NSAttributedString = if mode == .near {
+            payload.snippet.text.highlightedAttributedText(keywords: payload.keywords, nearDistance: config.nearDistance)
+        } else {
+            payload.snippet.text.highlightedAttributedText(keywords: payload.keywords)
+        }
+
+        return CachedSearchHit(
+            snippet: attributed,
+            chapterTitle: payload.chapterTitle,
+            remainingCount: payload.snippet.remainingCount
         )
     }
 

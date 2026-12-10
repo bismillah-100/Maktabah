@@ -49,7 +49,9 @@ extension SearchViewModel {
                     continue
                 }
 
-                let groupedItems = await groupItemsByTablePreservingOrder(items)
+                let groupedItems = items
+                    .groupedPreservingOrder(by: \.tableName)
+                    .flatMap(\.elements)
                 await processArchiveSavedItems(items: groupedItems, buffer: &buffer, onInsert: onInsert)
             }
 
@@ -122,18 +124,6 @@ extension SearchViewModel {
             chapterTitle: chapterTitle,
             attributedText: attributed
         )
-    }
-
-    private func groupItemsByTablePreservingOrder(_ items: [SavedResultsItem]) -> [SavedResultsItem] {
-        var order: [String] = []
-        var buckets: [String: [SavedResultsItem]] = [:]
-        for item in items {
-            if buckets[item.tableName] == nil {
-                order.append(item.tableName)
-            }
-            buckets[item.tableName, default: []].append(item)
-        }
-        return order.flatMap { buckets[$0] ?? [] }
     }
 
     func makeSnippetAndAttributedText(

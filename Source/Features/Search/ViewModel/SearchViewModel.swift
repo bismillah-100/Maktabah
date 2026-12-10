@@ -59,6 +59,11 @@ final class SearchViewModel: ViewModelBase {
     var searchHistory: [String] = []
     let historyKey = "SearchHistory"
 
+    // Parameter dari `results` yang sedang tampil (hanya berubah saat search baru dimulai)
+    var activeQuery: String = ""
+    var activeSearchMode: SearchMode = .phrase
+    var activeNearDistance: Int = 10
+
     let filterSubject = PassthroughSubject<String, Never>()
     let refreshSubject = PassthroughSubject<Void, Never>()
     #endif

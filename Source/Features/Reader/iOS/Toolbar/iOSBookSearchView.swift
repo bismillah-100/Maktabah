@@ -23,11 +23,11 @@ struct iOSBookSearchView: View {
                 SearchResultsListView(
                     results: viewModel.results,
                     showsBookTitle: false,
-                    query: viewModel.query,
-                    mode: viewModel.searchMode,
-                    nearDistance: viewModel.nearDistance
+                    query: viewModel.activeQuery,
+                    mode: viewModel.activeSearchMode,
+                    nearDistance: viewModel.activeNearDistance
                 ) { item in
-                    onSelect(item.bookId, viewModel.query)
+                    onSelect(item.bookId, viewModel.activeQuery)
                 }
             }
             .navigationTitle(book.book)

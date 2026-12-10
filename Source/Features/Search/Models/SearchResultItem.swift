@@ -52,7 +52,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
             attributedText: rawAttributedText
         )
     }
-    var id: String { "\(archive)_\(tableName)_\(bookId)" }
+    let id: String
     var uniqueId: String { id }
 
     enum CodingKeys: String, CodingKey {
@@ -84,6 +84,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         self.part = part
         self.chapterTitle = chapterTitle
         rawAttributedText = attributedText
+        id = "\(archive)_\(tableName)_\(bookId)"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -111,6 +112,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         page = try container.decode(Int.self, forKey: .page)
         part = try container.decode(Int.self, forKey: .part)
         chapterTitle = try container.decodeIfPresent(String.self, forKey: .chapterTitle)
+        id = "\(archive)_\(tableName)_\(bookId)"
 
         if let data = try container.decodeIfPresent(Data.self, forKey: .attributedText) {
             rawAttributedText = NSAttributedString.unarchiveSecure(from: data)
