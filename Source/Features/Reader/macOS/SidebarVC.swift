@@ -17,6 +17,7 @@ class SidebarVC: NSViewController {
     @IBOutlet weak var xBtn: NSButton!
 
     weak var delegate: SidebarDelegate?
+    var onSearchCleared: (() -> Void)?
 
     var tocTree: [TOCNode] = []
 
@@ -180,14 +181,19 @@ class SidebarVC: NSViewController {
     }
 
     func startSearch(_ query: String) {
-        if query.isEmpty {
+        let query = query.trimmingCharacters(in: .whitespaces)
+
+        guard !query.isEmpty else {
             filteredTree = []
-        } else {
-            // perf: Use a single-pass filter on pre-flattened nodes to avoid recursive tree traversals on each search keystroke
-            filteredTree = flatNodes.filter { $0.bab.localizedStandardContains(query) }
+            outlineView.reloadData()
+            outlineView.collapseItem(nil, collapseChildren: true)
+            onSearchCleared?()
+            return
         }
+
+        filteredTree = flatNodes.filter { $0.bab.localizedStandardContains(query) }
         outlineView.reloadData()
-        outlineView.expandItem(nil, expandChildren: true) // supaya semua hasil terlihat
+        outlineView.expandItem(nil, expandChildren: true)
     }
 
     func cleanUpOutlineView() {

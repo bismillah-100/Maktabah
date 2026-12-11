@@ -17,7 +17,15 @@ class IbarotTextVC: NSViewController {
 
     // MARK: - Properties
 
-    var sidebarVC: SidebarVC?
+    var sidebarVC: SidebarVC? {
+        didSet {
+            sidebarVC?.onSearchCleared = { [weak self] in
+                guard let self, viewModel.currentContentId > 0 else { return }
+                handleNavigationToContent(viewModel.currentContentId, force: true)
+            }
+        }
+    }
+
     var libraryVC: LibraryVC?
     weak var textDelegate: TextViewRenderable?
 
@@ -368,12 +376,13 @@ class IbarotTextVC: NSViewController {
 
     private func handleNavigationToContent(
         _ contentId: Int,
+        force: Bool = false,
         scrollToSelection: Bool = true,
         restoreScrollOrigin: CGPoint? = nil
     ) {
         guard let sidebarVC else { return }
 
-        if lastSelectedContentIdFromSidebar == contentId {
+        if !force, lastSelectedContentIdFromSidebar == contentId {
             lastSelectedContentIdFromSidebar = nil
             return
         }
