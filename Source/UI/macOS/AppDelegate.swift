@@ -94,9 +94,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             activeDeepLinkTask = Task { @MainActor in
                 await handleDeepLink(deepLink)
             }
-        if !isTerminating, !windowControllers.isEmpty {
-            scheduleSessionSave()
-        }
         }
         isFinishedLaunching = true
         buildViewMenu()
@@ -338,6 +335,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if mainWindowController?.window === window {
             mainWindowController = windowControllers.first
+        }
+        if !isTerminating, !windowControllers.isEmpty {
+            scheduleSessionSave()
         }
     }
 
