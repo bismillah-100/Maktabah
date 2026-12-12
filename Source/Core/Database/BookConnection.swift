@@ -5,11 +5,6 @@
 //  Created by MacBook on 02/12/25.
 //
 
-#if canImport(AppKit)
-import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
 import Foundation
 import OSLog
 import SQLite3
@@ -35,10 +30,49 @@ final class BookConnection: Sendable {
         _state.withLock { $0.archiveId }
     }
 
+    private final class CachedChapterEntries: @unchecked Sendable {
+        let entries: [(id: Int, title: String?)]
+        let estimatedByteCost: Int
+
+        init(entries: [(id: Int, title: String?)]) {
+            self.entries = entries
+            estimatedByteCost = entries.reduce(64) { total, entry in
+                total + 32 + (entry.title?.utf8.count ?? 0)
+            }
+        }
+
+        func chapterTitle(for contentId: Int) -> String? {
+            guard !entries.isEmpty else { return nil }
+            var low = 0
+            var high = entries.count - 1
+            var matchIndex: Int?
+
+            while low <= high {
+                let mid = low + (high - low) / 2
+                if entries[mid].id <= contentId {
+                    matchIndex = mid
+                    low = mid + 1
+                } else {
+                    high = mid - 1
+                }
+            }
+
+            guard let matchIndex else { return nil }
+            return entries[matchIndex].title
+        }
+    }
+
     nonisolated(unsafe) static let tocTreeCache: NSCache<NSNumber, NSArray> = {
         let cache = NSCache<NSNumber, NSArray>()
         cache.countLimit = 50
         cache.name = "BookTOCTreeCache"
+        return cache
+    }()
+
+    private nonisolated(unsafe) static let chapterIndexCache: NSCache<NSNumber, CachedChapterEntries> = {
+        let cache = NSCache<NSNumber, CachedChapterEntries>()
+        cache.totalCostLimit = 10 * 1024 * 1024 // 10 MB
+        cache.name = "BookChapterIndexCache"
         return cache
     }()
 
@@ -262,6 +296,37 @@ extension BookConnection {
         }
 
         return nil
+    }
+
+    /// Mengambil judul bab terdekat sebelum atau tepat pada `contentId`.
+    /// Mengembalikan `nil` jika kitab tidak memiliki tabel TOC atau belum masuk bab pertama.
+    /// Hasil TOC per kitab di-cache di `chapterIndexCache` (maks 50 kitab, 10 MB).
+    func getChapterTitle(bkid: String, contentId: Int) -> String? {
+        guard let numericIdInt = Int(BookTableName.numericIdString(from: bkid)) else { return nil }
+        let key = NSNumber(value: numericIdInt)
+
+        if let cached = Self.chapterIndexCache.object(forKey: key) {
+            return cached.chapterTitle(for: contentId)
+        }
+
+        guard let db else { return nil }
+
+        let querySQL = """
+        SELECT id, tit
+        FROM t\(numericIdInt)
+        ORDER BY id ASC
+        """
+
+        let entries: [(id: Int, title: String?)] = (try? db.fetch(query: querySQL) { row in
+            let id = Int(row.int64(at: 0))
+            let trimmed = row.string(at: 1)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = (trimmed?.isEmpty == false) ? trimmed : nil
+            return (id: id, title: title)
+        }) ?? []
+
+        let cached = CachedChapterEntries(entries: entries)
+        Self.chapterIndexCache.setObject(cached, forKey: key, cost: cached.estimatedByteCost)
+        return cached.chapterTitle(for: contentId)
     }
 
     /// UPDATED: getContent dengan decompress otomatis
@@ -536,11 +601,14 @@ extension BookConnection {
     }
 
     static func invalidateTOC(for bookId: Int) {
-        tocTreeCache.removeObject(forKey: NSNumber(value: bookId))
+        let key = NSNumber(value: bookId)
+        tocTreeCache.removeObject(forKey: key)
+        chapterIndexCache.removeObject(forKey: key)
     }
 
     static func invalidateAllCaches() {
         tocTreeCache.removeAllObjects()
+        chapterIndexCache.removeAllObjects()
         totalPartsCache.removeAllObjects()
     }
 }

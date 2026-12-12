@@ -1182,6 +1182,22 @@
         }
       }
     },
+    "Chapter" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فصل"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bab"
+          }
+        }
+      }
+    },
     "Choose Folder" : {
       "localizations" : {
         "ar" : {

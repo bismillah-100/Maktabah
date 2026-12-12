@@ -49,7 +49,8 @@ extension SearchViewModel {
                     continue
                 }
 
-                await processArchiveSavedItems(items: items, buffer: &buffer, onInsert: onInsert)
+                let groupedItems = await groupItemsByTablePreservingOrder(items)
+                await processArchiveSavedItems(items: groupedItems, buffer: &buffer, onInsert: onInsert)
             }
 
             if !buffer.isEmpty {
@@ -88,7 +89,10 @@ extension SearchViewModel {
         guard let bookContent = bkConn.getContent(bkid: item.tableName, contentId: item.bookId)
         else { return nil }
 
-        let bookId = Int(item.tableName.dropFirst()) ?? 0
+        let numericBkId = BookTableName.numericIdString(from: item.tableName)
+        let chapterTitle = bkConn.getChapterTitle(bkid: numericBkId, contentId: item.bookId)
+
+        let bookId = Int(numericBkId) ?? 0
         let book = ldm.booksById[bookId]
         let isMultilingual = book?.isMultiLanguage ?? false
 
@@ -115,8 +119,21 @@ extension SearchViewModel {
             bookTitle: item.bookTitle,
             page: bookContent.page,
             part: bookContent.part,
+            chapterTitle: chapterTitle,
             attributedText: attributed
         )
+    }
+
+    private func groupItemsByTablePreservingOrder(_ items: [SavedResultsItem]) -> [SavedResultsItem] {
+        var order: [String] = []
+        var buckets: [String: [SavedResultsItem]] = [:]
+        for item in items {
+            if buckets[item.tableName] == nil {
+                order.append(item.tableName)
+            }
+            buckets[item.tableName, default: []].append(item)
+        }
+        return order.flatMap { buckets[$0] ?? [] }
     }
 
     func makeSnippetAndAttributedText(
