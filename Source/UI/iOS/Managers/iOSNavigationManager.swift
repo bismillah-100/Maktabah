@@ -235,7 +235,7 @@ class iOSNavigationManager {
 
         Task { [weak self] in
             do {
-                try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+                try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
                     onDownloadProgress: { written, total in
                         let writtenStr = written.formattedByteCount
