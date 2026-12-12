@@ -118,7 +118,7 @@ final class BookUpdateItem: Identifiable, @unchecked Sendable {
     }
 
     var categoryName: String {
-        LibraryDataManager.shared.categoryMap[category]?.name ?? ""
+        LibraryCatalogStore.shared.categoryMap[category]?.name ?? ""
     }
 
     init(

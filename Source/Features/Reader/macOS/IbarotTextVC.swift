@@ -51,7 +51,6 @@ class IbarotTextVC: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         setupBindings()
-        setupNotificationObservers()
         textDelegate = textView
     }
 

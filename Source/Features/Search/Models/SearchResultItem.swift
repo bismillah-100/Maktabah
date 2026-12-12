@@ -32,6 +32,18 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
         rawAttributedText != nil
     }
 
+    func migratingBook(toTable newTableName: String, bookTitle updatedTitle: String?) -> SearchResultItem {
+        SearchResultItem(
+            archive: archive,
+            tableName: newTableName,
+            bookId: bookId,
+            bookTitle: updatedTitle ?? bookTitle,
+            page: page,
+            part: part,
+            attributedText: rawAttributedText
+        )
+    }
+
     var id: String { "\(archive)_\(tableName)_\(bookId)" }
     var uniqueId: String { id }
 
