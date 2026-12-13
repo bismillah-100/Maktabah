@@ -183,6 +183,8 @@ struct SearchModeView: View {
             nearDistance: viewModel.activeNearDistance
         ) { item in
             handleSelection(item)
+        } onDelete: { item in
+            viewModel.removeResults(withIds: [item.id])
         }
         .searchable(
             text: $kitabFilter,

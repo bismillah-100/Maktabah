@@ -7,6 +7,7 @@ struct SearchResultsListView: View {
     var mode: SearchMode = .phrase
     var nearDistance: Int = 10
     let onSelect: (SearchResultItem) -> Void
+    var onDelete: ((SearchResultItem) -> Void)? = nil
 
     var body: some View {
         SearchResultsCollectionView(
@@ -17,7 +18,8 @@ struct SearchResultsListView: View {
                 mode: mode,
                 nearDistance: nearDistance
             ),
-            onSelect: onSelect
+            onSelect: onSelect,
+            onDelete: onDelete
         )
         .ignoresSafeArea()
     }

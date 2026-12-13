@@ -28,6 +28,8 @@ struct iOSBookSearchView: View {
                     nearDistance: viewModel.activeNearDistance
                 ) { item in
                     onSelect(item.bookId, viewModel.activeQuery)
+                } onDelete: { item in
+                    viewModel.removeResults(withIds: [item.id])
                 }
             }
             .navigationTitle(book.book)
