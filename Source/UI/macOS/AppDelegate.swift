@@ -336,6 +336,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if mainWindowController?.window === window {
             mainWindowController = windowControllers.first
         }
+        if !isTerminating, !windowControllers.isEmpty {
+            scheduleSessionSave()
+        }
     }
 
     // MARK: - App Launch
