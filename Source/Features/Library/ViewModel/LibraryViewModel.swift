@@ -124,6 +124,9 @@ final class LibraryViewModel: ViewModelBase {
 
     override init() {
         super.init()
+        #if os(iOS)
+        filterMode = showOnlyDownloaded ? .downloaded : .all
+        #endif
         MainActor.assumeIsolated {
             setupObservers()
         }
@@ -227,7 +230,11 @@ final class LibraryViewModel: ViewModelBase {
         }
 
         // Apply the filter to rebuild baseCategories, displayedCategories, and bookLookup
+        #if os(iOS)
+        applyFilter(showOnlyDownloaded ? .downloaded : filterMode)
+        #else
         applyFilter(filterMode)
+        #endif
     }
 
     func isNetworkFailure(_ error: Error) -> Bool {
