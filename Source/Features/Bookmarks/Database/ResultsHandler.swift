@@ -189,13 +189,7 @@ final class ResultsHandler: SyncPendingManaging, Sendable {
 
     func setupResultDatabase(at folderURL: URL?, notifyCloudKitReset: Bool = true) throws {
         guard let folderURL else { throw NSError(domain: "maktabah", code: 404) }
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: folderURL.path) {
-            try fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        }
-
-        let url = folderURL.appendingPathComponent("SearchResults.sqlite")
-        let isNewDatabase = !fm.fileExists(atPath: url.path)
+        let (url, isNewDatabase) = try FileManager.default.ensuredDatabase(named: "SearchResults.sqlite", in: folderURL)
 
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
 

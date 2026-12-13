@@ -104,15 +104,8 @@ final class AnnotationRepository: SyncPendingManaging, Sendable {
     func setupAnnotationsDatabase(at folderURL: URL?) throws -> Bool {
         guard let folderURL else { throw NSError(domain: "maktabah", code: 404) }
 
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: folderURL.path) {
-            try fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        }
-
-        let url = folderURL.appendingPathComponent("Annotations.sqlite")
+        let (url, isNewDatabase) = try FileManager.default.ensuredDatabase(named: "Annotations.sqlite", in: folderURL)
         state.withLock { $0.dbURL = url }
-
-        let isNewDatabase = !fm.fileExists(atPath: url.path)
 
         Logger.annotations.debug("AnnotationRepository: setupAnnotationsDatabase at \(url.path, privacy: .public), isNewDatabase: \(isNewDatabase)")
 

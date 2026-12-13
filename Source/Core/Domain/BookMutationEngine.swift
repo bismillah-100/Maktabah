@@ -150,11 +150,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         let (existingArchiveId, result) = try await withConsistentArchiveLease(
             initialState: resolveExistingArchiveId(for: targetBookId),
             bookIds: targetBookId > 0 ? [targetBookId] : [],
-            archivesForState: { existing in
-                var ids: Set<Int> = newArchiveId > 0 ? [newArchiveId] : []
-                if let existing, existing > 0 { ids.insert(existing) }
-                return ids
-            },
+            archivesForState: { self.affectedArchiveIds(newArchiveId: newArchiveId, existingArchiveId: $0) },
             resolveState: { self.resolveExistingArchiveId(for: targetBookId) }
         ) { actualExistingArchiveId, lease in
             try self.performOfflineDiskWrite(
@@ -250,11 +246,7 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
         let (oldArchiveId, result) = try await withConsistentArchiveLease(
             initialState: resolveExistingArchiveId(for: bookId),
             bookIds: [bookId],
-            archivesForState: { existing in
-                var ids: Set<Int> = newArchiveId > 0 ? [newArchiveId] : []
-                if let existing, existing > 0 { ids.insert(existing) }
-                return ids
-            },
+            archivesForState: { self.affectedArchiveIds(newArchiveId: newArchiveId, existingArchiveId: $0) },
             resolveState: { self.resolveExistingArchiveId(for: bookId) }
         ) { actualOldArchiveId, lease in
             try self.performStagedOnlineWrite(
@@ -700,6 +692,13 @@ final class BookMutationEngine: BookMutationExecuting, Sendable {
 
     private func resolveExistingArchiveId(for bookId: Int) -> Int? {
         catalogStore.booksById[bookId]?.archive ?? (try? catalogStore.db.fetchBook(byId: bookId)?.archive)
+    }
+
+    /// Archives touched by a mutation: the target archive plus the book's current archive.
+    private func affectedArchiveIds(newArchiveId: Int, existingArchiveId: Int?) -> Set<Int> {
+        var ids: Set<Int> = newArchiveId > 0 ? [newArchiveId] : []
+        if let existingArchiveId, existingArchiveId > 0 { ids.insert(existingArchiveId) }
+        return ids
     }
 
     private func performOfflineDiskWrite(

@@ -126,7 +126,7 @@ final class TestMaktabahHarness {
         try Self.seedSpecialDatabase(at: filesURL.appendingPathComponent("special.sqlite"))
 
         databaseManager = DatabaseManager(configProvider: configProvider, onSetupFailure: nil)
-        connectionPool = ArchiveConnectionPool(configProvider: configProvider, databaseManager: databaseManager)
+        connectionPool = ArchiveConnectionPool(dependencies: .init(configProvider: configProvider, databaseManager: databaseManager))
         writeCoordinator = ArchiveWriteCoordinator(connectionPool: connectionPool)
         integrationCache = IntegrationCache(configProvider: configProvider)
         indexCache = BookDownloadIndexCache()

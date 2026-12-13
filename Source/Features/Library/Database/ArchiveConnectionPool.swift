@@ -18,18 +18,10 @@ final class ArchiveConnectionPool: Sendable {
     }
 
     private let state = Mutex(PoolState())
-    private let configProvider: any ConfigurationProviding
-    private let availabilityCheck: (@Sendable (Int) -> Bool)?
-    private let databaseManager: DatabaseManager
+    private let dependencies: BookConnection.Dependencies
 
-    init(
-        configProvider: any ConfigurationProviding = LiveConfigurationProvider(),
-        availabilityCheck: (@Sendable (Int) -> Bool)? = nil,
-        databaseManager: DatabaseManager = .shared
-    ) {
-        self.configProvider = configProvider
-        self.availabilityCheck = availabilityCheck
-        self.databaseManager = databaseManager
+    init(dependencies: BookConnection.Dependencies = .init()) {
+        self.dependencies = dependencies
     }
 
     func connection(for archiveId: Int) -> BookConnection? {
@@ -40,11 +32,7 @@ final class ArchiveConnectionPool: Sendable {
             if let existing = poolState.connections[archiveId] {
                 return existing
             }
-            let conn = BookConnection(
-                configProvider: configProvider,
-                availabilityCheck: availabilityCheck,
-                databaseManager: databaseManager
-            )
+            let conn = BookConnection(dependencies: dependencies)
             do {
                 try conn.connect(archive: archiveId)
                 poolState.connections[archiveId] = conn

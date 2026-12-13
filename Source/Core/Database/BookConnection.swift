@@ -16,6 +16,13 @@ import SQLite3
 import Synchronization
 
 final class BookConnection: Sendable {
+    /// Injected collaborators. Single place for the live defaults.
+    struct Dependencies: Sendable {
+        var configProvider: any ConfigurationProviding = LiveConfigurationProvider()
+        var availabilityCheck: (@Sendable (Int) -> Bool)?
+        var databaseManager: DatabaseManager = .shared
+    }
+
     private struct ConnectionState {
         var archiveId: Int?
         var db: SQLiteDatabase?
@@ -50,13 +57,11 @@ final class BookConnection: Sendable {
     }()
 
     init(
-        configProvider: any ConfigurationProviding = LiveConfigurationProvider(),
-        availabilityCheck: (@Sendable (Int) -> Bool)? = nil,
-        databaseManager: DatabaseManager = .shared
+        dependencies: Dependencies = .init()
     ) {
-        self.configProvider = configProvider
-        self.availabilityCheck = availabilityCheck
-        self.databaseManager = databaseManager
+        self.configProvider = dependencies.configProvider
+        self.availabilityCheck = dependencies.availabilityCheck
+        self.databaseManager = dependencies.databaseManager
     }
 
     deinit {
