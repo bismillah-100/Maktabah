@@ -39,11 +39,15 @@ final class LibraryViewModel: ViewModelBase {
         }
     }
 
+    var isApplyingFilter = false
+
     var showOnlyDownloaded: Bool = UserDefaults.standard.integer(forKey: "filterSegmentIndex") == 1 {
         didSet {
             #if os(iOS)
             UserDefaults.standard.set(showOnlyDownloaded ? 1 : 0, forKey: "filterSegmentIndex")
+            filterMode = showOnlyDownloaded ? .downloaded : .all
             #endif
+            guard !isApplyingFilter else { return }
             resetAuthorPagination()
             updateDisplayedCategories()
         }
@@ -120,6 +124,9 @@ final class LibraryViewModel: ViewModelBase {
 
     override init() {
         super.init()
+        #if os(iOS)
+        filterMode = showOnlyDownloaded ? .downloaded : .all
+        #endif
         MainActor.assumeIsolated {
             setupObservers()
         }
@@ -223,7 +230,11 @@ final class LibraryViewModel: ViewModelBase {
         }
 
         // Apply the filter to rebuild baseCategories, displayedCategories, and bookLookup
+        #if os(iOS)
+        applyFilter(showOnlyDownloaded ? .downloaded : filterMode)
+        #else
         applyFilter(filterMode)
+        #endif
     }
 
     func importOfflineBook(from url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?) async {
