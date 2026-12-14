@@ -632,9 +632,9 @@ class TarjamahGlobalManager: @unchecked Sendable {
 
         let snippet = normalizedNash
             .snippetAround(keywords: [query], contextLength: 60)
-        let highlightedSnippet = snippet.highlightedAttributedText(keywords: [query])
+        let highlightedSnippet = snippet.text.highlightedAttributedText(keywords: [query])
 
-        return TarjamahResult(tarjamah: tarjamah, content: snippet, attributedText: highlightedSnippet)
+        return TarjamahResult(tarjamah: tarjamah, content: snippet.text, attributedText: highlightedSnippet)
     }
 
     /// Load semua konten tarjamah untuk rawi

@@ -10,10 +10,12 @@ import Foundation
 final class CachedSearchHit: Sendable {
     nonisolated(unsafe) let snippet: NSAttributedString
     let chapterTitle: String
+    let remainingCount: Int
 
-    init(snippet: NSAttributedString, chapterTitle: String) {
+    init(snippet: NSAttributedString, chapterTitle: String, remainingCount: Int = 0) {
         self.snippet = snippet
         self.chapterTitle = chapterTitle
+        self.remainingCount = remainingCount
     }
 }
 
@@ -78,14 +80,15 @@ final class SearchHitResolver {
             }
 
             let attributed: NSAttributedString = if mode == .near {
-                payload.snippet.highlightedAttributedText(keywords: payload.keywords, nearDistance: nearDistance)
+                payload.snippet.text.highlightedAttributedText(keywords: payload.keywords, nearDistance: nearDistance)
             } else {
-                payload.snippet.highlightedAttributedText(keywords: payload.keywords)
+                payload.snippet.text.highlightedAttributedText(keywords: payload.keywords)
             }
 
             let resolved = CachedSearchHit(
                 snippet: attributed,
-                chapterTitle: payload.chapterTitle
+                chapterTitle: payload.chapterTitle,
+                remainingCount: payload.snippet.remainingCount
             )
             cache.setObject(resolved, forKey: key)
             return resolved
@@ -118,7 +121,7 @@ final class SearchHitResolver {
         let normalized = stripped.convertToArabicDigits(isMultilingual: isMultilingual)
         let keywordsConverted = config.keywords.map { $0.convertToArabicDigits(isMultilingual: isMultilingual) }
 
-        let snippet: String = if mode == .near {
+        let snippet: SnippetResult = if mode == .near {
             normalized
                 .normalizeArabic()
                 .snippetNear(

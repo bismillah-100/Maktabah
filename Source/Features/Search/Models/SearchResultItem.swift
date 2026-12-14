@@ -5,6 +5,11 @@
 
 import Foundation
 
+struct SnippetResult: Sendable {
+    let text: String
+    let remainingCount: Int
+}
+
 struct SearchHit: Sendable, Identifiable, Hashable {
     let archive: String
     let tableName: String
