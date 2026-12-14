@@ -95,7 +95,7 @@ final class iOSBootstrapManager {
             WelcomeScreenManager.suppressForFreshInstall()
         }
 
-        DatabaseManager.shared.reloadConnectionAndLibrary()
+        BookMutationEngine.shared.switchLibraryFolder()
         isChecking = false
         isReady = true
 
@@ -139,7 +139,7 @@ final class iOSBootstrapManager {
                     }
 
                     // Berhasil - reload database
-                    DatabaseManager.shared.reloadConnectionAndLibrary()
+                    BookMutationEngine.shared.switchLibraryFolder()
                     showCoreUpdateAlert = false
                     availableCoreVersion = nil
                     isUpdating = false

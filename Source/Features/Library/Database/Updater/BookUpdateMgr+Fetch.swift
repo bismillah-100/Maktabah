@@ -7,7 +7,6 @@
 
 import Foundation
 import OSLog
-import SQLite3
 
 extension BookUpdateManager {
     // MARK: - Fetch Available Updates (untuk UI)
@@ -23,7 +22,9 @@ extension BookUpdateManager {
 
         Logger.library.debug("📋 [Fetch Updates] Found \(entries.count) entries in CSV")
 
-        let items = entries.map { createUpdateItem(from: $0) }
+        let versions = (try? CatalogSQLiteWriter.shared.fetchAllBookVersions()) ?? [:]
+        let booksById = LibraryDataManager.shared.booksById
+        let items = entries.map { createUpdateItem(from: $0, versions: versions, booksById: booksById) }
 
         let needsUpdateCount = items.reduce(into: 0) { count, item in
             if item.needsUpdate { count += 1 }
@@ -33,9 +34,21 @@ extension BookUpdateManager {
         return items
     }
 
-    private func createUpdateItem(from entry: BookIndexEntry) -> BookUpdateItem {
-        let bookName = LibraryDataManager.shared.getBook([entry.bkid]).first?.book ?? entry.bk
-        let versionState = (try? getBookVersionState(bookId: entry.bkid)) ?? .unknownVersion
+    private func createUpdateItem(
+        from entry: BookIndexEntry,
+        versions: [Int: Int64?],
+        booksById: [Int: BooksData]
+    ) -> BookUpdateItem {
+        let bookName = booksById[entry.bkid]?.book ?? entry.bk
+        let versionState: BookVersionState = if let versionEntry = versions[entry.bkid] {
+            if let version = versionEntry {
+                .version(version)
+            } else {
+                .unknownVersion
+            }
+        } else {
+            .notInLibrary
+        }
         let currentVersion = versionState.currentVersion
 
         let item = BookUpdateItem(
@@ -63,38 +76,6 @@ extension BookUpdateManager {
         }
 
         return item
-    }
-
-    private func getBookVersionState(bookId: Int) throws -> BookVersionState {
-        guard let mainPath = AppConfig.mainDatabasePath else {
-            return .unknownVersion
-        }
-        let db = try openDatabase(path: mainPath)
-        defer { sqlite3_close_v2(db) }
-
-        guard let versionColumn = resolveVersionColumn(in: db) else {
-            return .unknownVersion
-        }
-
-        let sql =
-            "SELECT `\(versionColumn)` FROM `0bok` WHERE `bkid` = ? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            return .unknownVersion
-        }
-        defer { sqlite3_finalize(stmt) }
-
-        sqlite3_bind_int64(stmt, 1, Int64(bookId))
-
-        guard sqlite3_step(stmt) == SQLITE_ROW else {
-            return .notInLibrary
-        }
-
-        if sqlite3_column_type(stmt, 0) == SQLITE_NULL {
-            return .unknownVersion
-        }
-
-        return .version(sqlite3_column_int64(stmt, 0))
     }
 
     // MARK: - Fetch data yang diperlukan dari internet.
@@ -137,7 +118,7 @@ extension BookUpdateManager {
         let dataRows = trimHeaderIfNeeded(rows, headerKey: "bkid")
 
         return dataRows.compactMap { columns in
-            guard columns.count >= 5 else { return nil }
+            guard columns.count >= 6 else { return nil }
             guard let bkid = Int(columns[0]) else { return nil }
             guard let cat = Int(columns[1]) else { return nil }
             guard let versionName = Int64(columns[2]) else { return nil }

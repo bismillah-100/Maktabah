@@ -517,7 +517,7 @@ extension BookIntegrateModalCenter {
     /// Memeriksa status integrasi bundle dan menampilkan modal konfirmasi & progress jika diperlukan.
     func ensureIntegrated(book: BooksData) async throws {
         guard AppConfig.isUsingBundleMode,
-              !BookArchiveIntegrator.shared.isBookIntegrated(book)
+              !IntegrationCache.shared.isBookIntegrated(book)
         else {
             return
         }
@@ -531,7 +531,7 @@ extension BookIntegrateModalCenter {
             }
         }
 
-        try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+        try await BookMutationEngine.shared.ensureBookIntegrated(
             book,
             onDownloadProgress: { [weak self] written, total in
                 let writtenStr = written.formattedByteCount

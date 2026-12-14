@@ -128,9 +128,9 @@ extension LibraryViewModel {
 
         for book in successfulDownloads {
             guard !Task.isCancelled else { break }
-            if !BookArchiveIntegrator.shared.isBookIntegrated(book) {
+            if !IntegrationCache.shared.isBookIntegrated(book) {
                 do {
-                    try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+                    try await BookMutationEngine.shared.ensureBookIntegrated(
                         book,
                         onIntegrating: {},
                         onProgress: { phase in

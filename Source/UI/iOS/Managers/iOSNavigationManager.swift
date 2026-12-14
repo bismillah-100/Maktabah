@@ -123,7 +123,7 @@ class iOSNavigationManager {
     private func handleBookIntegrationChanged(bookId: Int) {
         // If a book is no longer integrated, close its tab
         let tabsToClose = openTabs.filter { tab in
-            tab.book.id == bookId && !BookArchiveIntegrator.shared.isBookIntegrated(tab.book)
+            tab.book.id == bookId && !IntegrationCache.shared.isBookIntegrated(tab.book)
         }
 
         for tab in tabsToClose {
@@ -237,7 +237,7 @@ class iOSNavigationManager {
 
         Task { [weak self] in
             do {
-                try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+                try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
                     onDownloadProgress: { written, total in
                         let writtenStr = written.formattedByteCount
@@ -295,7 +295,7 @@ class iOSNavigationManager {
 
     private func openBookAsync(_ book: BooksData, options: OpenBookOptions) async {
         if AppConfig.isUsingBundleMode,
-           !BookArchiveIntegrator.shared.isBookIntegrated(book)
+           !IntegrationCache.shared.isBookIntegrated(book)
         {
             showBookIntegrationConfirmation(for: book, initialContentId: options.contentId)
             return

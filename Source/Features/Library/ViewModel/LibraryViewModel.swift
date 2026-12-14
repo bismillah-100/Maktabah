@@ -135,7 +135,7 @@ final class LibraryViewModel: ViewModelBase {
     // MARK: - Shared Helpers
 
     func isBookDownloaded(_ book: BooksData) -> Bool {
-        BookArchiveIntegrator.shared.isBookIntegrated(book)
+        IntegrationCache.shared.isBookIntegrated(book)
     }
 
     // MARK: - Data Preparation (Unified)
@@ -237,27 +237,6 @@ final class LibraryViewModel: ViewModelBase {
         #endif
     }
 
-    func importOfflineBook(from url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?) async {
-        let updateManager = BookUpdateManager.shared
-        do {
-            let result = try await updateManager.importOfflineUpdate(
-                from: url,
-                providedMetadata: metadata,
-                authorRow: authorRow
-            )
-            try await dataManager.processBookUpdates([result])
-            updateManager.integrateBooks(metadata: metadata)
-            await MainActor.run {
-                showImportSuccessAlert = true
-                showingImportSheet = false
-            }
-        } catch {
-            await MainActor.run {
-                importErrorMessage = error.localizedDescription
-            }
-        }
-    }
-
     func isNetworkFailure(_ error: Error) -> Bool {
         BookDownloadManager.isNetworkFailure(error)
     }
@@ -265,7 +244,7 @@ final class LibraryViewModel: ViewModelBase {
     // MARK: - Periodic Book Update Check
 
     func checkBookUpdatesPeriodically(force: Bool = false) {
-        dataManager.checkBookUpdatesPeriodically(
+        BookUpdateManager.shared.checkBookUpdatesPeriodically(
             force: force
         ) { [weak self] count in
             self?.availableUpdateCount = count

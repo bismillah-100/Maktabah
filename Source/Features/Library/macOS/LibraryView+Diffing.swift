@@ -261,7 +261,7 @@ extension LibraryViewManager {
             removeBookFromDisplayed(bookId: bookId)
             return
         }
-        if BookArchiveIntegrator.shared.isBookIntegrated(book) {
+        if IntegrationCache.shared.isBookIntegrated(book) {
             let query = viewModel.searchQuery.trimmingCharacters(in: .whitespaces)
             if !query.isEmpty {
                 let normalizedQuery = query.normalizeArabic()

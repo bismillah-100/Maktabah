@@ -9,13 +9,17 @@ import UniformTypeIdentifiers
 
 struct OfflineImportFormView: View {
     @State private var viewModel: BookImportViewModel
-    let onImport: (URL, BookMetadata, [String: any Sendable]?) async -> Void
+    let onImportCompleted: @MainActor (Result<BookMutationReceipt, Error>) -> Void
     @Environment(\.dismiss) var dismiss
     @Environment(\.openURL) var openURL
 
-    init(onImport: @escaping (URL, BookMetadata, [String: any Sendable]?) async -> Void) {
-        self.onImport = onImport
-        _viewModel = .init(wrappedValue: BookImportViewModel())
+    @MainActor
+    init(
+        onImportCompleted: @escaping @MainActor (Result<BookMutationReceipt, Error>) -> Void,
+        viewModel: BookImportViewModel? = nil
+    ) {
+        self.onImportCompleted = onImportCompleted
+        _viewModel = .init(wrappedValue: viewModel ?? BookImportViewModel())
     }
 
     var body: some View {
@@ -541,7 +545,8 @@ struct OfflineImportFormView: View {
                     if viewModel.importMode == 2 {
                         await viewModel.performChangeBookId()
                     } else {
-                        await viewModel.performImport(onImport: onImport)
+                        let result = await viewModel.performImport()
+                        onImportCompleted(result)
                     }
                 }
             } label: {

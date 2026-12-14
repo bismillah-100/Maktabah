@@ -61,19 +61,19 @@ final class AnnotationStore: Sendable {
 
     private let cache = Mutex(CacheState())
 
-    private init(repository: AnnotationRepository = .shared) {
+    init(repository: AnnotationRepository = .shared) {
         self.repository = repository
     }
 
     // MARK: - Setup & Lifecycle
 
-    func setup(at folderURL: URL?) throws {
+    func setup(at folderURL: URL?, notifyCloudKitReset: Bool = true) throws {
         let isNewDb = try repository.setupAnnotationsDatabase(at: folderURL)
 
         clearAllCaches()
         emit(.treeInvalidated)
 
-        if isNewDb {
+        if isNewDb, notifyCloudKitReset {
             CloudKitSyncManager.shared.resetChangeToken()
         }
 
@@ -270,6 +270,21 @@ final class AnnotationStore: Sendable {
 
         emit(.treeInvalidated)
         return updated
+    }
+
+    func migrateBookIdLocally(from oldId: Int, to newId: Int) throws -> AnnotationMigrationRollback {
+        let token = try repository.migrateBookIdLocally(from: oldId, to: newId)
+        clearAllCaches()
+        return token
+    }
+
+    func rollbackBookIdMigration(_ token: AnnotationMigrationRollback) throws {
+        try repository.rollbackBookIdMigration(token)
+        clearAllCaches()
+    }
+
+    func recordPostCommitPendingSync(for token: AnnotationMigrationRollback) {
+        repository.recordPostCommitPendingSync(for: token)
     }
 
     // MARK: - Tags

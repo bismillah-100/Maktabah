@@ -44,7 +44,7 @@ extension HistoryViewModel {
             historyOrder = Array(historyOrder.prefix(maxHistoryCount))
         }
 
-        HistoryDatabaseManager.shared.saveHistoryOrder(historyOrder)
+        HistoryDatabaseManager.shared.saveHistoryOrderAsync(historyOrder)
         saveAndSync(entry: &entry, reloadUI: true)
     }
 

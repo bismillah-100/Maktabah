@@ -228,7 +228,7 @@ final class BulkDownloadModalCenter {
         for book in successfulDownloads {
             guard !Task.isCancelled else { break }
 
-            if BookArchiveIntegrator.shared.isBookIntegrated(book) {
+            if IntegrationCache.shared.isBookIntegrated(book) {
                 vc.updateStatus(bookId: book.id, status: .done)
                 completedIntegrations += 1
                 vc.updateIntegrateProgress(
@@ -239,7 +239,7 @@ final class BulkDownloadModalCenter {
             }
 
             do {
-                try await BookArchiveIntegrator.shared.ensureBookIntegrated(
+                try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
                     onIntegrating: {
                         await MainActor.run {
