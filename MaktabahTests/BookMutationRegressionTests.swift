@@ -438,7 +438,7 @@ struct BookMutationRegressionTests {
         let book = BooksData(id: 88, book: "كتاب التتابع", archive: 1, muallif: 100)
 
         let integrateTask = Task {
-            try await engine.ensureBookIntegrated(book)
+            try await engine.ensureBookIntegrated(book, callbacks: .init())
         }
         let deleteTask = Task {
             try await Task.sleep(for: .milliseconds(5))
