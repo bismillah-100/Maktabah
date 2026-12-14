@@ -92,7 +92,7 @@ struct iOSBookInfoView: View {
     }
 
     private func loadBookInfo() {
-        let dm = LibraryDataManager.shared
+        let dm = LibraryCatalogStore.shared
         author = dm.getAuthor(book.muallif)
         fullBookInfo = dm.getBook([book.id]).first ?? book
 

@@ -107,7 +107,16 @@ class IbarotTextVC: NSViewController {
         viewModel.onError = { error in
             ReusableFunc.showAlert(title: "Error", message: error.localizedDescription, style: .critical)
         }
-
+        viewModel.onPresentationReset = { [weak self] kind in
+            guard let self else { return }
+            switch kind {
+            case .clearUI:
+                clearUI()
+            case .fullReset:
+                cleanUpState()
+                viewModel.tocViewModel.cleanUp()
+            }
+        }
     }
 
     private func bindTextViewAnnotationCallbacks() {
@@ -167,63 +176,6 @@ class IbarotTextVC: NSViewController {
         }
     }
 
-    private var observerTokens: [NotificationToken] = []
-
-    private func setupNotificationObservers() {
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .libraryFolderChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                cleanUpState()
-                viewModel.cleanUpState()
-                viewModel.tocViewModel.cleanUp()
-            }
-        }))
-
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .bookIntegrated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let bookId = notification.object as? Int else { return }
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                if viewModel.currentBook?.id == bookId {
-                    if !IntegrationCache.shared.isBookIntegrated(viewModel.currentBook!) {
-                        clearUI()
-                    }
-                }
-            }
-        }))
-
-        observerTokens.append(NotificationToken(token: NotificationCenter.default.addObserver(
-            forName: .bookIdMigrated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let userInfo = notification.userInfo,
-                  let oldId = userInfo["oldId"] as? Int,
-                  let newId = userInfo["newId"] as? Int
-            else { return }
-
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-
-                if viewModel.currentBook?.id == oldId {
-                    // ReaderViewModel handleBookIdMigrated will update its currentBook.
-                    // We just need to make sure IbarotTextVC doesn't crash or holds onto stale state.
-                    // Re-rendering or updating title can be triggered here if necessary.
-                    if let newBookData = LibraryDataManager.shared.booksById[newId] {
-                        viewModel.currentBook = newBookData
-                    }
-                }
-            }
-        }))
-    }
-
     private struct PendingSidebarRestoreState {
         let bookId: Int
         let expandedNodeIDs: [Int]
@@ -231,7 +183,6 @@ class IbarotTextVC: NSViewController {
     }
 
     private var pendingSidebarRestoreState: PendingSidebarRestoreState?
-
     // MARK: - State Accessors
 
     private var splitVC: SplitVC? {
@@ -523,7 +474,7 @@ extension IbarotTextVC {
     func openAnnotation(_ annotation: Annotation) async throws {
         let bkId = annotation.bkId
         let contentId = annotation.contentId
-        guard let book = LibraryDataManager.shared.getBook([bkId]).first else {
+        guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else {
             ReusableFunc.showAlert(
                 title: String(localized: .Library.bookNotFound(bkId)),
                 message: String(localized: .Library.bookMissingOnAnnotationClick)
@@ -634,7 +585,7 @@ extension IbarotTextVC: TarjamahBDelegate {
     }
 
     func didSelect(tarjamahB: TarjamahMen, query: String?) async {
-        guard let bookData = LibraryDataManager.shared.getBook([tarjamahB.bk]).first else { return }
+        guard let bookData = LibraryCatalogStore.shared.getBook([tarjamahB.bk]).first else { return }
 
         if viewModel.currentBook?.id != bookData.id {
             try? await displayBook(bookData)
@@ -702,7 +653,7 @@ extension IbarotTextVC: ReaderStateComponent {
         guard state.hasContent, let stateBook = state.currentBook
         else { clearUI(); return }
 
-        guard let book = LibraryDataManager.shared.booksById[stateBook.id] else {
+        guard let book = LibraryCatalogStore.shared.booksById[stateBook.id] else {
             cleanUpState()
             return
         }

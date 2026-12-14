@@ -128,7 +128,7 @@ struct iOSMainView: View {
             switch deepLink {
             case let .annotation(annId):
                 if let annotation = AnnotationStore.shared.loadAnnotationById(annId),
-                   let book = LibraryDataManager.shared.getBook([annotation.bkId]).first
+                   let book = LibraryCatalogStore.shared.getBook([annotation.bkId]).first
                 {
                     await MainActor.run {
                         bManager.openBook(
@@ -142,7 +142,7 @@ struct iOSMainView: View {
                 }
 
             case let .history(bkId, contentId):
-                if let book = LibraryDataManager.shared.getBook([bkId]).first {
+                if let book = LibraryCatalogStore.shared.getBook([bkId]).first {
                     await MainActor.run {
                         bManager.openBook(book, options: OpenBookOptions(contentId: contentId))
                     }

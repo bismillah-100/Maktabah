@@ -59,19 +59,19 @@ struct BookImportDependencies: Sendable {
             )
         },
         loadCatalogData: {
-            let categories = Array(LibraryDataManager.shared.categoryMap.values).sorted { $0.id < $1.id }
-            let authors = LibraryDataManager.shared.getAllAuthors().sorted { $0.id < $1.id }
-            let books = Array(LibraryDataManager.shared.booksById.values).sorted { $0.book < $1.book }
+            let categories = Array(LibraryCatalogStore.shared.categoryMap.values).sorted { $0.id < $1.id }
+            let authors = LibraryCatalogStore.shared.getAllAuthors().sorted { $0.id < $1.id }
+            let books = Array(LibraryCatalogStore.shared.booksById.values).sorted { $0.book < $1.book }
             return BookImportCatalogSnapshot(categories: categories, authors: authors, books: books)
         },
         loadAnnotationCount: { id in
             AnnotationStore.shared.loadAnnotations(bkId: id).count
         },
         isCoreBook: { id in
-            LibraryDataManager.isCoreBook(id: id)
+            CoreBookOriginClassifier.shared.isCoreBook(id: id)
         },
         isBookIdTaken: { id in
-            LibraryDataManager.shared.booksById[id] != nil
+            LibraryCatalogStore.shared.booksById[id] != nil
         }
     )
 }

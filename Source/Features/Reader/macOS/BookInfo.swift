@@ -51,7 +51,7 @@ class BookInfo: NSViewController {
     }
 
     func displayAuthor(_ id: Int) {
-        guard let author = LibraryDataManager.shared.getAuthor(id) else {
+        guard let author = LibraryCatalogStore.shared.getAuthor(id) else {
             return
         }
 

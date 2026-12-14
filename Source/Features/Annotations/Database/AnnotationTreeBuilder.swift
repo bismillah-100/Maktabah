@@ -5,6 +5,7 @@
 
 import Combine
 import Foundation
+import Synchronization
 
 final class AnnotationTreeBuilder: @unchecked Sendable {
     static let shared = AnnotationTreeBuilder()
@@ -27,6 +28,9 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
 
     private var cancellables = Set<AnyCancellable>()
     private var hideMissingObservation: NSKeyValueObservation?
+    private let lifecycleSubscription = Mutex<LifecycleSubscription?>(nil)
+    private var rebuildWorkItem: DispatchWorkItem?
+    private var annotatedBookIds: Set<Int> = []
 
     private init() {
         treeQueue.setSpecific(key: treeQueueKey, value: ())
@@ -39,6 +43,23 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
 
         hideMissingObservation = UserDefaults.standard.observe(\.hideMissingBookAnnotations, options: [.new]) { [weak self] _, _ in
             self?.buildAnnotationTree()
+        }
+
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                let sub = BookLifecycleBus.shared.subscribe(phase: .domainState) { [weak self] event in
+                    self?.handleBookLifecycleEvent(event)
+                }
+                lifecycleSubscription.withLock { $0 = sub }
+            }
+        } else {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let sub = BookLifecycleBus.shared.subscribe(phase: .domainState) { [weak self] event in
+                    self?.handleBookLifecycleEvent(event)
+                }
+                lifecycleSubscription.withLock { $0 = sub }
+            }
         }
 
         buildAnnotationTree()
@@ -64,8 +85,55 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
     func buildAnnotationTree() {
         treeQueue.async { [weak self] in
             guard let self else { return }
+            rebuildWorkItem?.cancel()
+            rebuildWorkItem = nil
             rebuildTree()
             diffPublisher.send(nil)
+        }
+    }
+
+    private func scheduleBuildAnnotationTreeLocked() {
+        rebuildWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            rebuildTree()
+            diffPublisher.send(nil)
+        }
+        rebuildWorkItem = item
+        treeQueue.asyncAfter(deadline: .now() + 0.25, execute: item)
+    }
+
+    private func handleBookLifecycleEvent(_ event: BookLifecycleEvent) {
+        switch event {
+        case let .integrated(_, _, insertedByCategory):
+            guard !insertedByCategory.isEmpty else { return }
+            treeQueue.async { [weak self] in
+                self?.scheduleBuildAnnotationTreeLocked()
+            }
+
+        case let .updated(bookIds, _, _):
+            treeQueue.async { [weak self] in
+                guard let self, rootNode == nil || !annotatedBookIds.isDisjoint(with: bookIds) else { return }
+                scheduleBuildAnnotationTreeLocked()
+            }
+
+        case let .deleted(_, _, removedFromCatalog):
+            guard !removedFromCatalog.isEmpty else { return }
+            treeQueue.async { [weak self] in
+                guard let self, rootNode == nil || !annotatedBookIds.isDisjoint(with: removedFromCatalog) else { return }
+                scheduleBuildAnnotationTreeLocked()
+            }
+
+        case let .idChanged(oldId, newId, _, _):
+            treeQueue.async { [weak self] in
+                guard let self, rootNode == nil || annotatedBookIds.contains(oldId) || annotatedBookIds.contains(newId) else { return }
+                scheduleBuildAnnotationTreeLocked()
+            }
+
+        case .libraryFolderChanged, .bundledDataCleaned:
+            treeQueue.async { [weak self] in
+                self?.scheduleBuildAnnotationTreeLocked()
+            }
         }
     }
 
@@ -146,7 +214,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         }
 
         if UserDefaults.standard.hideMissingBookAnnotations,
-           LibraryDataManager.shared.getBook([annotation.bkId]).isEmpty
+           LibraryCatalogStore.shared.getBook([annotation.bkId]).isEmpty
         {
             return
         }
@@ -229,7 +297,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         }
 
         if UserDefaults.standard.hideMissingBookAnnotations,
-           LibraryDataManager.shared.getBook([annotation.bkId]).isEmpty
+           LibraryCatalogStore.shared.getBook([annotation.bkId]).isEmpty
         {
             return
         }
@@ -276,7 +344,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effectiveAnnotations = annotations
         if UserDefaults.standard.hideMissingBookAnnotations, !annotations.isEmpty {
             let uniqueBkIds = Array(Set(annotations.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effectiveAnnotations = annotations.filter { existingBkIds.contains($0.bkId) }
             let validIds = Set(effectiveAnnotations.compactMap(\.id))
             effectiveIds = ids.filter { validIds.contains($0) }
@@ -406,7 +474,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effectiveAnnotations = annotations
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(effectiveAnnotations.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effectiveAnnotations = effectiveAnnotations.filter { existingBkIds.contains($0.bkId) }
         }
         guard !effectiveAnnotations.isEmpty else { return }
@@ -490,7 +558,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
         var effective = annotations
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(effective.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             effective = effective.filter { existingBkIds.contains($0.bkId) }
         }
 
@@ -579,16 +647,17 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
     private func rebuildTree() {
         let root = AnnotationNode(title: "All Annotations", kind: .root)
         var anns = AnnotationStore.shared.loadAnnotations()
+        annotatedBookIds = Set(anns.map(\.bkId))
 
         if UserDefaults.standard.hideMissingBookAnnotations {
             let uniqueBkIds = Array(Set(anns.map(\.bkId)))
-            let existingBkIds = Set(LibraryDataManager.shared.getBook(uniqueBkIds).map(\.id))
+            let existingBkIds = Set(LibraryCatalogStore.shared.getBook(uniqueBkIds).map(\.id))
             anns = anns.filter { existingBkIds.contains($0.bkId) }
         }
 
         var bookTitles: [Int: String] = [:]
         let uniqueBkIds = Array(Set(anns.map(\.bkId)))
-        for book in LibraryDataManager.shared.getBook(uniqueBkIds) {
+        for book in LibraryCatalogStore.shared.getBook(uniqueBkIds) {
             bookTitles[book.id] = book.book
         }
 
@@ -784,7 +853,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
     // MARK: - Book Mode Helpers
 
     private func resolveBookTitle(for bkId: Int) -> String? {
-        LibraryDataManager.shared.getBook([bkId]).first?.book
+        LibraryCatalogStore.shared.getBook([bkId]).first?.book
     }
 
     private func findOrCreateBookNode(for bkId: Int, in root: AnnotationNode) -> AnnotationNode {
@@ -799,7 +868,7 @@ final class AnnotationTreeBuilder: @unchecked Sendable {
             return existing
         }
 
-        guard let book = LibraryDataManager.shared.getBook([bkId]).first else {
+        guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else {
             let fallbackTitle = "Unknown Book (\(bkId))"
             let fallbackNode = AnnotationNode(
                 title: fallbackTitle,

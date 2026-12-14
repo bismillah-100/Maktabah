@@ -29,6 +29,6 @@ extension BookUpdateManager {
         }
 
         let muallif = try CatalogSQLiteWriter.shared.upsertAuthor(row)
-        LibraryDataManager.shared.updateAuthorInCache(id: authId, muallif: muallif)
+        LibraryCatalogStore.shared.updateAuthorInCache(id: authId, muallif: muallif)
     }
 }
