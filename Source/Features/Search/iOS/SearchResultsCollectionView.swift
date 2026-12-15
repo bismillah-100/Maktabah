@@ -12,6 +12,7 @@ struct SearchResultsCollectionView: UIViewControllerRepresentable {
     let results: [SearchResultItem]
     let configuration: SearchResultsViewController.Configuration
     let onSelect: (SearchResultItem) -> Void
+    var onDelete: ((SearchResultItem) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> SearchResultsViewController {
         SearchResultsViewController()
@@ -19,6 +20,7 @@ struct SearchResultsCollectionView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ vc: SearchResultsViewController, context: Context) {
         vc.onSelect = onSelect
+        vc.onDelete = onDelete
         vc.update(results: results, configuration: configuration)
     }
 }
@@ -36,6 +38,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
     typealias ItemID = String
 
     var onSelect: ((SearchResultItem) -> Void)?
+    var onDelete: ((SearchResultItem) -> Void)?
 
     private var configuration = Configuration()
     private var currentResults: [SearchResultItem] = []
@@ -180,6 +183,24 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
             list.showsSeparators = true
             list.backgroundColor = self?.uiThemeBackground()
             list.headerMode = self?.configuration.groupsByBook == true ? .supplementary : .none
+            list.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+                guard let self,
+                      let onDelete,
+                      let itemID = dataSource?.itemIdentifier(for: indexPath),
+                      let item = itemsByID[itemID]
+                else { return nil }
+    
+                let deleteAction = UIContextualAction(
+                    style: .destructive,
+                    title: String(localized: "Delete")
+                ) { _, _, completion in
+                    onDelete(item)
+                    completion(true)
+                }
+                deleteAction.image = UIImage(systemName: "trash")
+    
+                return UISwipeActionsConfiguration(actions: [deleteAction])
+            }
             return .list(using: list, layoutEnvironment: environment)
         }
     }

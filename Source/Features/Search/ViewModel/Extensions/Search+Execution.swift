@@ -115,6 +115,11 @@ extension SearchViewModel {
         #endif
     }
 
+    func removeResults(withIds ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        results.removeAll { ids.contains($0.id) }
+    }
+
     func sortResults(by key: SearchSortKey, ascending: Bool) {
         SearchResultsSorter.sort(&results, by: key, ascending: ascending)
     }
