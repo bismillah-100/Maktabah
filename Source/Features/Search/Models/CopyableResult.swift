@@ -39,18 +39,51 @@ extension CopyableResult {
     }
 }
 
+extension SearchResultItem {
+    @MainActor
+    func resolvedForCopy() -> SearchResultItem {
+        guard let cachedHit = SearchHitResolver.shared.cachedHit(for: self) else {
+            return self
+        }
+
+        return SearchResultItem(
+            archive: archive,
+            tableName: tableName,
+            bookId: bookId,
+            bookTitle: bookTitle,
+            page: page,
+            part: part,
+            chapterTitle: chapterTitle ?? cachedHit.chapterTitle,
+            attributedText: hasResolvedSnippet ? attributedText : cachedHit.snippet
+        )
+    }
+}
+
+private func writeToClipboard(_ text: String) {
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.setString(text, forType: .string)
+}
+
+extension CopyableResult {
+    func copyToClipboard() {
+        writeToClipboard(formatForClipboard())
+    }
+}
+
+extension Sequence where Element: CopyableResult {
+    func copyToClipboard() {
+        let text = map { $0.formatForClipboard() }.joined()
+        guard !text.isEmpty else { return }
+        writeToClipboard(text)
+    }
+}
+
 #if os(macOS)
 extension Array where Element: CopyableResult {
     func copyToClipboard(at rows: IndexSet) {
-        var dataToCopy = ""
-
-        for row in rows where indices.contains(row) {
-            dataToCopy += self[row].formatForClipboard()
-        }
-
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(dataToCopy, forType: .string)
+        rows.compactMap { indices.contains($0) ? self[$0] : nil }
+            .copyToClipboard()
     }
 }
 
