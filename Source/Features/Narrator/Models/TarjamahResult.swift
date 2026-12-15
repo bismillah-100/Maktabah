@@ -15,6 +15,7 @@ struct TarjamahResult: Codable, CopyableResult {
     let tarjamah: TarjamahMen
     let content: String // Konten dari tabel b{bkid}
     let attributedText: NSAttributedString
+    var chapterTitle: String? = nil
 
     var bookTitle: String {
         tarjamah.bookTitle ?? ""

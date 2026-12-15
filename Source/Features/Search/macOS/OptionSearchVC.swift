@@ -703,22 +703,20 @@ class OptionSearchVC: NSViewController {
 
         let itemsToCopy: [SearchResultItem] = targetRows.compactMap { rowIndex in
             guard let item = tableModel.resultItem(at: rowIndex) else { return nil }
-            if item.hasResolvedSnippet {
+            guard let cachedHit = SearchHitResolver.shared.cachedHit(for: item) else {
                 return item
             }
-            if let cachedSnippet = SearchHitResolver.shared.cachedSnippet(for: item) {
-                return SearchResultItem(
-                    archive: item.archive,
-                    tableName: item.tableName,
-                    bookId: item.bookId,
-                    bookTitle: item.bookTitle,
-                    page: item.page,
-                    part: item.part,
-                    chapterTitle: item.chapterTitle,
-                    attributedText: cachedSnippet
-                )
-            }
-            return item
+
+            return SearchResultItem(
+                archive: item.archive,
+                tableName: item.tableName,
+                bookId: item.bookId,
+                bookTitle: item.bookTitle,
+                page: item.page,
+                part: item.part,
+                chapterTitle: item.chapterTitle ?? cachedHit.chapterTitle,
+                attributedText: item.hasResolvedSnippet ? item.attributedText : cachedHit.snippet
+            )
         }
 
         guard !itemsToCopy.isEmpty else {
