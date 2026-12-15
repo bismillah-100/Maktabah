@@ -13,6 +13,7 @@ struct SearchResultsCollectionView: UIViewControllerRepresentable {
     let configuration: SearchResultsViewController.Configuration
     let onSelect: (SearchResultItem) -> Void
     var onDelete: ((SearchResultItem) -> Void)? = nil
+    var onCopy: ((SearchResultItem) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> SearchResultsViewController {
         SearchResultsViewController()
@@ -21,6 +22,7 @@ struct SearchResultsCollectionView: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: SearchResultsViewController, context: Context) {
         vc.onSelect = onSelect
         vc.onDelete = onDelete
+        vc.onCopy = onCopy
         vc.update(results: results, configuration: configuration)
     }
 }
@@ -39,6 +41,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
 
     var onSelect: ((SearchResultItem) -> Void)?
     var onDelete: ((SearchResultItem) -> Void)?
+    var onCopy: ((SearchResultItem) -> Void)?
 
     private var configuration = Configuration()
     private var currentResults: [SearchResultItem] = []
@@ -183,26 +186,58 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
             list.showsSeparators = true
             list.backgroundColor = self?.uiThemeBackground()
             list.headerMode = self?.configuration.groupsByBook == true ? .supplementary : .none
-            list.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
-                guard let self,
-                      let onDelete,
-                      let itemID = dataSource?.itemIdentifier(for: indexPath),
-                      let item = itemsByID[itemID]
-                else { return nil }
-    
-                let deleteAction = UIContextualAction(
-                    style: .destructive,
-                    title: String(localized: "Delete")
-                ) { _, _, completion in
-                    onDelete(item)
-                    completion(true)
+            list.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+                self?.makeSwipeConfiguration(
+                    at: indexPath,
+                    style: .normal,
+                    title: String(localized: "Copy"),
+                    systemImage: "doc.on.doc",
+                    backgroundColor: .header
+                ) { item in
+                    let resolved = item.resolvedForCopy()
+                    resolved.copyToClipboard()
+                    self?.onCopy?(resolved)
                 }
-                deleteAction.image = UIImage(systemName: "trash")
-    
-                return UISwipeActionsConfiguration(actions: [deleteAction])
+            }
+            list.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+                guard let self, let onDelete else { return nil }
+                return makeSwipeConfiguration(
+                    at: indexPath,
+                    style: .destructive,
+                    title: String(localized: "Delete"),
+                    systemImage: "trash",
+                    handler: onDelete
+                )
             }
             return .list(using: list, layoutEnvironment: environment)
         }
+    }
+
+    private func item(at indexPath: IndexPath) -> SearchResultItem? {
+        guard let itemID = dataSource?.itemIdentifier(for: indexPath) else { return nil }
+        return itemsByID[itemID]
+    }
+
+    private func makeSwipeConfiguration(
+        at indexPath: IndexPath,
+        style: UIContextualAction.Style,
+        title: String,
+        systemImage: String,
+        backgroundColor: UIColor? = nil,
+        handler: @escaping (SearchResultItem) -> Void
+    ) -> UISwipeActionsConfiguration? {
+        guard let item = item(at: indexPath) else { return nil }
+
+        let action = UIContextualAction(style: style, title: title) { _, _, completion in
+            handler(item)
+            completion(true)
+        }
+        action.image = UIImage(systemName: systemImage)
+        if let backgroundColor {
+            action.backgroundColor = backgroundColor
+        }
+
+        return UISwipeActionsConfiguration(actions: [action])
     }
 
     // MARK: Data Source
@@ -352,7 +387,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        if let itemID = dataSource.itemIdentifier(for: indexPath), let item = itemsByID[itemID] {
+        if let item = item(at: indexPath) {
             onSelect?(item)
         }
     }
