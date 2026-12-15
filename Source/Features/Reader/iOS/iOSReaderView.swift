@@ -207,9 +207,7 @@ private struct _ReaderTextContentView: View {
             onNavigateNext: { viewModel.goToNextPage() },
             onNavigatePrev: { viewModel.goToPrevPage() }
         )
-        .background(textViewState.backgroundColor.color)
         .ignoresSafeArea(edges: .vertical)
-        .legacyVisibleToolbarBackgrounds()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -234,16 +232,6 @@ extension _ReaderTextContentView: @MainActor Equatable {
 }
 
 private extension View {
-    @ViewBuilder
-    func legacyVisibleToolbarBackgrounds() -> some View {
-        if #unavailable(iOS 26) {
-            toolbarBackground(.visible, for: .navigationBar)
-                .toolbarBackground(.visible, for: .bottomBar)
-        } else {
-            self
-        }
-    }
-
     @ViewBuilder
     func `if`(_ condition: Bool, transform: (Self) -> some View) -> some View {
         if condition {
