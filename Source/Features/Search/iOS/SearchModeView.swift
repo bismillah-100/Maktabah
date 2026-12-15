@@ -15,98 +15,103 @@ struct SearchModeView: View {
 
     var body: some View {
         @Bindable var viewModel = navigationManager.searchViewModel
-        filterAndInputView(viewModel: viewModel)
-            .overlay {
-                if !viewModel.results.isEmpty {
-                    searchResultsView(viewModel: viewModel)
-                        .transition(.move(edge: .bottom))
-                }
-            }
-            .safeAreaInset(edge: .bottom, content: {
-                SearchProgressView(viewModel: viewModel)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .bottom).combined(with: .opacity),
-                        removal: .move(edge: .bottom).combined(with: .opacity)
-                    ))
-            })
-            .navigationBarTitleDisplayMode(viewModel.results.isEmpty ? .automatic : .inline)
-            .toolbar {
-                SearchToolbar(
-                    viewModel: viewModel,
-                    onLeadingAction: {
-                        viewModel.clearResults()
-                        viewModel.query = ""
-                        kitabFilter = ""
-                        sortKey = .bookTitle
-                        sortAscending = true
-                        isSearchFieldFocused = false
-                    },
-                    showSortMenu: true,
-                    showSaveMenu: true,
-                    sortKey: sortKey,
-                    sortAscending: sortAscending,
-                    onSortChange: { key, ascending in
-                        sortKey = key
-                        sortAscending = ascending
-                        viewModel.sortResults(by: key, ascending: ascending)
-                    },
-                    onSaveResults: { showingSaveResults = true },
-                    onSavedResults: { showingSavedResults = true }
-                )
-            }
-            .sheet(isPresented: $showingSaveResults) {
-                iOSResultWriterView(
-                    results: viewModel.results,
-                    query: viewModel.query,
-                    searchMode: viewModel.searchMode,
-                    searchViewModel: viewModel
-                )
-            }
-            .sheet(isPresented: $showingSavedResults) {
-                iOSSavedResultsView()
-            }
-            .onChange(of: showingSavedResults) { _, isPresented in
-                if !isPresented {
-                    kitabFilter = ""
-                }
-            }
-            .animation(.easeInOut(duration: 0.5), value: viewModel.results.isEmpty)
-            .animation(.interpolatingSpring(stiffness: 300, damping: 20),
-                       value: viewModel.isSearching)
-            .onAppear {
-                ftsManager.checkNeedsMigration()
-            }
-            .onChange(of: viewModel.isSearching) { _, isSearching in
-                if isSearching {
-                    kitabFilter = ""
-                } else if sortKey != .bookTitle || !sortAscending {
-                    viewModel.sortResults(by: sortKey, ascending: sortAscending)
-                }
-            }
-            .overlay {
-                if showFtsMigrationOverlay {
-                    Color.appBackground
-                        .ignoresSafeArea()
-                        .onTapGesture {
-                            // blocking tap, do nothing or dismiss if not migrating?
-                            // let's do nothing to force user to use Cancel button
-                        }
-                        .zIndex(10)
+        ZStack {
+            filterAndInputView(viewModel: viewModel)
+                .opacity(1)
+                .allowsHitTesting(viewModel.results.isEmpty)
+                .accessibilityHidden(!viewModel.results.isEmpty)
 
-                    FtsMigrationProgressView(
-                        onCancel: {
-                            showFtsMigrationOverlay = false
-                        },
-                        onUpdate: {
-                            try await ftsManager.performMigration()
-                            await MainActor.run { showFtsMigrationOverlay = false }
-                        }
-                    )
-                    .zIndex(11)
-                    .transition(AnyTransition.opacity.combined(with: .scale))
-                }
+            if !viewModel.results.isEmpty {
+                searchResultsView(viewModel: viewModel)
+                    .transition(.move(edge: .bottom))
+                    .zIndex(1)
             }
-            .animation(.easeInOut, value: showFtsMigrationOverlay)
+        }
+        .safeAreaInset(edge: .bottom, content: {
+            SearchProgressView(viewModel: viewModel)
+                .transition(.asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                    removal: .move(edge: .bottom).combined(with: .opacity)
+                ))
+        })
+        .navigationBarTitleDisplayMode(viewModel.results.isEmpty ? .automatic : .inline)
+        .toolbar {
+            SearchToolbar(
+                viewModel: viewModel,
+                onLeadingAction: {
+                    viewModel.clearResults()
+                    viewModel.query = ""
+                    kitabFilter = ""
+                    sortKey = .bookTitle
+                    sortAscending = true
+                    isSearchFieldFocused = false
+                },
+                showSortMenu: true,
+                showSaveMenu: true,
+                sortKey: sortKey,
+                sortAscending: sortAscending,
+                onSortChange: { key, ascending in
+                    sortKey = key
+                    sortAscending = ascending
+                    viewModel.sortResults(by: key, ascending: ascending)
+                },
+                onSaveResults: { showingSaveResults = true },
+                onSavedResults: { showingSavedResults = true }
+            )
+        }
+        .sheet(isPresented: $showingSaveResults) {
+            iOSResultWriterView(
+                results: viewModel.results,
+                query: viewModel.query,
+                searchMode: viewModel.searchMode,
+                searchViewModel: viewModel
+            )
+        }
+        .sheet(isPresented: $showingSavedResults) {
+            iOSSavedResultsView()
+        }
+        .onChange(of: showingSavedResults) { _, isPresented in
+            if !isPresented {
+                kitabFilter = ""
+            }
+        }
+        .animation(.easeInOut(duration: 0.5), value: viewModel.results.isEmpty)
+        .animation(.interpolatingSpring(stiffness: 300, damping: 20),
+                   value: viewModel.isSearching)
+        .onAppear {
+            ftsManager.checkNeedsMigration()
+        }
+        .onChange(of: viewModel.isSearching) { _, isSearching in
+            if isSearching {
+                kitabFilter = ""
+            } else if sortKey != .bookTitle || !sortAscending {
+                viewModel.sortResults(by: sortKey, ascending: sortAscending)
+            }
+        }
+        .overlay {
+            if showFtsMigrationOverlay {
+                Color.appBackground
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        // blocking tap, do nothing or dismiss if not migrating?
+                        // let's do nothing to force user to use Cancel button
+                    }
+                    .zIndex(10)
+
+                FtsMigrationProgressView(
+                    onCancel: {
+                        showFtsMigrationOverlay = false
+                    },
+                    onUpdate: {
+                        try await ftsManager.performMigration()
+                        await MainActor.run { showFtsMigrationOverlay = false }
+                    }
+                )
+                .zIndex(11)
+                .transition(AnyTransition.opacity.combined(with: .scale))
+            }
+        }
+        .animation(.easeInOut, value: showFtsMigrationOverlay)
     }
 
     // MARK: - Sub-views

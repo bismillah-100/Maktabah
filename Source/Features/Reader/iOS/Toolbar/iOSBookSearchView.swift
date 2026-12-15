@@ -19,19 +19,16 @@ struct iOSBookSearchView: View {
 
     var body: some View {
         NavigationStack {
-            ThemeVStack {
-                // Results List
-                SearchResultsListView(
-                    results: viewModel.results,
-                    showsBookTitle: false,
-                    query: viewModel.activeQuery,
-                    mode: viewModel.activeSearchMode,
-                    nearDistance: viewModel.activeNearDistance
-                ) { item in
-                    onSelect(item.bookId, viewModel.activeQuery)
-                } onDelete: { item in
-                    viewModel.removeResults(withIds: [item.id])
-                }
+            SearchResultsListView(
+                results: viewModel.results,
+                showsBookTitle: false,
+                query: viewModel.activeQuery,
+                mode: viewModel.activeSearchMode,
+                nearDistance: viewModel.activeNearDistance
+            ) { item in
+                onSelect(item.bookId, viewModel.activeQuery)
+            } onDelete: { item in
+                viewModel.removeResults(withIds: [item.id])
             }
             .navigationTitle(book.book)
             .navigationBarTitleDisplayMode(.inline)
@@ -62,14 +59,14 @@ struct iOSBookSearchView: View {
                     isVisible: .constant(nil)
                 )
             }
-        }
-        .searchable(
-            text: $viewModel.query,
-            placement: .toolbar,
-            prompt: "Search"
-        )
-        .onSubmit(of: .search) {
-            Task { await viewModel.startSearch() }
+            .searchable(
+                text: $viewModel.query,
+                placement: .toolbar,
+                prompt: "Search"
+            )
+            .onSubmit(of: .search) {
+                Task { await viewModel.startSearch() }
+            }
         }
         .overlay {
             if showFtsMigrationOverlay {
