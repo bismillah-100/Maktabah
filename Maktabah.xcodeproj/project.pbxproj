@@ -67,6 +67,7 @@
 		4B3202722EDB5E3D003B95D1 /* Navigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3202712EDB5E3D003B95D1 /* Navigation.swift */; };
 		4B3252CF2F7E0A8300521AF9 /* BundledArabicTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3252CE2F7E0A8300521AF9 /* BundledArabicTextField.swift */; };
 		4B3252D02F7E0A8300521AF9 /* BundledArabicButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3252CD2F7E0A8300521AF9 /* BundledArabicButton.swift */; };
+		4B3B7AA130CA333D0067421A /* SearchResultsCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3B7AA030CA333D0067421A /* SearchResultsCollectionView.swift */; };
 		4B3B966D2F35A74400B57E1D /* BookUpdateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3B966C2F35A74400B57E1D /* BookUpdateManager.swift */; };
 		4B47F3992EE9A36D009A399F /* RowiProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B47F3982EE9A36D009A399F /* RowiProtocols.swift */; };
 		4B4846262EF06F3800EAA36C /* AnnotationsVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B4846242EF06F3800EAA36C /* AnnotationsVC.swift */; };
@@ -1045,6 +1046,7 @@
 		4B3202712EDB5E3D003B95D1 /* Navigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation.swift; sourceTree = "<group>"; };
 		4B3252CD2F7E0A8300521AF9 /* BundledArabicButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledArabicButton.swift; sourceTree = "<group>"; };
 		4B3252CE2F7E0A8300521AF9 /* BundledArabicTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledArabicTextField.swift; sourceTree = "<group>"; };
+		4B3B7AA030CA333D0067421A /* SearchResultsCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResultsCollectionView.swift; sourceTree = "<group>"; };
 		4B3B966C2F35A74400B57E1D /* BookUpdateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookUpdateManager.swift; sourceTree = "<group>"; };
 		4B47F3982EE9A36D009A399F /* RowiProtocols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowiProtocols.swift; sourceTree = "<group>"; };
 		4B4846242EF06F3800EAA36C /* AnnotationsVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationsVC.swift; sourceTree = "<group>"; };
@@ -2447,6 +2449,7 @@
 		FE5000080000000000000008 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				4B3B7AA030CA333D0067421A /* SearchResultsCollectionView.swift */,
 				F36382652FA761070006636C /* iOSSearchFilterViewController.swift */,
 				F374C00B2FDD69A2009D6807 /* SearchComponents.swift */,
 				F305777B2FA463B1005732C6 /* SearchModeView.swift */,
@@ -3670,6 +3673,7 @@
 				F3DD69E32FA4F76100BFEA0F /* ProgressBooksDownload.swift in Sources */,
 				F30577932FA4982A005732C6 /* TextViewState.swift in Sources */,
 				F36382642FA760FF0006636C /* iOSHierarchicalCollectionViewController.swift in Sources */,
+				4B3B7AA130CA333D0067421A /* SearchResultsCollectionView.swift in Sources */,
 				F34047CE303680D0003B4B57 /* DonationSheetView.swift in Sources */,
 				F30576E52FA46222005732C6 /* AppConfig.swift in Sources */,
 				F3A000042FA46222005732C6 /* AppLogger.swift in Sources */,
