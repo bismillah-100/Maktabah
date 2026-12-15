@@ -8,12 +8,14 @@
 import SwiftUI
 
 // MARK: - SwiftUI bridge
+
 struct SearchResultsCollectionView: UIViewControllerRepresentable {
     let results: [SearchResultItem]
     let configuration: SearchResultsViewController.Configuration
+    var safeAreaInsets: EdgeInsets = .init()
     let onSelect: (SearchResultItem) -> Void
-    var onDelete: ((SearchResultItem) -> Void)? = nil
-    var onCopy: ((SearchResultItem) -> Void)? = nil
+    var onDelete: ((SearchResultItem) -> Void)?
+    var onCopy: ((SearchResultItem) -> Void)?
 
     func makeUIViewController(context: Context) -> SearchResultsViewController {
         SearchResultsViewController()
@@ -23,12 +25,24 @@ struct SearchResultsCollectionView: UIViewControllerRepresentable {
         vc.onSelect = onSelect
         vc.onDelete = onDelete
         vc.onCopy = onCopy
+        vc.updateExternalSafeAreaInsets(
+            UIEdgeInsets(
+                top: safeAreaInsets.top,
+                left: 0,
+                bottom: safeAreaInsets.bottom,
+                right: 0
+            )
+        )
         vc.update(results: results, configuration: configuration)
     }
 }
 
 // MARK: - View controller
+
 final class SearchResultsViewController: UICollectionViewController, UICollectionViewDataSourcePrefetching {
+    private var externalSafeAreaInsets: UIEdgeInsets = .zero
+    private var isApplyingSafeAreaInsets = false
+
     struct Configuration: Equatable {
         var groupsByBook = true
         var keywords: [String] = []
@@ -58,7 +72,9 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
+    required init?(coder: NSCoder) {
+        fatalError()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -66,7 +82,65 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
         collectionView.backgroundColor = uiThemeBackground()
         collectionView.contentInsetAdjustmentBehavior = .automatic
         collectionView.prefetchDataSource = self
+        collectionView.semanticContentAttribute = .forceRightToLeft
         configureDataSource()
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        syncContentScrollViewRegistration(active: parent != nil)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        syncContentScrollViewRegistration(active: true)
+        applyMissingSafeAreaInsetsIfNeeded()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        syncContentScrollViewRegistration(active: false)
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        applyMissingSafeAreaInsetsIfNeeded()
+    }
+
+    func updateExternalSafeAreaInsets(_ insets: UIEdgeInsets) {
+        guard externalSafeAreaInsets != insets else { return }
+        externalSafeAreaInsets = insets
+        applyMissingSafeAreaInsetsIfNeeded()
+    }
+
+    private func applyMissingSafeAreaInsetsIfNeeded() {
+        guard !isApplyingSafeAreaInsets, view.window != nil else { return }
+        isApplyingSafeAreaInsets = true
+        defer { isApplyingSafeAreaInsets = false }
+
+        let baseTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
+        let baseBottom = view.safeAreaInsets.bottom - additionalSafeAreaInsets.bottom
+        let needed = UIEdgeInsets(
+            top: max(0, externalSafeAreaInsets.top - baseTop),
+            left: 0,
+            bottom: max(0, externalSafeAreaInsets.bottom - baseBottom),
+            right: 0
+        )
+        if additionalSafeAreaInsets != needed {
+            additionalSafeAreaInsets = needed
+        }
+    }
+
+    private func syncContentScrollViewRegistration(active: Bool) {
+        guard let host = navigationController?.topViewController ?? parent,
+              host !== self
+        else { return }
+
+        if active {
+            host.setContentScrollView(collectionView, for: [.top, .bottom])
+        } else if host.contentScrollView(for: .top) === collectionView {
+            host.setContentScrollView(nil, for: [.top, .bottom])
+        }
     }
 
     private func uiThemeBackground() -> UIColor {
@@ -273,14 +347,21 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
             else { return }
             let title = sectionTitles[sectionID] ?? ""
 
-            header.contentConfiguration = UIHostingConfiguration {
-                Text(title)
-                    .font(ReaderViewModel.kfgqpcTitle)
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .environment(\.layoutDirection, .rightToLeft)
+            var content = header.defaultContentConfiguration()
+            content.text = title
+            content.textProperties.font = .init(name: ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 18) ??
+                .preferredFont(forTextStyle: .body)
+            content.textProperties.color = .label
+            content.textProperties.alignment = .natural
+
+            if #unavailable(iOS 26) {
+                var bg = UIBackgroundConfiguration.listHeader()
+                bg.backgroundColor = .appBackground
+                header.backgroundConfiguration = bg
             }
-            .background(rowBg)
+
+            header.semanticContentAttribute = .forceRightToLeft
+            header.contentConfiguration = content
         }
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
@@ -378,7 +459,9 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
     }
 
     private func cancelAllPrefetches() {
-        for task in prefetchTasks.values { task.cancel() }
+        for task in prefetchTasks.values {
+            task.cancel()
+        }
         prefetchTasks.removeAll(keepingCapacity: true)
         pendingReconfigureIDs.removeAll(keepingCapacity: true)
     }
