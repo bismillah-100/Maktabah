@@ -15,6 +15,7 @@ struct iOSBookSearchView: View {
     @Bindable var viewModel: SearchViewModel
     var ftsManager = FtsMigrationManager.shared
     @State private var showFtsMigrationOverlay = false
+    @State private var showingSaveResults = false
 
     var body: some View {
         NavigationStack {
@@ -38,7 +39,8 @@ struct iOSBookSearchView: View {
                 SearchToolbar(
                     viewModel: viewModel,
                     onLeadingAction: { dismiss() },
-                    conditionalLeadingButton: false
+                    conditionalLeadingButton: false,
+                    onSaveResults: { showingSaveResults = true }
                 )
             }
             .onAppear {
@@ -88,6 +90,14 @@ struct iOSBookSearchView: View {
             }
         }
         .animation(.easeInOut, value: showFtsMigrationOverlay)
+        .sheet(isPresented: $showingSaveResults) {
+            iOSResultWriterView(
+                results: viewModel.results,
+                query: viewModel.activeQuery,
+                searchMode: viewModel.activeSearchMode,
+                searchViewModel: viewModel
+            )
+        }
     }
 
     @ViewBuilder
