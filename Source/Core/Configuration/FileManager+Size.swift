@@ -44,4 +44,14 @@ extension FileManager {
             removeDatabaseAndSidecars(at: item)
         }
     }
+
+    /// Creates `directory` when missing and returns the database file URL inside it,
+    /// together with whether that file did not exist yet.
+    func ensuredDatabase(named fileName: String, in directory: URL) throws -> (url: URL, isNew: Bool) {
+        if !fileExists(atPath: directory.path) {
+            try createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let url = directory.appendingPathComponent(fileName)
+        return (url, !fileExists(atPath: url.path))
+    }
 }

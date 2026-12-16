@@ -6,31 +6,32 @@
 import Foundation
 
 enum SearchResultsSorter {
+    private enum Field { case title, table, part, page }
+
     static func sort(_ results: inout [SearchResultItem], by key: SearchSortKey, ascending asc: Bool) {
-        switch key {
-        case .bookTitle:
-            results.sort {
-                let cmp = $0.bookTitle.localizedStandardCompare($1.bookTitle)
-                if cmp != .orderedSame { return asc ? cmp == .orderedAscending : cmp == .orderedDescending }
-                if $0.part != $1.part { return asc ? $0.part < $1.part : $0.part > $1.part }
-                return asc ? $0.page < $1.page : $0.page > $1.page
-            }
+        let directional: Set<Field> = switch key {
+        case .bookTitle: [.title, .table, .part, .page]
+        case .page: [.page]
+        case .part: [.part]
+        }
 
-        case .page:
-            results.sort {
-                let cmp = $0.bookTitle.localizedStandardCompare($1.bookTitle)
-                if cmp != .orderedSame { return cmp == .orderedAscending }
-                if $0.part != $1.part { return $0.part < $1.part }
-                return asc ? $0.page < $1.page : $0.page > $1.page
+        results.sort { lhs, rhs in
+            for field in [Field.title, .table, .part, .page] {
+                let cmp = compare(lhs, rhs, field: field)
+                guard cmp != .orderedSame else { continue }
+                let flip = directional.contains(field) && !asc
+                return flip ? cmp == .orderedDescending : cmp == .orderedAscending
             }
+            return false
+        }
+    }
 
-        case .part:
-            results.sort {
-                let cmp = $0.bookTitle.localizedStandardCompare($1.bookTitle)
-                if cmp != .orderedSame { return cmp == .orderedAscending }
-                if $0.part != $1.part { return asc ? $0.part < $1.part : $0.part > $1.part }
-                return $0.page < $1.page
-            }
+    private static func compare(_ a: SearchResultItem, _ b: SearchResultItem, field: Field) -> ComparisonResult {
+        switch field {
+        case .title: a.bookTitle.localizedStandardCompare(b.bookTitle)
+        case .table: a.tableName.compare(b.tableName)
+        case .part: a.part < b.part ? .orderedAscending : (a.part > b.part ? .orderedDescending : .orderedSame)
+        case .page: a.page < b.page ? .orderedAscending : (a.page > b.page ? .orderedDescending : .orderedSame)
         }
     }
 }

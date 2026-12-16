@@ -59,6 +59,11 @@ final class SearchViewModel: ViewModelBase {
     var searchHistory: [String] = []
     let historyKey = "SearchHistory"
 
+    // Parameter dari `results` yang sedang tampil (hanya berubah saat search baru dimulai)
+    var activeQuery: String = ""
+    var activeSearchMode: SearchMode = .phrase
+    var activeNearDistance: Int = 10
+
     let filterSubject = PassthroughSubject<String, Never>()
     let refreshSubject = PassthroughSubject<Void, Never>()
     #endif
@@ -97,13 +102,15 @@ final class SearchViewModel: ViewModelBase {
     // MARK: - Private
 
     let searchEngine = SearchEngine()
-    let ldm = LibraryDataManager.shared
+    let ldm = LibraryCatalogStore.shared
     let searchWork = Mutex<Task<Void, Never>?>(nil)
     let completionDismissTask = Mutex<Task<Void, Never>?>(nil)
+    let tracksCatalogHierarchy: Bool
 
     // MARK: - Init
 
-    override init() {
+    init(tracksCatalogHierarchy: Bool = true) {
+        self.tracksCatalogHierarchy = tracksCatalogHierarchy
         super.init()
         setupObservers()
         #if os(iOS)
@@ -114,28 +121,27 @@ final class SearchViewModel: ViewModelBase {
 
     // MARK: - Migration Support
 
-    override func migrateBookId(from oldId: Int, to newId: Int) {
+    func migrateBookId(from oldId: Int, to newId: Int) {
         if selectedBookIds.contains(oldId) {
             selectedBookIds.remove(oldId)
             selectedBookIds.insert(newId)
         }
 
-        for i in 0 ..< results.count where results[i].bookId == oldId {
-            let oldItem = results[i]
-            results[i] = SearchResultItem(
-                archive: oldItem.archive,
-                tableName: "b\(newId)",
-                bookId: newId,
-                bookTitle: oldItem.bookTitle,
-                page: oldItem.page,
-                part: oldItem.part,
-                attributedText: oldItem.attributedText
-            )
+        let oldTable = BookTableName.prefixedTableName(from: String(oldId))
+        let newTable = BookTableName.prefixedTableName(from: String(newId))
+        let updatedTitle = ldm.booksById[newId]?.book
+
+        for i in 0 ..< results.count where results[i].tableName == oldTable {
+            results[i] = results[i].migratingBook(toTable: newTable, bookTitle: updatedTitle)
         }
 
-        if targetBookId == String(oldId) {
+        if targetBookId == oldTable {
+            targetBookId = newTable
+        } else if targetBookId == String(oldId) {
             targetBookId = String(newId)
         }
+
+        SearchHitResolver.shared.clearCache()
 
         #if os(macOS)
         searchNeedsReload.send(())

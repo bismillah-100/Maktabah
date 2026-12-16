@@ -12,6 +12,20 @@ extension SearchViewModel {
         selectedBookIds = bookIds
     }
 
+    func resetAndUpdateQuery() {
+        results = []
+        SearchHitResolver.shared.clearCache()
+        totalTables = 0
+        completedTables = 0
+        completedRowsInTable = 0
+        totalRowsInTable = 0
+        #if os(iOS)
+        activeQuery = query
+        activeSearchMode = searchMode
+        activeNearDistance = nearDistance
+        #endif
+    }
+
     func startSearch() async {
         if query.isEmpty { return }
 
@@ -32,17 +46,15 @@ extension SearchViewModel {
         isSearching = true
         isPaused = false
         cancelCompletionDismiss()
-
-        results = []
-        SearchHitResolver.shared.clearCache()
-        totalTables = 0
-        completedTables = 0
-        completedRowsInTable = 0
-        totalRowsInTable = 0
+        resetAndUpdateQuery()
 
         let tablesToScan = resolveTablesToScan()
         if tablesToScan.isEmpty {
-            stopSearch(); return
+            stopSearch()
+            #if os(macOS)
+            searchDidComplete.send()
+            #endif
+            return
         }
 
         let task = Task.detached(priority: .userInitiated) { [weak self, tablesToScan] in
@@ -57,7 +69,7 @@ extension SearchViewModel {
             )
             let searchCallbacks = await makeLibrarySearchCallbacks()
 
-            await ldm.performSearch(
+            await LibrarySearchCoordinator.shared.performSearch(
                 params: searchParams,
                 callbacks: searchCallbacks
             )
@@ -68,7 +80,7 @@ extension SearchViewModel {
 
     func handleSearchCompletion() {
         emitComplete()
-        var delay: Double = 0.5
+        var delay = 0.5
         #if os(macOS)
         delay = 1
         #endif
@@ -98,6 +110,14 @@ extension SearchViewModel {
         stopSearch()
         results.removeAll()
         SearchHitResolver.shared.clearCache()
+        #if os(iOS)
+        activeQuery = ""
+        #endif
+    }
+
+    func removeResults(withIds ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        results.removeAll { ids.contains($0.id) }
     }
 
     func sortResults(by key: SearchSortKey, ascending: Bool) {
@@ -111,7 +131,7 @@ extension SearchViewModel {
             return Set(selectedBookIds.map { "b\($0)" })
         }
         #if os(iOS)
-        return ldm.getCheckedTables(displayedCategories)
+        return LibrarySearchCoordinator.shared.getCheckedTables(displayedCategories)
         #else
         if !targetBookId.isEmpty {
             return [targetBookId]

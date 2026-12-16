@@ -9,13 +9,17 @@ import UniformTypeIdentifiers
 
 struct OfflineImportFormView: View {
     @State private var viewModel: BookImportViewModel
-    let onImport: (URL, BookMetadata, [String: any Sendable]?) async -> Void
+    let onImportCompleted: @MainActor (Result<BookMutationReceipt, Error>) -> Void
     @Environment(\.dismiss) var dismiss
     @Environment(\.openURL) var openURL
 
-    init(onImport: @escaping (URL, BookMetadata, [String: any Sendable]?) async -> Void) {
-        self.onImport = onImport
-        _viewModel = .init(wrappedValue: BookImportViewModel())
+    @MainActor
+    init(
+        onImportCompleted: @escaping @MainActor (Result<BookMutationReceipt, Error>) -> Void,
+        viewModel: BookImportViewModel? = nil
+    ) {
+        self.onImportCompleted = onImportCompleted
+        _viewModel = .init(wrappedValue: viewModel ?? BookImportViewModel())
     }
 
     var body: some View {
@@ -183,7 +187,7 @@ struct OfflineImportFormView: View {
             HStack {
                 if viewModel.isBookIdTaken {
                     if let id = Int(viewModel.customBookIdText) {
-                        let system = LibraryDataManager.isCoreBook(id: id)
+                        let system = CoreBookOriginClassifier.shared.isCoreBook(id: id)
                         statusBadge(
                             text: system
                                 ? String(localized: .Library.idReservedBySystem)
@@ -231,7 +235,7 @@ struct OfflineImportFormView: View {
     private var selectBookField: some View {
         AdaptiveLabeledContent("Select Book") {
             let title = viewModel.selectedBookId.flatMap { bookId in
-                LibraryDataManager.shared.booksById[bookId].map { "\($0.book) (ID: \(bookId))" }
+                LibraryCatalogStore.shared.booksById[bookId].map { "\($0.book) (ID: \(bookId))" }
             }
             pickerSelectorButton(title: title) {
                 viewModel.showBookPicker = true
@@ -541,7 +545,8 @@ struct OfflineImportFormView: View {
                     if viewModel.importMode == 2 {
                         await viewModel.performChangeBookId()
                     } else {
-                        await viewModel.performImport(onImport: onImport)
+                        let result = await viewModel.performImport()
+                        onImportCompleted(result)
                     }
                 }
             } label: {

@@ -49,7 +49,10 @@ extension SearchViewModel {
                     continue
                 }
 
-                await processArchiveSavedItems(items: items, buffer: &buffer, onInsert: onInsert)
+                let groupedItems = items
+                    .groupedPreservingOrder(by: \.tableName)
+                    .flatMap(\.elements)
+                await processArchiveSavedItems(items: groupedItems, buffer: &buffer, onInsert: onInsert)
             }
 
             if !buffer.isEmpty {
@@ -85,10 +88,13 @@ extension SearchViewModel {
     }
 
     func processSavedItem(_ item: SavedResultsItem) async -> SearchResultItem? {
-        guard let bookContent = bkConn.getContent(bkid: item.tableName, contentId: item.bookId)
+        let numericBkId = BookTableName.numericIdString(from: item.tableName)
+        guard let bookContent = bkConn.getContent(bkid: numericBkId, contentId: item.bookId)
         else { return nil }
 
-        let bookId = Int(item.tableName.dropFirst()) ?? 0
+        let chapterTitle = bkConn.getChapterTitle(bkid: numericBkId, contentId: item.bookId)
+
+        let bookId = Int(numericBkId) ?? 0
         let book = ldm.booksById[bookId]
         let isMultilingual = book?.isMultiLanguage ?? false
 
@@ -110,11 +116,12 @@ extension SearchViewModel {
 
         return SearchResultItem(
             archive: item.archive,
-            tableName: item.tableName,
+            tableName: BookTableName.prefixedTableName(from: item.tableName),
             bookId: item.bookId,
             bookTitle: item.bookTitle,
             page: bookContent.page,
             part: bookContent.part,
+            chapterTitle: chapterTitle,
             attributedText: attributed
         )
     }
@@ -124,14 +131,14 @@ extension SearchViewModel {
         keywords: [String],
         mode: SearchMode,
         nearDistance: Int
-    ) -> (String, NSAttributedString) {
+    ) -> (SnippetResult, NSAttributedString) {
         if mode == .near {
             let snippet = normalized.snippetNear(keywords: keywords, nearDistance: nearDistance, contextLength: 60)
-            let attributed = snippet.highlightedAttributedText(keywords: keywords, nearDistance: nearDistance)
+            let attributed = snippet.text.highlightedAttributedText(keywords: keywords, nearDistance: nearDistance)
             return (snippet, attributed)
         } else {
             let snippet = normalized.snippetAround(keywords: keywords, contextLength: 60)
-            let attributed = snippet.highlightedAttributedText(keywords: keywords)
+            let attributed = snippet.text.highlightedAttributedText(keywords: keywords)
             return (snippet, attributed)
         }
     }

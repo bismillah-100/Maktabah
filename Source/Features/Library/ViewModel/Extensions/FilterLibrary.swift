@@ -9,6 +9,7 @@ extension LibraryViewModel {
     // MARK: - Filtering
 
     func applyFilter(_ mode: LibraryFilterMode) {
+        isApplyingFilter = true
         filterMode = mode
         var filtered: [CategoryData] = []
 
@@ -21,7 +22,8 @@ extension LibraryViewModel {
         case .downloaded:
             showOnlyDownloaded = true
             isFlatMode = false
-            filtered = dataManager.filterIntegrated()
+            // Mode .author membangun ulang daftarnya dari _authorHierarchy di updateDisplayedCategories()
+            filtered = viewMode == .author ? [] : dataManager.filterIntegrated()
 
         case .favorites:
             showOnlyDownloaded = false
@@ -41,10 +43,11 @@ extension LibraryViewModel {
             cat.children = histBooks
             filtered = histBooks.isEmpty ? [] : [cat]
         }
+        isApplyingFilter = false
 
         setBaseCategories(filtered, reload: true)
         resetAuthorPagination()
-        updateDisplayedCategories()
+        updateDisplayedCategories(skipIntegratedFilter: mode == .downloaded && viewMode != .author)
     }
 
     func applyDownloadFilter(forSegmentIndex index: Int) {
@@ -60,10 +63,10 @@ extension LibraryViewModel {
         updateDisplayedCategories()
     }
 
-    func updateDisplayedCategories() {
+    func updateDisplayedCategories(skipIntegratedFilter: Bool = false) {
         var base = resolveBaseCategories()
 
-        if showOnlyDownloaded, !isFlatMode {
+        if showOnlyDownloaded, !isFlatMode, !skipIntegratedFilter || viewMode == .author {
             base = dataManager.filterIntegrated(base: base)
         }
 

@@ -331,6 +331,7 @@ class iOSAnnotationViewController: UIViewController {
                         title: updatedAnnotation.note?.isEmpty == false ? updatedAnnotation.note! : updatedAnnotation.context,
                         kind: .annotation,
                         annotation: updatedAnnotation,
+                        bookTitle: oldItem.node.bookTitle,
                         children: nil
                     )
                     let updatedItem = AnnotationItem.annotation(updatedNode)
@@ -560,14 +561,15 @@ class iOSAnnotationViewController: UIViewController {
             }
         }
 
-        if !isSearching, !existing.items.isEmpty {
-            let existingExpanded = existing.isExpanded(groupItem)
+        if !isSearching, let existingGroup = existing.items.first(where: { $0.isGroup }) {
+            let existingExpanded = existing.isExpanded(existingGroup)
             if existingExpanded != isExpanded {
                 if existingExpanded {
                     expandedGroups.insert(sectionID)
                     sectionSnapshot.expand([groupItem])
                 } else {
                     expandedGroups.remove(sectionID)
+                    sectionSnapshot.collapse([groupItem])
                 }
             }
         }
@@ -652,13 +654,13 @@ extension iOSAnnotationViewController: UICollectionViewDelegate {
 
     private func resolveBook(for groupNode: SwiftUIAnnotationNode) -> BooksData? {
         if let bkId = groupNode.children?.first(where: { $0.annotation != nil })?.annotation?.bkId {
-            return LibraryDataManager.shared.booksById[bkId] ?? LibraryDataManager.shared.getBook([bkId]).first
+            return LibraryCatalogStore.shared.booksById[bkId] ?? LibraryCatalogStore.shared.getBook([bkId]).first
         }
         for sectionID in dataSource.snapshot().sectionIdentifiers {
             let items = dataSource.snapshot(for: sectionID).items
             if items.contains(where: { $0.node.id == groupNode.id }) {
                 if let ann = items.compactMap(\.node.annotation).first {
-                    return LibraryDataManager.shared.booksById[ann.bkId] ?? LibraryDataManager.shared.getBook([ann.bkId]).first
+                    return LibraryCatalogStore.shared.booksById[ann.bkId] ?? LibraryCatalogStore.shared.getBook([ann.bkId]).first
                 }
             }
         }

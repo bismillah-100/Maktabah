@@ -1,17 +1,26 @@
 //
-//  LibraryDataManager.swift
-//  maktab
-//
-//  Created by MacBook on 03/12/25.
+//  LibraryCatalogStore.swift
+//  Maktabah
 //
 
 import Foundation
 import OSLog
 import Synchronization
 
-final class LibraryDataManager: Sendable {
-    static let shared = LibraryDataManager()
-    let db: DatabaseManager = .shared
+struct CatalogUpdateDelta: Sendable {
+    let insertedBooks: [(categoryId: Int, book: BooksData)]
+    let updatedBookIds: Set<Int>
+}
+
+/// Penyimpanan state katalog in-memory (kategori, kitab, pengarang, arsip) beserta filter hierarki.
+final class LibraryCatalogStore: Sendable {
+    static let shared = LibraryCatalogStore()
+
+    private let db: DatabaseManager
+    private let configProvider: any ConfigurationProviding
+    private let integrationCache: IntegrationCache
+    private let indexCache: BookDownloadIndexCache
+    private let injectedClassifier: CoreBookOriginClassifier?
 
     private struct LibraryState: Sendable {
         var allRootCategories: [CategoryData] = []
@@ -51,7 +60,31 @@ final class LibraryDataManager: Sendable {
         state.withLock { $0.isDataLoaded }
     }
 
-    private init() {}
+    init(
+        databaseManager: DatabaseManager = .shared,
+        configProvider: any ConfigurationProviding = LiveConfigurationProvider(),
+        integrationCache: IntegrationCache = .shared,
+        indexCache: BookDownloadIndexCache = .shared,
+        classifier: CoreBookOriginClassifier? = nil
+    ) {
+        db = databaseManager
+        self.configProvider = configProvider
+        self.integrationCache = integrationCache
+        self.indexCache = indexCache
+        injectedClassifier = classifier
+    }
+
+    private func resolvedClassifier() -> CoreBookOriginClassifier {
+        if let injectedClassifier {
+            return injectedClassifier
+        }
+        return CoreBookOriginClassifier(
+            configProvider: configProvider,
+            indexCache: indexCache,
+            databaseManager: db,
+            catalogBookLookup: { [weak self] id in self?.booksById[id] }
+        )
+    }
 
     nonisolated func loadData() async {
         let taskToAwait: Task<Void, Never>? = state.withLock { state in
@@ -96,8 +129,9 @@ final class LibraryDataManager: Sendable {
                 state.isDataLoaded = true
             }
 
+            let cache = integrationCache
             Task.detached(priority: .background) {
-                IntegrationCache.shared.buildAllIfNeeded()
+                cache.buildAllIfNeeded()
             }
         } catch {
             Logger.library.error("Error loading data: \(error.localizedDescription, privacy: .public)")
@@ -170,11 +204,12 @@ final class LibraryDataManager: Sendable {
     }
 
     private func applyBundleDownloadMetadataIfNeeded() async {
-        guard AppConfig.isUsingBundleMode,
-              let indexURL = AppConfig.bookIndexURL else { return }
+        let config = configProvider.current
+        guard config.isUsingBundleMode,
+              let indexURL = config.bookIndexURL else { return }
 
         do {
-            let entries = try await BookDownloadIndexCache.shared.entries(
+            let entries = try await indexCache.entries(
                 indexURL: indexURL,
                 urlSession: URLSession.shared
             )
@@ -203,7 +238,7 @@ final class LibraryDataManager: Sendable {
             return cachedRes
         }
 
-        let fetched = DatabaseManager.shared.fetchAllAuthors()
+        let fetched = db.fetchAllAuthors()
 
         state.withLock { state in
             for author in fetched {
@@ -249,29 +284,95 @@ final class LibraryDataManager: Sendable {
         }
     }
 
+    func getAuthor(_ id: Int) -> Muallif? {
+        if let cached = getAuthorFromCache(id: id) {
+            return cached
+        }
+        guard let author = db.fetchAuthor(byId: id) else {
+            return nil
+        }
+        updateAuthorInCache(id: id, muallif: author)
+        return author
+    }
+
     func getBook(_ ids: [Int]) -> [BooksData] {
         guard !ids.isEmpty else { return [] }
 
-        let idsToFetch: [Int] = state.withLock { state in
-            let missing = ids.filter { state.booksById[$0] == nil }
-            return Array(Set(missing))
+        let (cached, idsToFetch): ([BooksData]?, [Int]) = state.withLock { state in
+            var found: [BooksData] = []
+            found.reserveCapacity(ids.count)
+            var missing: [Int] = []
+
+            for id in ids {
+                if let book = state.booksById[id] {
+                    found.append(book)
+                } else {
+                    missing.append(id)
+                }
+            }
+
+            if missing.isEmpty {
+                return (found, [])
+            }
+            return (nil, Array(Set(missing)))
         }
 
-        if !idsToFetch.isEmpty {
-            do {
-                let fetchedBooks = try db.fetchBooks(byIds: idsToFetch)
-                state.withLock { state in
-                    for book in fetchedBooks {
-                        state.booksById[book.id] = book
-                    }
+        if let cached {
+            return cached
+        }
+
+        do {
+            let fetchedBooks = try db.fetchBooks(byIds: idsToFetch)
+            state.withLock { state in
+                for book in fetchedBooks {
+                    state.booksById[book.id] = book
                 }
-            } catch {
-                Logger.library.error("Failed to fetch books: \(error.localizedDescription, privacy: .public)")
             }
+        } catch {
+            Logger.library.error("Failed to fetch books: \(error.localizedDescription, privacy: .public)")
         }
 
         return state.withLock { state in
             ids.compactMap { state.booksById[$0] }
+        }
+    }
+
+    func bookTitle(forId bookId: Int) -> String {
+        state.withLock { $0.booksById[bookId]?.book ?? "" }
+    }
+
+    func bookTitlesSnapshot(for tableNames: Set<String> = []) -> [Int: String] {
+        guard !tableNames.isEmpty else {
+            return state.withLock { $0.booksById.mapValues(\.book) }
+        }
+        return state.withLock { state in
+            var titles: [Int: String] = [:]
+            titles.reserveCapacity(tableNames.count)
+            for tableName in tableNames {
+                let idString = tableName.hasPrefix("b") ? tableName.dropFirst() : Substring(tableName)
+                guard let bookId = Int(idString),
+                      let title = state.booksById[bookId]?.book
+                else { continue }
+                titles[bookId] = title
+            }
+            return titles
+        }
+    }
+
+    func archiveInfo(for archiveId: Int) -> ArchiveInfo? {
+        state.withLock { $0.archives[archiveId] }
+    }
+
+    func archiveTablesByArchiveId(for tables: Set<String>) -> [Int: Set<String>] {
+        state.withLock { state in
+            var allowedByArchive: [Int: Set<String>] = [:]
+            for tableName in tables {
+                let bookId = Int(tableName.dropFirst()) ?? 0
+                if let book = state.booksById[bookId] {
+                    allowedByArchive[book.archive, default: []].insert(tableName)
+                }
+            }
+            return allowedByArchive
         }
     }
 
@@ -337,335 +438,6 @@ final class LibraryDataManager: Sendable {
         }
     }
 
-    private func createConnections(dbPath: String, count: Int = 4) -> [DBConnectionType] {
-        var connections: [DBConnectionType] = []
-
-        guard FileManager.default.fileExists(atPath: dbPath) else {
-            Logger.library.error("⚠️ File tidak ditemukan: \(dbPath, privacy: .public)")
-            return []
-        }
-
-        for i in 0 ..< count {
-            do {
-                let conn = try SQLiteConnection(dbPath: dbPath)
-                connections.append(conn)
-            } catch {
-                Logger.library.error("⚠️ Connection \(i + 1) gagal untuk \(dbPath, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            }
-        }
-
-        return connections
-    }
-
-    func getDatabasePath(forArchive archiveId: Int) -> String? {
-        AppConfig.archiveDatabasePath(archiveId: archiveId)
-    }
-
-    private let archiveConnections = Mutex<[Int: BookConnection]>([:])
-
-    func getArchiveConnection(archiveId: Int) -> BookConnection? {
-        archiveConnections.withLock { conns in
-            if let existing = conns[archiveId] {
-                return existing
-            }
-            let conn = BookConnection()
-            do {
-                try conn.connect(archive: archiveId)
-                conns[archiveId] = conn
-                return conn
-            } catch {
-                Logger.library.error("⚠️ Gagal membuka koneksi arsip \(archiveId): \(error.localizedDescription, privacy: .public)")
-                return nil
-            }
-        }
-    }
-
-    func closeAllArchiveConnections() {
-        archiveConnections.withLock { conns in
-            conns.removeAll()
-        }
-    }
-
-    func closeArchiveConnection(archiveId: Int) {
-        archiveConnections.withLock { conns in
-            _ = conns.removeValue(forKey: archiveId)
-        }
-    }
-
-    func fetchSingleContent(archive: String, table: String, rowId: Int) async -> BookContent? {
-        guard let archiveId = Int(archive) else { return nil }
-
-        let bookId = table.hasPrefix("b") ? String(table.dropFirst()) : table
-        if let bookIdInt = Int(bookId), let cached = BookPageCache.shared.get(bookId: bookIdInt, contentId: rowId) {
-            return cached
-        }
-
-        guard let conn = getArchiveConnection(archiveId: archiveId) else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            conn.getContent(bkid: bookId, contentId: rowId)
-        }.value
-    }
-
-    func getCheckedTables(_ items: [Any]) -> Set<String> {
-        var checkedTables = Set<String>()
-
-        func traverse(_ items: [Any]) {
-            for item in items {
-                if let category = item as? CategoryData {
-                    // Jika kategori dicentang, kita tetap harus cek anaknya
-                    // (siapa tahu ada user uncheck sebagian anak)
-                    traverse(category.children)
-                } else if let book = item as? BooksData {
-                    if book.isChecked {
-                        // Format nama tabel: "b" + id
-                        checkedTables.insert("b\(book.id)")
-                    }
-                }
-            }
-        }
-
-        traverse(items)
-        return checkedTables
-    }
-}
-
-struct LibrarySearchParams {
-    var tableToScan: Set<String> = []
-    var searchEngine: SearchEngine
-    var query: String
-    var mode: SearchMode
-    var nearDistance: Int = 10
-}
-
-struct LibrarySearchCallbacks {
-    var onInitialize: @MainActor (Int) -> Void
-    var onTableProgress: @MainActor (Int) -> Void
-    var onRowProgress: @MainActor (String, String, Int, Int) -> Void
-    var completion: @MainActor ([SearchResultItem]) -> Void
-    var onComplete: @MainActor () -> Void
-}
-
-private struct SearchResultItemParams: Sendable {
-    let tableName: String
-    let archive: String
-    let searchKeywords: [String]
-    let mode: SearchMode
-    let nearDistance: Int
-}
-
-extension LibraryDataManager {
-    func performSearch(
-        params: LibrarySearchParams,
-        callbacks: LibrarySearchCallbacks
-    ) async {
-        await callbacks.onInitialize(1)
-        if await FtsMigrationManager.shared.isMigrating {
-            await callbacks.onComplete()
-            ReusableFunc.showAlert(title: String(localized: .ftsIsMigratingAlert), message: "")
-            return
-        }
-
-        let searchKeywords = FtsQueryParser.extractKeywords(query: params.query, mode: params.mode)
-        guard !searchKeywords.isEmpty else {
-            await callbacks.onComplete()
-            return
-        }
-
-        let allowed = params.tableToScan
-        let allowedByArchive = filterAllowedByArchive(allowed: allowed)
-        let totalTables = await registerArchivesForSearch(allowedByArchive: allowedByArchive, searchEngine: params.searchEngine)
-
-        if totalTables == 0 || Task.isCancelled {
-            await callbacks.onComplete()
-            return
-        }
-
-        let resumed = await params.searchEngine.checkAndResumeIfNeeded()
-        guard !resumed, !Task.isCancelled else { return }
-
-        let options = SearchQueryOptions(
-            query: params.query,
-            keywords: searchKeywords,
-            allowedTables: allowed.isEmpty ? nil : allowed,
-            mode: params.mode,
-            nearDistance: params.nearDistance
-        )
-
-        let engineCallbacks = makeSearchEngineCallbacks(
-            params: params,
-            callbacks: callbacks,
-            searchKeywords: searchKeywords,
-            totalTables: totalTables
-        )
-
-        await params.searchEngine.startSearch(
-            options: options,
-            callbacks: engineCallbacks
-        )
-    }
-
-    private func filterAllowedByArchive(allowed: Set<String>) -> [Int: Set<String>] {
-        state.withLock { state in
-            var allowedByArchive: [Int: Set<String>] = [:]
-            for tableName in allowed {
-                let bookId = Int(tableName.dropFirst()) ?? 0
-                if let book = state.booksById[bookId] {
-                    allowedByArchive[book.archive, default: []].insert(tableName)
-                }
-            }
-            return allowedByArchive
-        }
-    }
-
-    private func makeSearchEngineCallbacks(
-        params: LibrarySearchParams,
-        callbacks: LibrarySearchCallbacks,
-        searchKeywords: [String],
-        totalTables: Int
-    ) -> SearchEngineCallbacks {
-        let completedTablesCounter = SafeCounter()
-        let resultBuffer = SearchResultBuffer { batch in
-            Task { @MainActor in
-                callbacks.completion(batch)
-            }
-        }
-
-        return SearchEngineCallbacks(
-            onInitialize: { _ in
-                Task { @MainActor [totalTables] in
-                    callbacks.onInitialize(totalTables)
-                }
-            },
-            onTableComplete: { _, _ in
-                let completed = completedTablesCounter.increment()
-                Task { @MainActor in
-                    callbacks.onTableProgress(completed)
-                }
-            },
-            onRowProgress: { archiveId, tableName, current, total in
-                Task { @MainActor in
-                    callbacks.onRowProgress(archiveId, tableName, current, total)
-                }
-            },
-            onResult: { [weak self] tableName, archive, hit in
-                guard let self else { return }
-                let bookId = Int(tableName.dropFirst()) ?? 0
-                let bookTitle = state.withLock { s in
-                    s.booksById[bookId]?.book ?? ""
-                }
-                let item = SearchResultItem(
-                    archive: archive,
-                    tableName: tableName,
-                    bookId: hit.rowId,
-                    bookTitle: bookTitle,
-                    page: hit.page,
-                    part: hit.part,
-                    attributedText: nil
-                )
-                resultBuffer.append(item)
-            },
-            onComplete: {
-                resultBuffer.flush()
-                Task { @MainActor in
-                    callbacks.onComplete()
-                }
-            }
-        )
-    }
-
-    private func registerArchivesForSearch(
-        allowedByArchive: [Int: Set<String>],
-        searchEngine: SearchEngine
-    ) async -> Int {
-        var totalTables = 0
-
-        for archiveId in allowedByArchive.keys.sorted() {
-            if Task.isCancelled {
-                return totalTables
-            }
-
-            guard let archiveInfo = archives[archiveId],
-                  let dbPath = getDatabasePath(forArchive: archiveId)
-            else {
-                continue
-            }
-            let connections = createConnections(dbPath: dbPath, count: 4)
-
-            if connections.isEmpty {
-                Logger.library.error("⚠️ Skip archive \(archiveId): Tidak ada koneksi")
-                continue
-            }
-
-            let allowedForThisArchive = allowedByArchive[archiveId] ?? []
-            let relevantTablesForArchive = archiveInfo.tables.filter {
-                allowedForThisArchive.contains($0)
-            }
-            guard !relevantTablesForArchive.isEmpty else { continue }
-
-            totalTables += relevantTablesForArchive.count
-
-            await searchEngine.registerDB(
-                archiveId: String(archiveId),
-                tables: archiveInfo.tables,
-                connections: connections,
-                batchSize: 200
-            )
-
-            Logger.library.debug("Worker archive \(archiveId): \(relevantTablesForArchive.count) tables")
-        }
-
-        return totalTables
-    }
-
-    private func makeSearchResultItem(
-        content: BookContent,
-        params: SearchResultItemParams
-    ) -> SearchResultItem {
-        let tableName = params.tableName
-        let archive = params.archive
-        let searchKeywords = params.searchKeywords
-        let mode = params.mode
-        let nearDistance = params.nearDistance
-        let bookId = Int(tableName.dropFirst()) ?? 0
-        let (bookTitle, isMultilingual, isImported) = state.withLock { state in
-            let book = state.booksById[bookId]
-            return (book?.book ?? "", book?.isMultiLanguage ?? false, book?.isImported ?? false)
-        }
-
-        let cleanedNash = content.nash.cleaningLineBreaks()
-        let strippedNash = isImported ? cleanedNash.stripSpanTags() : cleanedNash
-        let normalizedNash = strippedNash.convertToArabicDigits(isMultilingual: isMultilingual)
-        let searchKeywordsConverted = searchKeywords.map { $0.convertToArabicDigits(isMultilingual: isMultilingual) }
-        let snippet: String
-        let highlightedSnippet: NSAttributedString
-
-        if mode == .near {
-            snippet = normalizedNash
-                .normalizeArabic()
-                .snippetNear(keywords: searchKeywordsConverted, nearDistance: nearDistance, contextLength: 60)
-            highlightedSnippet = snippet.highlightedAttributedText(
-                keywords: searchKeywordsConverted, nearDistance: nearDistance
-            )
-        } else {
-            snippet = normalizedNash
-                .normalizeArabic()
-                .snippetAround(keywords: searchKeywordsConverted, contextLength: 60)
-            highlightedSnippet = snippet.highlightedAttributedText(
-                keywords: searchKeywordsConverted
-            )
-        }
-
-        return SearchResultItem(
-            archive: archive,
-            tableName: tableName,
-            bookId: content.id,
-            bookTitle: bookTitle,
-            page: content.page,
-            part: content.part,
-            attributedText: highlightedSnippet
-        )
-    }
-
     // MARK: - Generic Hierarchy Filtering logic
 
     func filterContent(
@@ -703,7 +475,7 @@ extension LibraryDataManager {
         // Jika kategori sendiri cocok, tampilkan semua children-nya tanpa filter
         // (misalnya: author "Imam Nawawi" cocok → semua bukunya ditampilkan)
         if categoryMatches {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = category.children
             return cloned
         }
@@ -722,7 +494,7 @@ extension LibraryDataManager {
 
         // Jika ada children yang cocok, return kategori dengan children yang terfilter
         if !filteredChildren.isEmpty {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = filteredChildren
             return cloned
         }
@@ -740,7 +512,7 @@ extension LibraryDataManager {
 
         for category in categories where category.normalizedName.contains(normalizedSearch) {
             // Author name matches - return ALL books under this author
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = category.children
             matchedAuthors.append(cloned)
         }
@@ -763,7 +535,7 @@ extension LibraryDataManager {
             }
 
             if !matchingBooks.isEmpty {
-                let cloned = category.copy()
+                let cloned = category.copyShallow()
                 cloned.children = matchingBooks
                 result.append(cloned)
             }
@@ -796,7 +568,7 @@ extension LibraryDataManager {
             !filteredChildren.isEmpty || includeCategoryIfEmpty(category)
 
         if shouldInclude {
-            let cloned = category.copy()
+            let cloned = category.copyShallow()
             cloned.children = filteredChildren
             return cloned
         }
@@ -804,12 +576,27 @@ extension LibraryDataManager {
         return nil
     }
 
+    private func archiveIdsSnapshot(from state: LibraryState) -> Set<Int> {
+        if state.archivesBuiltFromFullData {
+            return Set(state.archives.keys)
+        }
+        var ids = Set<Int>()
+        for book in state.booksById.values {
+            ids.insert(book.archive)
+        }
+        return ids
+    }
+
     /// Kembalikan salinan hierarchy yang hanya berisi kitab yang belum terintegrasi.
     func filterNotIntegrated() -> [CategoryData] {
-        let rootCats = state.withLock { $0.allRootCategories }
+        guard configProvider.isUsingBundleMode else { return [] }
+        let (rootCats, archiveIds) = state.withLock {
+            ($0.allRootCategories, archiveIdsSnapshot(from: $0))
+        }
+        let isIntegrated = integrationCache.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
         return rootCats.compactMap { root in
             applyHierarchyFilter(to: root) {
-                !BookArchiveIntegrator.shared.isBookIntegrated($0)
+                !isIntegrated($0)
             }
         }
     }
@@ -817,12 +604,7 @@ extension LibraryDataManager {
     /// Bangun hierarchy berdasarkan Author (Muallif)
     /// Root = Author, Children = BooksData yang ditulis oleh author tersebut
     func buildAuthorHierarchy() -> [CategoryData] {
-        let authors = DatabaseManager.shared.fetchAllAuthors()
-
-        var authorMap: [Int: Muallif] = [:]
-        for author in authors where authorMap[author.id] == nil {
-            authorMap[author.id] = author.muallif
-        }
+        let authors = db.fetchAuthorNames()
 
         let allBooks: [BooksData] = state.withLock {
             Array($0.booksById.values)
@@ -834,20 +616,19 @@ extension LibraryDataManager {
         var processedAuthorIds: Set<Int> = []
 
         // First pass: authors that exist in the Auth table
-        for (authorId, muallif) in authors {
+        for (authorId, authorName) in authors {
             let books = booksByAuthor[authorId] ?? []
             guard !books.isEmpty else { continue }
 
             processedAuthorIds.insert(authorId)
-            authorCategories.append(createAuthorCategory(id: authorId, name: muallif.nama, books: books, order: authorId))
+            authorCategories.append(createAuthorCategory(id: authorId, name: authorName, books: books, order: authorId))
         }
 
         // Second pass: authors not in Auth table but have books
         let unprocessedBooks = booksByAuthor.filter { !processedAuthorIds.contains($0.key) }
         for (authorId, books) in unprocessedBooks.sorted(by: { $0.key < $1.key }) {
             guard !books.isEmpty else { continue }
-            let authorName = authorMap[authorId]?.nama ?? "Unknown Author (\(authorId))"
-            authorCategories.append(createAuthorCategory(id: authorId, name: authorName, books: books, order: authorId))
+            authorCategories.append(createAuthorCategory(id: authorId, name: "Unknown Author (\(authorId))", books: books, order: authorId))
         }
 
         // Third pass: books with muallif = 0
@@ -899,30 +680,22 @@ extension LibraryDataManager {
 
     func filterIntegrated(base: [CategoryData]? = nil) -> [CategoryData] {
         let rootCats = base ?? state.withLock { $0.allRootCategories }
+        guard configProvider.isUsingBundleMode else { return rootCats }
+        let archiveIds = state.withLock { archiveIdsSnapshot(from: $0) }
+        let isIntegrated = integrationCache.makeIntegratedBookPredicate(forArchiveIds: archiveIds)
         return rootCats.compactMap { root in
-            applyHierarchyFilter(to: root) {
-                BookArchiveIntegrator.shared.isBookIntegrated($0)
-            }
+            applyHierarchyFilter(to: root, bookCondition: isIntegrated)
         }
     }
 
     func loadBookInfo(_ id: Int, completion: @escaping () -> Void?) {
         defer { completion() }
         guard let book = booksById[id],
-              book.info.isEmpty, book.bithoqoh.isEmpty
+              book.info.isEmpty, book.bithoqoh.isEmpty,
+              let info = db.fetchBooksInfo(bookId: id)
         else { return }
-        db.fetchBooksInfo(for: book)
-    }
-
-    static func isCoreBook(id: Int) -> Bool {
-        if AppConfig.isUsingBundleMode {
-            return BookDownloadIndexCache.shared.coreIndexIds?.books.contains(id) ?? true
-        }
-        return shared.booksById[id]?.oNum != nil
-    }
-
-    static func shouldRemoveBook(id: Int) -> Bool {
-        !isCoreBook(id: id)
+        book.bithoqoh = info.bithoqoh
+        book.info = info.info
     }
 
     #if DEBUG
@@ -931,25 +704,26 @@ extension LibraryDataManager {
     }
     #endif
 
-    static func shouldRemoveAuthor(muallifId: Int) -> Bool {
-        if AppConfig.isUsingBundleMode {
-            guard let authors = BookDownloadIndexCache.shared.coreIndexIds?.authors else { return false }
-            return !authors.contains(muallifId)
-        }
-        return DatabaseManager.shared.isAddedAuthor(authorId: muallifId)
-    }
-
     func removeBookFromMemory(
         id: Int,
         muallifId: Int,
+        archiveId: Int? = nil,
         removeBookFromCatalog: Bool? = nil,
         removeAuthorFromCache: Bool? = nil
     ) {
-        let shouldDropBook = removeBookFromCatalog ?? Self.shouldRemoveBook(id: id)
-        let shouldDropAuthor = removeAuthorFromCache ?? Self.shouldRemoveAuthor(muallifId: muallifId)
+        let activeClassifier = resolvedClassifier()
+        let shouldDropBook = removeBookFromCatalog ?? activeClassifier.shouldRemoveBook(id: id)
+        let shouldDropAuthor = removeAuthorFromCache ?? activeClassifier.shouldRemoveAuthor(muallifId: muallifId)
         let isAuthorUnused = shouldDropAuthor && !db.isAuthorUsed(authorId: muallifId)
+        let tableName = "b\(id)"
 
         state.withLock { state in
+            let targetArchiveId = archiveId ?? state.booksById[id]?.archive ?? 0
+            if targetArchiveId > 0, state.archives[targetArchiveId] != nil {
+                state.archives[targetArchiveId]?.tables.removeAll { $0 == tableName }
+                state.archives[targetArchiveId]?.books.removeAll { $0.id == id }
+            }
+
             if shouldDropBook {
                 state.booksById.removeValue(forKey: id)
                 for root in state.allRootCategories {
@@ -970,135 +744,102 @@ extension LibraryDataManager {
             }
         }
     }
-}
 
-extension LibraryDataManager {
-    /// Pemeriksaan pembaruan buku dengan jeda satu hari.
-    /// - Parameters:
-    ///   - force: Menjalankan pemeriksaan pembaruan buku lebih dari sekali dalam satu hari.
-    ///   - completion: Nilai `int` pembaruan yang tersedia yang dijalankan di main thread.
-    func checkBookUpdatesPeriodically(
-        force: Bool = false,
-        completion: @escaping @MainActor @Sendable (Int) -> Void
-    ) {
-        let key = "last_book_update_check"
-        let lastCheck = UserDefaults.standard.double(forKey: key)
-        let oneDayInSeconds: TimeInterval = 86400
-        var count = 0
-
-        if !force, Date().timeIntervalSince1970 - lastCheck < oneDayInSeconds {
-            Task { @MainActor [count] in
-                completion(count)
-            }
-            return
-        }
-
-        Task.detached(priority: .utility) {
-            guard let items = try? await BookUpdateManager.shared
-                .fetchAvailableUpdates(from: BookUpdateViewModel.mainCSVURL)
-            else {
-                await MainActor.run {
-                    completion(0)
-                }
-                return
-            }
-
-            count = items.filter(\.needsUpdate).count
-
-            UserDefaults.standard.set(
-                Date().timeIntervalSince1970,
-                forKey: key
-            )
-
-            await MainActor.run { [count] in
-                completion(count)
-            }
-        }
+    private struct InPlaceBookUpdate {
+        let existing: BooksData
+        let fetched: BooksData
+        let oldCatId: Int?
+        let oldArchive: Int
+        let oldTitle: String
     }
 
     /// Update atau insert books berdasarkan BookUpdateResult
-    /// - Parameter updateResults: Results dari book update process
-    func processBookUpdates(_ updateResults: [BookUpdateResult]) async throws {
-        guard !updateResults.isEmpty else { return }
+    func applyBookUpdatesToMemory(_ updateResults: [BookUpdateResult]) async throws -> CatalogUpdateDelta {
+        let activeResults = updateResults.filter { $0.action != .skipped }
+        guard !activeResults.isEmpty else {
+            return CatalogUpdateDelta(insertedBooks: [], updatedBookIds: [])
+        }
 
+        let fetchedList = try db.fetchBooks(byIds: activeResults.map(\.bookId))
+        let fetchedById = Dictionary(uniqueKeysWithValues: fetchedList.map { ($0.id, $0) })
+
+        var inPlacePairs: [InPlaceBookUpdate] = []
         var insertedBooks: [(categoryId: Int, book: BooksData)] = []
         var updatedBookIds: Set<Int> = []
-
-        for result in updateResults {
-            switch result.action {
-            case .inserted:
-                if let inserted = try applyInsertedBook(result) {
-                    insertedBooks.append(inserted)
-                }
-            case .updated:
-                if let updatedId = try applyUpdatedBook(result.bookId) {
-                    updatedBookIds.insert(updatedId)
-                }
-            case .skipped:
-                break
-            }
-        }
-
-        // Kirim combined notification
-        if !insertedBooks.isEmpty || !updatedBookIds.isEmpty {
-            NotificationCenter.default.postBooksChanged(
-                insertedBooks: insertedBooks,
-                updatedBookIds: updatedBookIds
-            )
-        }
-    }
-
-    private func applyInsertedBook(_ result: BookUpdateResult) throws -> (categoryId: Int, book: BooksData)? {
-        guard let book = try db.fetchBook(byId: result.bookId) else { return nil }
-        var inserted: (categoryId: Int, book: BooksData)?
+        var booksForArchiveSync: [BooksData] = []
 
         state.withLock { state in
-            state.booksById[result.bookId] = book
-            let categoryId = result.catId
-            if let category = state.categoryMap[categoryId] {
-                category.insertBookSorted(book)
-                inserted = (categoryId, book)
-            }
-        }
+            for result in activeResults {
+                guard let fetched = fetchedById[result.bookId] else { continue }
+                switch result.action {
+                case .inserted:
+                    state.booksById[result.bookId] = fetched
+                    if let category = state.categoryMap[result.catId] {
+                        category.insertBookSorted(fetched)
+                        insertedBooks.append((result.catId, fetched))
+                    }
+                    booksForArchiveSync.append(fetched)
 
-        updateArchiveForBooks([book])
-        return inserted
-    }
+                case .updated:
+                    if let existing = state.booksById[result.bookId] {
+                        inPlacePairs.append(InPlaceBookUpdate(
+                            existing: existing,
+                            fetched: fetched,
+                            oldCatId: existing.catId,
+                            oldArchive: existing.archive,
+                            oldTitle: existing.book
+                        ))
+                        booksForArchiveSync.append(existing)
+                    } else {
+                        state.booksById[result.bookId] = fetched
+                        if let newCatId = fetched.catId, let targetCat = state.categoryMap[newCatId] {
+                            targetCat.insertBookSorted(fetched)
+                        }
+                        booksForArchiveSync.append(fetched)
+                    }
+                    updatedBookIds.insert(result.bookId)
 
-    private func applyUpdatedBook(_ bookId: Int) throws -> Int? {
-        guard let book = try db.fetchBook(byId: bookId) else { return nil }
-
-        state.withLock { state in
-            state.booksById[bookId] = book
-            updateBookInHierarchy(book, in: state.allRootCategories)
-        }
-
-        BookPageCache.shared.remove(bookId: bookId)
-        updateArchiveForBooks([book])
-        return bookId
-    }
-
-    /// Update single book di hierarchy tree
-    private func updateBookInHierarchy(_ updatedBook: BooksData, in rootCategories: [CategoryData]) {
-        // Cari book di tree dan replace
-        for category in rootCategories where replaceBookInCategory(category, with: updatedBook) {
-            break
-        }
-    }
-
-    private func replaceBookInCategory(_ category: CategoryData, with book: BooksData) -> Bool {
-        // Cek children langsung
-        for (index, child) in category.children.enumerated() {
-            if let existingBook = child as? BooksData, existingBook.id == book.id {
-                category.children[index] = book
-                return true
-            } else if let subCategory = child as? CategoryData {
-                if replaceBookInCategory(subCategory, with: book) {
-                    return true
+                case .skipped:
+                    break
                 }
             }
         }
-        return false
+
+        if !inPlacePairs.isEmpty {
+            await applyInPlaceBookUpdates(inPlacePairs)
+        }
+
+        updateArchiveForBooks(booksForArchiveSync)
+
+        return CatalogUpdateDelta(insertedBooks: insertedBooks, updatedBookIds: updatedBookIds)
+    }
+
+    private func applyInPlaceBookUpdates(_ inPlacePairs: [InPlaceBookUpdate]) async {
+        await MainActor.run {
+            for pair in inPlacePairs {
+                pair.existing.applyMetadata(from: pair.fetched)
+            }
+        }
+
+        state.withLock { state in
+            for pair in inPlacePairs {
+                let bookId = pair.existing.id
+                if pair.oldCatId != pair.fetched.catId || pair.oldTitle != pair.fetched.book {
+                    for root in state.allRootCategories {
+                        removeBookFromHierarchy(root, bookId: bookId)
+                    }
+                    if let newCatId = pair.fetched.catId, let targetCat = state.categoryMap[newCatId] {
+                        targetCat.insertBookSorted(pair.existing)
+                    }
+                }
+
+                if pair.oldArchive != pair.fetched.archive, pair.oldArchive > 0 {
+                    let tableName = "b\(bookId)"
+                    state.archives[pair.oldArchive]?.tables.removeAll { $0 == tableName }
+                    state.archives[pair.oldArchive]?.books.removeAll { $0.id == bookId }
+                }
+            }
+        }
     }
 
     /// Update archive untuk beberapa buku
@@ -1127,38 +868,5 @@ extension LibraryDataManager {
                 state.archives[archiveId]?.books.append(book)
             }
         }
-    }
-}
-
-// MARK: - Notification Names
-
-extension Notification.Name {
-    static let booksChanged = Notification.Name("booksChanged")
-    static let bookIntegrated = Notification.Name("bookIntegrated")
-    static let bookIdMigrated = Notification.Name("bookIdMigrated")
-}
-
-// MARK: - Type-safe Posting Helper
-
-extension NotificationCenter {
-    func postBooksChanged(
-        insertedBooks: [(categoryId: Int, book: BooksData)],
-        updatedBookIds: Set<Int>
-    ) {
-        let payload = BooksChangedNotification(
-            insertedBooks: insertedBooks,
-            updatedBookIds: updatedBookIds
-        )
-        post(name: .booksChanged, object: payload)
-    }
-}
-
-extension Notification {
-    var bookIdMigration: (oldId: Int, newId: Int)? {
-        guard let userInfo,
-              let oldId = userInfo["oldId"] as? Int,
-              let newId = userInfo["newId"] as? Int
-        else { return nil }
-        return (oldId, newId)
     }
 }

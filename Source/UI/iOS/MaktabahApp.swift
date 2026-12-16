@@ -35,26 +35,46 @@ struct MaktabahApp: App {
     }
 
     private func setupGlobalAppearances() {
-        // -- Navigation Bar --
+        let translucentTintBg: UIColor? = useDefaultTheme
+            ? nil
+            : UIColor.appSecondaryBackground.withAlphaComponent(0.8)
+
         if #unavailable(iOS 26) {
-            let appearance = UINavigationBarAppearance()
-            appearance.configureWithDefaultBackground()
-            if !useDefaultTheme {
-                appearance.backgroundColor = .appSecondaryBackground
+            // -- Navigation Bar --
+            let navAppearance = UINavigationBarAppearance()
+            navAppearance.configureWithDefaultBackground()
+            if let translucentTintBg {
+                navAppearance.backgroundColor = translucentTintBg
             }
+            UINavigationBar.appearance().standardAppearance = navAppearance
+            UINavigationBar.appearance().compactAppearance = navAppearance
 
-            UINavigationBar.appearance().standardAppearance = appearance
-            UINavigationBar.appearance().compactAppearance = appearance
-        }
-        UINavigationBar.appearance().tintColor = useDefaultTheme ? nil : UIColor.iosTint
+            // -- Bottom Toolbar (.bottomBar / UIToolbar) --
+            let toolbarAppearance = UIToolbarAppearance()
+            toolbarAppearance.configureWithDefaultBackground()
+            if let translucentTintBg {
+                toolbarAppearance.backgroundColor = translucentTintBg
+            }
+            let toolbarEdgeAppearance = UIToolbarAppearance()
+            toolbarEdgeAppearance.configureWithTransparentBackground()
 
-        // -- Tab Bar --
-        let barAppearance = UITabBarAppearance()
-        barAppearance.configureWithDefaultBackground()
-        if !useDefaultTheme {
-            barAppearance.backgroundColor = .appSecondaryBackground
+            UIToolbar.appearance().standardAppearance = toolbarAppearance
+            UIToolbar.appearance().compactAppearance = toolbarAppearance
+            UIToolbar.appearance().scrollEdgeAppearance = toolbarEdgeAppearance
+            UIToolbar.appearance().compactScrollEdgeAppearance = toolbarEdgeAppearance
+
+            // -- Tab Bar --
+            let barAppearance = UITabBarAppearance()
+            barAppearance.configureWithDefaultBackground()
+            if let translucentTintBg {
+                barAppearance.backgroundColor = translucentTintBg
+            }
+            UITabBar.appearance().standardAppearance = barAppearance
         }
-        UITabBar.appearance().standardAppearance = barAppearance
+
+        let tint: UIColor? = useDefaultTheme ? nil : UIColor.iosTint
+        UINavigationBar.appearance().tintColor = tint
+        UIToolbar.appearance().tintColor = tint
     }
 
     var body: some Scene {

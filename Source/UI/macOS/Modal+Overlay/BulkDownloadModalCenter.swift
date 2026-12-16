@@ -197,7 +197,7 @@ final class BulkDownloadModalCenter {
         return downloadResults
     }
 
-    nonisolated private func handleBookCompleted(
+    private nonisolated func handleBookCompleted(
         book: BooksData,
         result: Result<URL, Error>,
         report: BoundedBulkDownloader.ProgressReport,
@@ -223,12 +223,13 @@ final class BulkDownloadModalCenter {
 
     private func executeSerialIntegrations(successfulDownloads: [BooksData], vc: BulkDownloadVC, integrateTotal: Int) async -> Int {
         var completedIntegrations = 0
+        var integratedBooks: [BooksData] = []
         vc.updateIntegrateProgress(completed: 0, total: integrateTotal)
 
         for book in successfulDownloads {
             guard !Task.isCancelled else { break }
 
-            if BookArchiveIntegrator.shared.isBookIntegrated(book) {
+            if IntegrationCache.shared.isBookIntegrated(book) {
                 vc.updateStatus(bookId: book.id, status: .done)
                 completedIntegrations += 1
                 vc.updateIntegrateProgress(
@@ -238,9 +239,30 @@ final class BulkDownloadModalCenter {
                 continue
             }
 
-            do {
-                try await BookArchiveIntegrator.shared.ensureBookIntegrated(
-                    book,
+            if await integrateSingleBundleBook(book, vc: vc) {
+                integratedBooks.append(book)
+                if integratedBooks.count >= 10 {
+                    await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
+                    integratedBooks.removeAll(keepingCapacity: true)
+                }
+            }
+
+            completedIntegrations += 1
+            vc.updateIntegrateProgress(
+                completed: completedIntegrations,
+                total: integrateTotal
+            )
+        }
+
+        await BookMutationEngine.shared.finalizeBatchBundleIntegrations(integratedBooks)
+        return completedIntegrations
+    }
+
+    private func integrateSingleBundleBook(_ book: BooksData, vc: BulkDownloadVC) async -> Bool {
+        do {
+            let didWrite = try await BookMutationEngine.shared.writeBundleBookToArchive(
+                book,
+                callbacks: .init(
                     onIntegrating: {
                         await MainActor.run {
                             vc.updateStatus(bookId: book.id, status: .integrating)
@@ -260,21 +282,16 @@ final class BulkDownloadModalCenter {
                         }
                     }
                 )
-                vc.updateStatus(bookId: book.id, status: .done)
-            } catch {
-                vc.updateStatus(
-                    bookId: book.id,
-                    status: .failed(error.localizedDescription)
-                )
-            }
-
-            completedIntegrations += 1
-            vc.updateIntegrateProgress(
-                completed: completedIntegrations,
-                total: integrateTotal
             )
+            vc.updateStatus(bookId: book.id, status: .done)
+            return didWrite
+        } catch {
+            vc.updateStatus(
+                bookId: book.id,
+                status: .failed(error.localizedDescription)
+            )
+            return false
         }
-        return completedIntegrations
     }
 
     private func finalizeProcess(books: [BooksData], vc: BulkDownloadVC, completedIntegrations: Int, integrateTotal: Int) {

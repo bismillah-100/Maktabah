@@ -131,6 +131,24 @@ extension String {
         }
     }
 
+    private struct ArabicMatchHit {
+        let range: NSRange
+        let keywordIndex: Int
+        let wordStartIdx: Int
+        let wordEndIdx: Int
+        let isExactOrPrefix: Bool
+    }
+
+    private static func isExactOrArticleMatch(tw: ArabicSearchTextWord, qw: ArabicSearchQueryWord) -> Bool {
+        if tw.text == qw.norm { return true }
+        let diff = tw.text.count - qw.norm.count
+        guard (1 ... 3).contains(diff), tw.text.hasSuffix(qw.norm) else { return false }
+        let prefix = tw.text.prefix(diff)
+        return prefix == "ال" || prefix == "و" || prefix == "ف" || prefix == "ب" ||
+            prefix == "ك" || prefix == "ل" || prefix == "وال" || prefix == "بال" ||
+            prefix == "فال" || prefix == "كال" || prefix == "لل"
+    }
+
     private static func isWordMatch(tw: ArabicSearchTextWord, qw: ArabicSearchQueryWord) -> Bool {
         tw.text == qw.norm || tw.core == qw.core || tw.text == qw.core || tw.core == qw.norm
     }
@@ -141,11 +159,11 @@ extension String {
         indexMap: [Int],
         totalUtf16Length: Int,
         keywordIndex: Int
-    ) -> [(range: NSRange, keywordIndex: Int)] {
+    ) -> [ArabicMatchHit] {
         let m = queryWords.count
         guard m <= textWords.count else { return [] }
 
-        var result: [(range: NSRange, keywordIndex: Int)] = []
+        var result: [ArabicMatchHit] = []
 
         for i in 0 ... (textWords.count - m) {
             let sequenceMatches = (0 ..< m).allSatisfy { j in
@@ -153,6 +171,10 @@ extension String {
             }
 
             guard sequenceMatches else { continue }
+            let isExact = (0 ..< m).allSatisfy { j in
+                isExactOrArticleMatch(tw: textWords[i + j], qw: queryWords[j])
+            }
+
             let firstWord = textWords[i]
             let lastWord = textWords[i + m - 1]
             let normStartIdx = firstWord.normStartIdx
@@ -163,97 +185,95 @@ extension String {
             let rawUtf16End = normEndIdx < indexMap.count ? indexMap[normEndIdx] : totalUtf16Length
             guard rawUtf16End > rawUtf16Start else { continue }
 
-            let nsRange = NSRange(location: rawUtf16Start, length: rawUtf16End - rawUtf16Start)
-            result.append((range: nsRange, keywordIndex: keywordIndex))
+            result.append(
+                ArabicMatchHit(
+                    range: NSRange(location: rawUtf16Start, length: rawUtf16End - rawUtf16Start),
+                    keywordIndex: keywordIndex,
+                    wordStartIdx: i,
+                    wordEndIdx: i + m - 1,
+                    isExactOrPrefix: isExact
+                )
+            )
         }
 
         return result
     }
 
-    func findArabicMatchingRangesWithIndex(keywords: [String]) -> [(range: NSRange, keywordIndex: Int)] {
+    private func findArabicMatchHits(keywords: [String]) -> [ArabicMatchHit] {
         guard !keywords.isEmpty, !isEmpty else { return [] }
 
         let scalarMap = buildNormalizedArabicScalarMap()
         let textWords = Self.extractArabicSearchWords(from: scalarMap.normalizedText)
         guard !textWords.isEmpty else { return [] }
 
-        var ranges: [(range: NSRange, keywordIndex: Int)] = []
+        var hits: [ArabicMatchHit] = []
 
         for (keywordIndex, keyword) in keywords.enumerated() {
             let queryWords = Self.parseArabicQueryWords(from: keyword)
             guard !queryWords.isEmpty else { continue }
-            let matchRanges = Self.findQueryWordMatches(
+            let matchHits = Self.findQueryWordMatches(
                 queryWords: queryWords,
                 textWords: textWords,
                 indexMap: scalarMap.indexMap,
                 totalUtf16Length: scalarMap.totalUtf16Length,
                 keywordIndex: keywordIndex
             )
-            for item in matchRanges where !ranges.contains(where: { $0.range == item.range && $0.keywordIndex == item.keywordIndex }) {
-                ranges.append(item)
-            }
+            hits.append(contentsOf: matchHits)
         }
 
-        ranges.sort { $0.range.location < $1.range.location }
-        return ranges
+        hits.sort { $0.range.location < $1.range.location }
+        return hits
     }
 
-    func snippetAround(keywords: [String], contextLength: Int = 60) -> String {
-        let ranges = findArabicMatchingRanges(keywords: keywords)
-        guard let firstRange = ranges.first,
-              let targetRange = Range(firstRange, in: self)
-        else {
-            let limit = min(count, contextLength * 2)
-            return String(prefix(limit)).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    func findArabicMatchingRangesWithIndex(keywords: [String]) -> [(range: NSRange, keywordIndex: Int)] {
+        findArabicMatchHits(keywords: keywords).map { (range: $0.range, keywordIndex: $0.keywordIndex) }
+    }
+
+    func snippetAround(keywords: [String], contextLength: Int = 60) -> SnippetResult {
+        let hits = findArabicMatchHits(keywords: keywords)
+        guard !hits.isEmpty else {
+            return SnippetResult(text: fallbackPrefixSnippet(contextLength: contextLength),
+                                 remainingCount: 0)
+        }
+        let windows = buildAroundWindows(from: hits, contextLength: contextLength)
+        return buildMultiWindowSnippet(windows: windows, baseContextLength: contextLength)
+    }
+
+    private func buildAroundWindows(
+        from sortedHits: [ArabicMatchHit],
+        contextLength: Int
+    ) -> [(range: NSRange, score: Int)] {
+        var windows: [(range: NSRange, score: Int)] = []
+        let maxSpanUtf16 = contextLength * 2
+        var i = 0
+
+        while i < sortedHits.count {
+            let startLoc = sortedHits[i].range.location
+            var endLoc = startLoc + sortedHits[i].range.length
+            var kwMask = 1 << min(sortedHits[i].keywordIndex, 62)
+            var exactBonus = sortedHits[i].isExactOrPrefix ? 1 : 0
+
+            var j = i + 1
+            while j < sortedHits.count {
+                let nextEnd = sortedHits[j].range.location + sortedHits[j].range.length
+                guard nextEnd - startLoc <= maxSpanUtf16 else { break }
+                endLoc = nextEnd
+                kwMask |= (1 << min(sortedHits[j].keywordIndex, 62))
+                if sortedHits[j].isExactOrPrefix { exactBonus += 1 }
+                j += 1
+            }
+
+            let score = (kwMask.nonzeroBitCount * 1000) + (exactBonus * 100)
+            windows.append((NSRange(location: startLoc, length: endLoc - startLoc), score))
+            i = j
         }
 
-        return buildSnippetString(targetStart: targetRange.lowerBound, targetEnd: targetRange.upperBound, contextLength: contextLength)
+        return windows
     }
 
     private func countWordsBetweenBounds(startBound: String.Index, endBound: String.Index) -> Int {
         let textBetween = self[startBound ..< endBound]
         return textBetween.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
-    }
-
-    private func findNearClusterBounds(
-        sortedRanges: [(range: NSRange, keywordIndex: Int)],
-        uniqueKeywordsCount: Int,
-        nearDistance: Int
-    ) -> (start: String.Index, end: String.Index)? {
-        guard uniqueKeywordsCount > 1 else { return nil }
-
-        var minWordDistance = Int.max
-        let maxAllowedDistance = nearDistance * (uniqueKeywordsCount - 1) + 5
-        var bestStartIdx: String.Index?
-        var bestEndIdx: String.Index?
-
-        for i in 0 ..< sortedRanges.count {
-            var currentSet = Set<Int>()
-            for j in i ..< sortedRanges.count {
-                currentSet.insert(sortedRanges[j].keywordIndex)
-                guard currentSet.count == uniqueKeywordsCount else { continue }
-
-                let startRange = sortedRanges[i].range
-                let endRange = sortedRanges[j].range
-
-                guard let startBound = Range(startRange, in: self)?.upperBound,
-                      let endBound = Range(endRange, in: self)?.lowerBound,
-                      startBound <= endBound else { continue }
-
-                let wordsBetween = countWordsBetweenBounds(startBound: startBound, endBound: endBound)
-                if wordsBetween <= maxAllowedDistance, wordsBetween < minWordDistance {
-                    minWordDistance = wordsBetween
-                    bestStartIdx = Range(startRange, in: self)?.lowerBound
-                    bestEndIdx = Range(endRange, in: self)?.upperBound
-                }
-                break
-            }
-        }
-
-        if let bestStartIdx, let bestEndIdx {
-            return (bestStartIdx, bestEndIdx)
-        }
-        return nil
     }
 
     private func buildSnippetString(targetStart: String.Index, targetEnd: String.Index, contextLength: Int) -> String {
@@ -268,42 +288,120 @@ extension String {
             endIdx = spaceIdx
         }
 
-        let rawSnippet = self[startIdx ..< endIdx]
-        var cleanSnippet = rawSnippet
-            .replacing("\n", with: " ")
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-
-        if startIdx > startIndex { cleanSnippet = "..." + cleanSnippet }
-        if endIdx < endIndex { cleanSnippet = cleanSnippet + "..." }
-
-        return cleanSnippet
+        var rawSnippet = String(self[startIdx ..< endIdx])
+        if startIdx > startIndex { rawSnippet = "..." + rawSnippet }
+        if endIdx < endIndex { rawSnippet += "..." }
+        return rawSnippet
     }
 
-    func snippetNear(keywords: [String], nearDistance: Int, contextLength: Int = 60) -> String {
-        let rangesWithIndex = findArabicMatchingRangesWithIndex(keywords: keywords)
-        guard !rangesWithIndex.isEmpty else {
-            let limit = min(count, contextLength * 2)
-            return String(prefix(limit)).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    private func collapseWhitespaceIfNeeded(_ text: String) -> String {
+        if text.contains("\n") || text.contains("\r") || text.contains("\t") || text.contains("  ") {
+            return text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        }
+        return text
+    }
+
+    private func fallbackPrefixSnippet(contextLength: Int) -> String {
+        let limit = min(count, contextLength * 2)
+        return collapseWhitespaceIfNeeded(String(prefix(limit)))
+    }
+
+    private func buildMultiWindowSnippet(
+        windows: [(range: NSRange, score: Int)],
+        baseContextLength: Int
+    ) -> SnippetResult {
+        let maxVisible = 3
+        let sorted = windows.sorted {
+            if $0.score != $1.score { return $0.score > $1.score }
+            return $0.range.location < $1.range.location
+        }
+        var accepted: [NSRange] = []
+        let minGap = baseContextLength
+        for item in sorted {
+            let overlaps = accepted.contains { existing in
+                let lhsEnd = existing.location + existing.length + minGap
+                let rhsEnd = item.range.location + item.range.length + minGap
+                return item.range.location < lhsEnd && existing.location < rhsEnd
+            }
+            if !overlaps {
+                accepted.append(item.range)
+            }
+        }
+        let selected = Array(accepted.prefix(maxVisible))
+        let remainingCount = accepted.count - selected.count
+        let perClusterContext: Int = switch selected.count {
+        case 1: baseContextLength
+        case 2: max(25, baseContextLength / 2)
+        default: max(18, baseContextLength / 3)
         }
 
-        let sortedRanges = rangesWithIndex.sorted(by: { $0.range.location < $1.range.location })
-        let uniqueKeywordsCount = Set(sortedRanges.map(\.keywordIndex)).count
+        let pieces: [String] = selected.compactMap { nsRange in
+            guard let range = Range(nsRange, in: self) else { return nil }
+            return buildSnippetString(
+                targetStart: range.lowerBound,
+                targetEnd: range.upperBound,
+                contextLength: perClusterContext
+            )
+        }
 
-        let bounds = findNearClusterBounds(
-            sortedRanges: sortedRanges,
-            uniqueKeywordsCount: uniqueKeywordsCount,
-            nearDistance: nearDistance
+        guard !pieces.isEmpty else {
+            return .init(
+                text: fallbackPrefixSnippet(contextLength: baseContextLength),
+                remainingCount: 0
+            )
+        }
+
+        return .init(
+            text: collapseWhitespaceIfNeeded(pieces.joined(separator: " ~ ")),
+            remainingCount: remainingCount
         )
+    }
 
-        let targetStart = bounds?.start ?? (Range(sortedRanges[0].range, in: self)?.lowerBound)
-        let targetEnd = bounds?.end ?? (Range(sortedRanges[0].range, in: self)?.upperBound)
-
-        guard let targetStart, let targetEnd else {
-            let limit = min(count, contextLength * 2)
-            return String(prefix(limit)).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    func snippetNear(keywords: [String], nearDistance: Int, contextLength: Int = 60) -> SnippetResult {
+        let hits = findArabicMatchHits(keywords: keywords)
+        guard !hits.isEmpty else {
+            return .init(text: fallbackPrefixSnippet(contextLength: contextLength),
+                         remainingCount: 0)
         }
 
-        return buildSnippetString(targetStart: targetStart, targetEnd: targetEnd, contextLength: contextLength)
+        let uniqueKeywordsCount = Set(hits.map(\.keywordIndex)).count
+        guard uniqueKeywordsCount > 1 else {
+            let windows = buildAroundWindows(from: hits, contextLength: contextLength)
+            return buildMultiWindowSnippet(windows: windows, baseContextLength: contextLength)
+        }
+
+        let maxAllowedDistance = nearDistance * (uniqueKeywordsCount - 1) + 5
+        var windows: [(range: NSRange, score: Int)] = []
+
+        for i in 0 ..< hits.count {
+            var kwMask = 0
+            var exactMask = 0
+
+            for j in i ..< hits.count {
+                let bit = 1 << min(hits[j].keywordIndex, 62)
+                kwMask |= bit
+                if hits[j].isExactOrPrefix { exactMask |= bit }
+                guard kwMask.nonzeroBitCount == uniqueKeywordsCount else { continue }
+
+                let wordsBetween = max(0, hits[j].wordStartIdx - hits[i].wordEndIdx - 1)
+                if wordsBetween <= maxAllowedDistance {
+                    let startLoc = hits[i].range.location
+                    let endLoc = hits[j].range.location + hits[j].range.length
+                    let score = (exactMask.nonzeroBitCount * 1000) - wordsBetween
+                    windows.append((NSRange(location: startLoc, length: endLoc - startLoc), score))
+                }
+                break
+            }
+        }
+
+        if windows.isEmpty {
+            return buildMultiWindowSnippet(
+                windows: [(hits[0].range, 0)],
+                baseContextLength: contextLength
+            )
+        }
+
+        return buildMultiWindowSnippet(windows: windows, baseContextLength: contextLength)
     }
 
     private func shrinkWindowLeft(

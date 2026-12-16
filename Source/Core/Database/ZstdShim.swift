@@ -40,6 +40,23 @@ func ZSTD_compress(
     _ compressionLevel: Int32
 ) -> Int
 
+@_silgen_name("ZSTD_createCCtx")
+func ZSTD_createCCtx() -> OpaquePointer?
+
+@_silgen_name("ZSTD_freeCCtx") @discardableResult
+func ZSTD_freeCCtx(_ cctx: OpaquePointer?) -> Int
+
+@_silgen_name("ZSTD_compressCCtx")
+// swiftlint:disable:next function_parameter_count
+func ZSTD_compressCCtx(
+    _ cctx: OpaquePointer?,
+    _ dst: UnsafeMutableRawPointer?,
+    _ dstCapacity: Int,
+    _ src: UnsafeRawPointer?,
+    _ srcSize: Int,
+    _ compressionLevel: Int32
+) -> Int
+
 @_silgen_name("ZSTD_createDCtx")
 func ZSTD_createDCtx() -> OpaquePointer?
 

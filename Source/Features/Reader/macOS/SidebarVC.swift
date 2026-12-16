@@ -17,9 +17,9 @@ class SidebarVC: NSViewController {
     @IBOutlet weak var xBtn: NSButton!
 
     weak var delegate: SidebarDelegate?
+    var onSearchCleared: (() -> Void)?
 
     var tocTree: [TOCNode] = []
-    var idToRow: [Int: Int] = [:]
 
     var filteredTree: [TOCNode] = []
     var flatNodes: [TOCNode] = []
@@ -156,6 +156,8 @@ class SidebarVC: NSViewController {
     }
 
     func updateTOC(_ nodes: [TOCNode]) {
+        filteredTree.removeAll()
+        searchField?.stringValue.removeAll()
         tocTree = nodes
 
         var flat: [TOCNode] = []
@@ -171,7 +173,6 @@ class SidebarVC: NSViewController {
         flatNodes = flat
 
         outlineView.reloadData()
-        rebuildLookupCache()
     }
 
     @IBAction func searchContents(_ sender: NSSearchField) {
@@ -180,34 +181,25 @@ class SidebarVC: NSViewController {
     }
 
     func startSearch(_ query: String) {
-        if query.isEmpty {
+        let query = query.trimmingCharacters(in: .whitespaces)
+
+        guard !query.isEmpty else {
             filteredTree = []
-        } else {
-            // perf: Use a single-pass filter on pre-flattened nodes to avoid recursive tree traversals on each search keystroke
-            filteredTree = flatNodes.filter { $0.bab.localizedStandardContains(query) }
+            outlineView.reloadData()
+            outlineView.collapseItem(nil, collapseChildren: true)
+            onSearchCleared?()
+            return
         }
+
+        filteredTree = flatNodes.filter { $0.bab.localizedStandardContains(query) }
         outlineView.reloadData()
         outlineView.expandItem(nil, expandChildren: true) // supaya semua hasil terlihat
-        rebuildLookupCache()
-    }
-
-    @MainActor
-    func rebuildLookupCache() {
-        guard let outlineView else { return }
-        idToRow.removeAll(keepingCapacity: true)
-
-        for row in 0 ..< outlineView.numberOfRows {
-            if let node = outlineView.item(atRow: row) as? TOCNode {
-                idToRow[node.id] = row
-            }
-        }
     }
 
     func cleanUpOutlineView() {
         filteredTree.removeAll()
         tocTree.removeAll()
         flatNodes.removeAll()
-        idToRow.removeAll()
         searchField.stringValue.removeAll()
         outlineView.reloadData()
     }
@@ -323,33 +315,74 @@ extension SidebarVC: NSOutlineViewDelegate {
 
 extension SidebarVC {
     @MainActor
-    func selectNode(_ node: TOCNode, path: [TOCNode]?) {
+    func selectNode(_ node: TOCNode, path: [TOCNode]?, scrollToSelection: Bool = true) {
         guard let outlineView else { return }
 
         enableDelegate = false
 
         // 1) expand semua parent agar row ada di outlineView
         if let path {
-            // expand parents (exclude the node itself)
-            for parent in path.dropLast() {
+            for parent in path.dropLast() where !outlineView.isItemExpanded(parent) {
                 outlineView.expandItem(parent)
             }
-            // 2) rebuild cache karena jumlah rows berubah akibat expand
-            rebuildLookupCache()
         }
 
-        // 3) ambil row dan select
-        if let row = idToRow[node.id] {
+        // 2) ambil row langsung dari outlineView dan select
+        let row = outlineView.row(forItem: node)
+        if row >= 0 {
             // hindari re-select jika sudah selected
             if outlineView.selectedRow != row {
                 outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                outlineView.scrollRowToVisible(row)
+                if scrollToSelection {
+                    outlineView.scrollRowToVisible(row)
+                }
             }
         } else {
             outlineView.deselectAll(nil)
         }
 
         enableDelegate = true
+    }
+
+    @MainActor
+    func restorePresentation(expandedNodeIDs: [Int], scrollOrigin: CGPoint?) {
+        guard let outlineView else { return }
+        let expandedSet = Set(expandedNodeIDs)
+
+        enableDelegate = false
+        defer { enableDelegate = true }
+
+        if !expandedSet.isEmpty {
+            outlineView.beginUpdates()
+            func expandMatchingNodes(in nodes: [TOCNode]) {
+                for node in nodes where !node.children.isEmpty {
+                    if expandedSet.contains(node.id) {
+                        outlineView.expandItem(node)
+                    }
+                    expandMatchingNodes(in: node.children)
+                }
+            }
+            expandMatchingNodes(in: tocTree)
+            outlineView.endUpdates()
+        }
+
+        if let scrollOrigin {
+            restoreScrollPosition(scrollOrigin)
+        }
+    }
+
+    @MainActor
+    func restoreScrollPosition(_ origin: CGPoint) {
+        guard let scrollView else { return }
+        scrollView.layoutSubtreeIfNeeded()
+
+        let clipView = scrollView.contentView
+        let targetOrigin = clipView.constrainBoundsRect(
+            NSRect(origin: origin, size: clipView.bounds.size)
+        ).origin
+
+        clipView.scroll(to: targetOrigin)
+        scrollView.reflectScrolledClipView(clipView)
     }
 
     @objc private func onDoubleClick(_ sender: AnyObject) {

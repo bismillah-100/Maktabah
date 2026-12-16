@@ -354,7 +354,7 @@ extension AppDelegate {
                 message: error.localizedDescription
             )
         } else {
-            DatabaseManager.shared.reloadConnectionAndLibrary()
+            BookMutationEngine.shared.switchLibraryFolder()
             closeProgressWindow()
             ReusableFunc.showAlert(
                 title: "Update Complete",

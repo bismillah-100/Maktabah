@@ -194,8 +194,9 @@ class BaseHierarchicalListViewController<ItemType: Hashable & Sendable>: UIViewC
     /// Reconfigure specific items only.
     func reconfigureItems(_ items: [ItemType]) {
         guard isViewLoaded, dataSource != nil else { return }
+        var seen = Set<ItemType>()
         let validItems = items.compactMap { item -> ItemType? in
-            guard dataSource.indexPath(for: item) != nil else { return nil }
+            guard seen.insert(item).inserted, dataSource.indexPath(for: item) != nil else { return nil }
             return item
         }
         guard !validItems.isEmpty else { return }

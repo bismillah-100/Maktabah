@@ -39,6 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     fileprivate weak var quranWindow: NSWindow?
     fileprivate weak var settingsWindow: NSWindow?
+    private var lifecycleSubscription: LifecycleSubscription?
 
     fileprivate var keyWindow: MainWindow? {
         NSApp.keyWindow as? MainWindow
@@ -58,6 +59,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var coreDownloadProgressState: CoreDownloadProgressState?
     var coreDownloadProgressView: CoreDownloadProgressView?
     var coreDownloader: CoreDatabaseDownloader?
+    
+    // BookUpdater Task
+    private var updateCheckDebounceTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -122,13 +126,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Check for book updates in background (throttled 24h, low priority)
         checkBookUpdatesPeriodically()
 
-        NotificationCenter.default.addObserver(
-            forName: .booksChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.checkBookUpdatesPeriodically(force: true)
+        lifecycleSubscription = BookLifecycleBus.shared.subscribe(phase: .presentation) { [weak self] event in
+            switch event {
+            case .updated:
+                self?.schedulePeriodicUpdateCheck()
+            case let .integrated(_, _, insertedByCategory) where !insertedByCategory.isEmpty:
+                self?.schedulePeriodicUpdateCheck()
+            case let .deleted(_, _, removedFromCatalog) where !removedFromCatalog.isEmpty:
+                self?.schedulePeriodicUpdateCheck()
+            default:
+                break
             }
         }
     }
@@ -336,6 +343,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if mainWindowController?.window === window {
             mainWindowController = windowControllers.first
         }
+        if !isTerminating, !windowControllers.isEmpty {
+            scheduleSessionSave()
+        }
     }
 
     // MARK: - App Launch
@@ -474,7 +484,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Book Updates Periodic Check & Badge
 
     fileprivate func checkBookUpdatesPeriodically(force: Bool = false) {
-        LibraryDataManager.shared.checkBookUpdatesPeriodically(
+        BookUpdateManager.shared.checkBookUpdatesPeriodically(
             force: force
         ) { [weak self] count in
             self?.bookUpdatesMenuItem?.badge = count > 0
@@ -482,20 +492,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    fileprivate func schedulePeriodicUpdateCheck() {
+        updateCheckDebounceTask?.cancel()
+        updateCheckDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.checkBookUpdatesPeriodically(force: true)
+        }
+    }
+
     @IBAction func importOfflineBook(_ sender: Any?) {
         showOfflineImportWindow()
     }
 
+    private weak var offlineImportWindow: NSWindow?
+
     private func showOfflineImportWindow() {
-        let contentView = OfflineImportFormView(onImport: { [weak self]
-            (url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?) async in
-                guard let self else { return }
-                await performCustomImport(
-                    url: url,
-                    metadata: metadata,
-                    authorRow: authorRow
+        let contentView = OfflineImportFormView { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success:
+                offlineImportWindow?.close()
+                offlineImportWindow = nil
+                ReusableFunc.showAlert(
+                    title: String(localized: .Library.importSuccess),
+                    message: String(localized: .Library.importSuccessDesc)
                 )
-        })
+            case let .failure(error):
+                ReusableFunc.showAlert(
+                    title: String(localized: .Library.importError),
+                    message: error.localizedDescription
+                )
+                Logger.library.error("[Offline Import] Failed to import book: \(error.localizedDescription, privacy: .public)")
+            }
+        }
 
         let hostingView = NSHostingView(rootView: contentView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 600)
@@ -506,37 +536,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             title: "Import Offline Book"
         )
 
+        offlineImportWindow = window
         window.titleVisibility = .hidden
         window.makeKeyAndOrderFront(nil as Any?)
-    }
-
-    @MainActor
-    private func performCustomImport(
-        url: URL, metadata: BookMetadata, authorRow: [String: any Sendable]?
-    ) async {
-        do {
-            let result = try await BookUpdateManager
-                .shared.importOfflineUpdate(
-                    from: url,
-                    providedMetadata: metadata,
-                    authorRow: authorRow
-                )
-
-            try? await LibraryDataManager.shared.processBookUpdates([result])
-            BookUpdateManager.shared.integrateBooks(metadata: metadata)
-
-            ReusableFunc.showAlert(
-                title: String(localized: .Library.importSuccess),
-                message: String(localized: .Library.importSuccessDesc)
-            )
-        } catch {
-            ReusableFunc.showAlert(
-                title: String(localized: .Library.importError),
-                message: error.localizedDescription
-            )
-
-            Logger.library.error("[Offline Import] Failed to import book from \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
     }
 
     fileprivate func buildMenu(_ title: String, image: String, representedObject: AppMode? = nil, keyEquivalent: String) -> NSMenuItem {
@@ -828,7 +830,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
         case let .history(bkId, contentId):
-            guard let book = LibraryDataManager.shared.getBook([bkId]).first else { return }
+            guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else { return }
             do {
                 try await ibarotVC.openHistory(book: book, contentId: contentId)
             } catch {

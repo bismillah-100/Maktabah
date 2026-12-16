@@ -9,7 +9,6 @@ class iOSSearchFilterViewController: iOSHierarchicalCollectionViewController {
     var onSelectionChanged: ((Set<Int>) -> Void)?
 
     private var bookCache: [Int: [BooksData]] = [:] // key: category.id
-    private var fullCategories: Set<Int> = [] // Cache untuk kategori yang semua bukunya terpilih
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -76,7 +75,7 @@ class iOSSearchFilterViewController: iOSHierarchicalCollectionViewController {
         UICollectionView.CellRegistration { [weak self] cell, _, book in
             guard let self else { return }
             let isSelected = selectedBookIds.contains(book.id)
-            let indentationLevel = LibraryDataManager.shared.categoryLevel(for: book)
+            let indentationLevel = LibraryCatalogStore.shared.categoryLevel(for: book)
             let config = ListContentConfiguration(
                 text: book.book,
                 font: font,
@@ -135,6 +134,28 @@ class iOSSearchFilterViewController: iOSHierarchicalCollectionViewController {
 
     override func didSelectBook(_ book: BooksData) {
         toggleBookSelection(book)
+    }
+
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard let listCell = cell as? UICollectionViewListCell,
+              var config = listCell.contentConfiguration as? ListContentConfiguration,
+              let item = dataSource.itemIdentifier(for: indexPath)
+        else { return }
+
+        let expectedAccessory: LeadingAccessoryType
+        switch item {
+        case let .category(category):
+            expectedAccessory = .checkbox(checkboxState(for: cachedBooks(for: category)))
+        case let .book(book):
+            expectedAccessory = .checkbox(selectedBookIds.contains(book.id) ? .checked : .unchecked)
+        case .loadMore:
+            return
+        }
+
+        if config.leadingAccessory != expectedAccessory {
+            config.leadingAccessory = expectedAccessory
+            listCell.contentConfiguration = config
+        }
     }
 }
 
