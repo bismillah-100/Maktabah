@@ -148,6 +148,25 @@ final class AnnotationNode: Equatable, Hashable, @unchecked Sendable {
         annotation != nil || children.contains { $0.containsAnnotations }
     }
 
+    /// Keeps selected nodes in row order and drops descendants whose ancestor is also selected.
+    static func topLevelNodes(_ nodes: [AnnotationNode]) -> [AnnotationNode] {
+        var descendants = Set<ObjectIdentifier>()
+        func collectDescendants(of node: AnnotationNode) {
+            for child in node.children {
+                if descendants.insert(ObjectIdentifier(child)).inserted {
+                    collectDescendants(of: child)
+                }
+            }
+        }
+        nodes.forEach(collectDescendants)
+
+        var seen = Set<ObjectIdentifier>()
+        return nodes.filter { node in
+            let id = ObjectIdentifier(node)
+            return !descendants.contains(id) && seen.insert(id).inserted
+        }
+    }
+
     func hash(into hasher: inout Hasher) {
         hasher.combine(ObjectIdentifier(self))
     }

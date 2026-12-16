@@ -489,6 +489,23 @@ class AnnotationOutlineDataSource: NSObject, NSOutlineViewDataSource {
 
     // MARK: - Public Methods
 
+    func selectedNodes() -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return nodes(at: outlineView.selectedRowIndexes)
+    }
+
+    func effectiveNodes() -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return nodes(at: outlineView.effectiveRows())
+    }
+
+    private func nodes(at rows: IndexSet) -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return AnnotationNode.topLevelNodes(
+            rows.compactMap { outlineView.item(atRow: $0) as? AnnotationNode }
+        )
+    }
+
     func reload() {
         applyOutlineViewConfiguration()
         treeBuilder.buildAnnotationTree()
