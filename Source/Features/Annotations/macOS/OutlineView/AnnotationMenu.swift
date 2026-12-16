@@ -159,10 +159,19 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
     }
 
     @objc func copyClickedAnnotation(_: NSMenuItem) {
-        guard let rtfData = exportToRTF() else { return }
+        let nodes = exportNodes()
+        guard !nodes.isEmpty,
+              let rtfData = AnnotationExportFormatter.rtfData(for: nodes, calendar: calendar),
+              let markdown = exportMarkdown(for: nodes)
+        else { return }
+
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setData(rtfData, forType: .rtf)
+        pasteboardItem.setString(markdown, forType: .string)
+
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setData(rtfData, forType: .rtf)
+        pasteboard.writeObjects([pasteboardItem])
     }
 
     @objc private func addTagClicked(_: NSMenuItem) {
@@ -259,15 +268,25 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
         }
     }
 
-    // MARK: - Export RTF
+    // MARK: - Export
+
+    func exportNodes(_ nodes: [AnnotationNode]? = nil) -> [AnnotationNode] {
+        if let nodes { return nodes }
+        guard let outlineView else { return [] }
+        let row = outlineView.clickedRow == -1 ? outlineView.selectedRow : outlineView.clickedRow
+        guard let item = outlineView.item(atRow: row) as? AnnotationNode else { return [] }
+        return [item]
+    }
 
     func exportToRTF(nodes: [AnnotationNode]? = nil) -> Data? {
-        guard let outlineView else { return nil }
-        let row = outlineView.clickedRow == -1 ? outlineView.selectedRow : outlineView.clickedRow
-        guard let item = outlineView.item(atRow: row) as? AnnotationNode else { return nil }
+        let nodes = exportNodes(nodes)
+        guard !nodes.isEmpty else { return nil }
+        return AnnotationExportFormatter.rtfData(for: nodes, calendar: calendar)
+    }
 
-        let items = nodes ?? [item]
-        return AnnotationRTFExporter.rtfData(for: items, calendar: calendar)
+    func exportMarkdown(for nodes: [AnnotationNode]) -> String? {
+        guard !nodes.isEmpty else { return nil }
+        return AnnotationExportFormatter.markdown(for: nodes, calendar: calendar)
     }
 
     // MARK: - Delete Action

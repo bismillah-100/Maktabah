@@ -144,6 +144,10 @@ final class AnnotationNode: Equatable, Hashable, @unchecked Sendable {
         self.annotation = annotation
     }
 
+    var containsAnnotations: Bool {
+        annotation != nil || children.contains { $0.containsAnnotations }
+    }
+
     func hash(into hasher: inout Hasher) {
         hasher.combine(ObjectIdentifier(self))
     }
