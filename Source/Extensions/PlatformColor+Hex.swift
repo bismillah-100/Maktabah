@@ -70,13 +70,17 @@ extension PlatformColor {
         let defaultUnderline = PlatformColor.label
         #endif
         let cleanHex = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if isUnderline && (cleanHex == "#000000" || cleanHex == "000000" || cleanHex.isEmpty) {
+        if isUnderline,
+           cleanHex == "#000000" || cleanHex == "000000"
+           || cleanHex == "#FFFFFF" || cleanHex == "FFFFFF"
+           || cleanHex.isEmpty
+        {
             return defaultUnderline
         }
         guard let color = PlatformColor(hex: hex) else {
             return isUnderline ? defaultUnderline : defaultHighlight
         }
-        if isUnderline && color == .black {
+        if isUnderline, color == .black || color == .white {
             return defaultUnderline
         }
         return color

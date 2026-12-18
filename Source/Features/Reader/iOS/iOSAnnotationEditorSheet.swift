@@ -12,10 +12,17 @@ struct iOSAnnotationEditorSheet: View {
     @State private var isUnderline: Bool = false
     @State private var tagsText: String = ""
 
+    private var isDefaultUnderlineSelection: Bool {
+        selectedColorHex.isEmpty
+            || selectedColorHex == "#000000"
+            || selectedColorHex.caseInsensitiveCompare("#FFFFFF") == .orderedSame
+            || selectedColorHex.caseInsensitiveCompare(UIColor.label.hexString()) == .orderedSame
+    }
+
     private var availableColors: [UIColor] {
         if isUnderline {
             var colors = UserDefaults.standard.recentUnderlineColors
-            if selectedColorHex != "#000000",
+            if !isDefaultUnderlineSelection,
                let current = UIColor(hex: selectedColorHex),
                !colors.contains(where: { $0.hexString() == current.hexString() })
             {
@@ -36,7 +43,7 @@ struct iOSAnnotationEditorSheet: View {
     private func isColorSelected(_ color: UIColor) -> Bool {
         if isUnderline {
             if color == .label {
-                return selectedColorHex.isEmpty || selectedColorHex == "#000000" || selectedColorHex.caseInsensitiveCompare(UIColor.label.hexString()) == .orderedSame
+                return isDefaultUnderlineSelection
             }
             return selectedColorHex.caseInsensitiveCompare(color.hexString()) == .orderedSame
         } else {
@@ -57,7 +64,7 @@ struct iOSAnnotationEditorSheet: View {
                         .onChange(of: isUnderline) { _, newValue in
                             if newValue {
                                 let underlineColor = UserDefaults.standard.recentUnderlineColors.first ?? .label
-                                selectedColorHex = (underlineColor == .label) ? "#000000" : underlineColor.hexString()
+                                selectedColorHex = (underlineColor == .label || underlineColor == .white) ? "#000000" : underlineColor.hexString()
                             } else {
                                 let highlightColor = UserDefaults.standard.recentHighlightColors.first ?? .yellow
                                 selectedColorHex = highlightColor.hexString()
@@ -81,7 +88,7 @@ struct iOSAnnotationEditorSheet: View {
                                             .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
                                     )
                                     .onTapGesture {
-                                        if isUnderline, color == .label {
+                                        if isUnderline, color == .label || color == .white {
                                             selectedColorHex = "#000000"
                                         } else {
                                             selectedColorHex = color.hexString()
@@ -131,7 +138,7 @@ struct iOSAnnotationEditorSheet: View {
                 noteText = annotation.note ?? ""
                 isUnderline = annotation.type == .underline
                 selectedColorHex = annotation.colorHex
-                if isUnderline, selectedColorHex.isEmpty || selectedColorHex == "#000000" {
+                if isUnderline, isDefaultUnderlineSelection {
                     selectedColorHex = "#000000"
                 }
                 tagsText = annotation.tags.joined(separator: ", ")
@@ -142,7 +149,7 @@ struct iOSAnnotationEditorSheet: View {
     private func saveAnnotation() {
         var updated = annotation
         updated.note = noteText.isEmpty ? nil : noteText
-        let finalHex: String = if isUnderline && (selectedColorHex.isEmpty || selectedColorHex == "#000000" || selectedColorHex.caseInsensitiveCompare(UIColor.label.hexString()) == .orderedSame) {
+        let finalHex: String = if isUnderline && isDefaultUnderlineSelection {
             "#000000"
         } else {
             selectedColorHex

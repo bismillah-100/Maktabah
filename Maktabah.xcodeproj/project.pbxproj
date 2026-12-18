@@ -117,6 +117,7 @@
 		4B738E8930C44B60001994CB /* SearchTableModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B738E8630C44B59001994CB /* SearchTableModel.swift */; };
 		4B73BF452EF0799E001ED591 /* AnnotationCellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73BF442EF0799E001ED591 /* AnnotationCellView.swift */; };
 		4B73BF472EF09D67001ED591 /* AnnotationDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73BF462EF09D67001ED591 /* AnnotationDelegate.swift */; };
+		4B77E25330D5531900E9C0E9 /* PlatformColor+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA400010000000000000001 /* PlatformColor+Hex.swift */; };
 		4B7C90A62F83494200454BE1 /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD6C33B2EE6AA7F008684E3 /* MainWindow.swift */; };
 		4B7C90A72F83494200454BE1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDAB98B2F69E860007D0945 /* SettingsView.swift */; };
 		4B7C90A82F83494200454BE1 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01CA2F2EFD366E002A66FA /* AppConfig.swift */; };
@@ -3034,6 +3035,7 @@
 				7B26F067182362BB9BE8666A /* HistoryProvider.swift in Sources */,
 				3DDE1244EAEF5819524FE841 /* HistoryView.swift in Sources */,
 				28EFD1BE6CBDADC51919DB40 /* HistoryWidget.swift in Sources */,
+				4B77E25330D5531900E9C0E9 /* PlatformColor+Hex.swift in Sources */,
 				F3D33FEE3041BC970036D4DE /* WidgetDeepLink.swift in Sources */,
 				CE5C2CDD068A41701EE1E182 /* HistorySnapshot.swift in Sources */,
 				CF9F3C0982984CC8BD89C27F /* AnnotationSnapshot.swift in Sources */,
