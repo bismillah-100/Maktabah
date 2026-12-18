@@ -100,7 +100,8 @@ extension SearchViewModel {
 
         let normalized = bookContent.nash
             .convertToArabicDigits(isMultilingual: isMultilingual)
-            .normalizeArabic()
+            .precomposedStringWithCanonicalMapping
+            .removingHarakat()
 
         let mode = SearchMode(rawValue: item.searchMode) ?? .phrase
 

@@ -111,17 +111,16 @@ final class SearchHitResolver {
         let normalized = stripped.convertToArabicDigits(isMultilingual: isMultilingual)
         let keywordsConverted = config.keywords.map { $0.convertToArabicDigits(isMultilingual: isMultilingual) }
 
+        let displayText = normalized.precomposedStringWithCanonicalMapping.removingHarakat()
         let snippet: SnippetResult = if mode == .near {
-            normalized
-                .normalizeArabic()
+            displayText
                 .snippetNear(
                     keywords: keywordsConverted,
                     nearDistance: config.nearDistance,
                     contextLength: 60
                 )
         } else {
-            normalized
-                .normalizeArabic()
+            displayText
                 .snippetAround(keywords: keywordsConverted, contextLength: 60)
         }
 

@@ -35,19 +35,21 @@ enum FtsQueryParser {
         }
     }
 
-    /// Extracts clean, normalized, and stemmed keywords for snippet highlighting.
+    /// Extracts clean keywords for snippet highlighting (harakat stripped, not stemmed).
     static func extractKeywords(query: String, mode: SearchMode) -> [String] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
-        let normalizedQuery = trimmed.decomposedStringWithCompatibilityMapping
+        // Normalize compatibility forms (presentation forms, ligatures, fullwidth)
+        let normalizedQuery = trimmed.precomposedStringWithCompatibilityMapping
+
         // Strip explicit NEAR tokens to leave actual search words
         let cleanedQuery = normalizedQuery
             .replacingOccurrences(of: #"(?i)\bNEAR(/\d+)?\b"#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"[(),'"]"#, with: " ", options: .regularExpression)
 
         let rawTerms = cleanedQuery.components(separatedBy: CharacterSet(charactersIn: ",\n\t "))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).normalizeArabic() }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).removingHarakat() }
             .filter { !$0.isEmpty }
 
         switch mode {
@@ -144,7 +146,8 @@ enum FtsQueryParser {
     }
 
     private static func extractCleanTerms(_ text: String) -> [String] {
-        let normalized = text.decomposedStringWithCompatibilityMapping
+        // Normalize compatibility forms (presentation forms, ligatures, fullwidth) and NFD
+        let normalized = text.precomposedStringWithCompatibilityMapping
 
         // Remove NEAR keywords, punctuation, and FTS operators
         let sanitized = normalized
@@ -152,7 +155,7 @@ enum FtsQueryParser {
             .replacingOccurrences(of: #"[^\w\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]"#, with: " ", options: .regularExpression)
 
         return sanitized.components(separatedBy: .whitespacesAndNewlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).normalizeArabic().stemArabicLight10() }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).stemArabicLight10() }
             .filter { !$0.isEmpty }
     }
 }
