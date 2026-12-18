@@ -85,7 +85,7 @@ struct iOSBookAnnotationsView: View {
 
                     HStack {
                         Circle()
-                            .fill(Color.effectiveAnnotationColor(hex: ann.colorHex, isUnderline: ann.type == .underline, defaultHighlight: .yellow))
+                            .fill(Color.effectiveAnnotationColor(hex: ann.colorHex, isUnderline: ann.type == .underline))
                             .frame(width: 12, height: 12)
 
                         Text(
