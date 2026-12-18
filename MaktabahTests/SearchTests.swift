@@ -62,6 +62,25 @@ struct SearchTests {
         }
     }
 
+    @Test("FtsQueryParser: Stemming query selaras dengan index FTS untuk huruf hamza")
+    func testFtsQueryParser_hamzaCarrierAlignment() {
+        let query = FtsQueryParser.buildFtsQuery(query: "سن سنة سيئة", mode: .contains)
+        #expect(query == "\"سن\" AND \"سنه\" AND \"سيئه\"")
+
+        let keywords = FtsQueryParser.extractKeywords(query: "سيئة", mode: .contains)
+        #expect(keywords == ["سيئة"])
+    }
+
+    @Test("Snippet: Mempertahankan teks asli سيئة dan tetap ter-highlight")
+    func testSnippet_preservesHamzaCarrier() {
+        let text = "من سن سنة سيئة".removingHarakat()
+        let snippet = text.snippetAround(keywords: ["سيئة"], contextLength: 60)
+
+        #expect(snippet.text.contains("سيئة"))
+        #expect(!snippet.text.contains("سيية"))
+        #expect(!text.findArabicMatchingRanges(keywords: ["سيئة"]).isEmpty)
+    }
+
     // MARK: - 2. SearchResultsSorter Tests
 
     @Test("SearchResultsSorter: Sorting hasil pencarian berdasarkan judul, juz/part, dan halaman")

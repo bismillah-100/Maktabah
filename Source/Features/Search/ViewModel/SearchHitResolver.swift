@@ -113,7 +113,7 @@ final class SearchHitResolver {
 
         let snippet: SnippetResult = if mode == .near {
             normalized
-                .normalizeArabic()
+                .removingHarakat()
                 .snippetNear(
                     keywords: keywordsConverted,
                     nearDistance: config.nearDistance,
@@ -121,7 +121,7 @@ final class SearchHitResolver {
                 )
         } else {
             normalized
-                .normalizeArabic()
+                .removingHarakat()
                 .snippetAround(keywords: keywordsConverted, contextLength: 60)
         }
 
