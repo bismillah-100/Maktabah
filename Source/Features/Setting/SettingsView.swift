@@ -69,6 +69,9 @@ extension SettingsView {
             libraryStorageSection
             annotationsSection
             searchSection
+            if viewModel.hasPendingVacuum || viewModel.isVacuuming {
+                optimizationSection
+            }
             downloadsSection
             if shouldShowUpdatesSection { updatesSection }
         }
@@ -103,9 +106,7 @@ extension SettingsView {
             appearanceSection
                 .listRowBackground(Color.appCellBackground)
 
-            if AppConfig.isUsingBundleMode,
-               viewModel.hasPendingVacuum || viewModel.isVacuuming
-            {
+            if viewModel.hasPendingVacuum || viewModel.isVacuuming {
                 optimizationSection
                     .listRowBackground(Color.appCellBackground)
             }
@@ -163,7 +164,12 @@ extension SettingsView {
             Text(.Setting.appearance)
         }
     }
+}
+#endif
 
+// MARK: - Shared Sections
+
+extension SettingsView {
     private var optimizationSection: some View {
         Section {
             Button(action: {
@@ -188,12 +194,7 @@ extension SettingsView {
             Text(.Setting.optimization)
         }
     }
-}
-#endif
 
-// MARK: - Shared Sections
-
-extension SettingsView {
     private var databaseModeSection: some View {
         Section {
             Toggle(isOn: Binding(
