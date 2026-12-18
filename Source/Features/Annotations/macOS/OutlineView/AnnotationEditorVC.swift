@@ -107,7 +107,14 @@ class AnnotationEditorVC: NSViewController {
     @objc func saveTapped() {
         let newNote = noteField.string
         let isUnderline = underLine.state == .on
-        let newColorHex = (isUnderline && (colorWell.color == .labelColor || colorWell.color == .black)) ? "#000000" : colorWell.color.hexString()
+        let newColorHex = (
+            isUnderline
+                && (
+                    colorWell.color == .labelColor
+                        || colorWell.color == .black
+                        || colorWell.color == .white
+                )
+        ) ? "#000000" : colorWell.color.hexString()
 
         var updated = annotation!
 

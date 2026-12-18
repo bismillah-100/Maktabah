@@ -24,13 +24,17 @@ extension Color {
         defaultHighlight: Color = .orange
     ) -> Color {
         let cleanHex = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if isUnderline && (cleanHex == "#000000" || cleanHex == "000000" || cleanHex.isEmpty) {
+        if isUnderline,
+           cleanHex == "#000000" || cleanHex == "000000"
+           || cleanHex == "#FFFFFF" || cleanHex == "FFFFFF"
+           || cleanHex.isEmpty
+        {
             return .primary
         }
         guard let color = Color(hex: hex) else {
             return isUnderline ? .primary : defaultHighlight
         }
-        if isUnderline && color == .black {
+        if isUnderline, color == .black || color == .white {
             return .primary
         }
         return color
