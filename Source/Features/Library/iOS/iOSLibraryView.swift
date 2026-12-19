@@ -55,6 +55,11 @@ struct iOSLibraryView: View {
             } message: {
                 Text(viewModel.importErrorMessage ?? "")
             }
+            .alert(.Library.databaseWritePermissionTitle, isPresented: $viewModel.showWritePermissionAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(.Library.databaseWritePermissionMessage(viewModel.nonWritableCoreDatabaseFiles.joined(separator: ", ")))
+            }
             .alert(.Library.deleteDownload, isPresented: $viewModel.showingDeleteConfirmation) {
                 Button("Delete", role: .destructive) {
                     viewModel.startBulkDeletion {}
@@ -230,7 +235,7 @@ struct iOSLibraryView: View {
             }
 
             Button {
-                viewModel.showingUpdateSheet = true
+                viewModel.openBookUpdates()
             } label: {
                 let bookUpdates = String(localized: .Library.booksUpdates)
                 Label(
@@ -242,7 +247,7 @@ struct iOSLibraryView: View {
             }
 
             Button {
-                viewModel.showingImportSheet = true
+                viewModel.openBookImport()
             } label: {
                 Label(String(localized: .Library.importBook), systemImage: "plus.viewfinder")
             }

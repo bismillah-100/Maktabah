@@ -72,6 +72,21 @@ extension ConfigurationProviding {
         guard archiveId > 0, let base = archiveFilesPath else { return nil }
         return URL(fileURLWithPath: base).appendingPathComponent("\(archiveId)_fts.sqlite").path
     }
+
+    func nonWritableCoreDatabaseFiles(fileManager: FileManager = .default) -> [String] {
+        guard !isUsingBundleMode else { return [] }
+        let candidates: [(name: String, path: String?)] = [
+            ("main.sqlite", mainDatabasePath),
+            ("special.sqlite", specialDatabasePath),
+        ]
+        return candidates.compactMap { name, path in
+            guard let path,
+                  fileManager.fileExists(atPath: path),
+                  !fileManager.isWritableFile(atPath: path)
+            else { return nil }
+            return name
+        }
+    }
 }
 
 struct StorageConfiguration: ConfigurationProviding, Equatable {

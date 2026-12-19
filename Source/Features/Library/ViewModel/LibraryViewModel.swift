@@ -92,6 +92,10 @@ final class LibraryViewModel: ViewModelBase {
     var showingUpdateSheet = false
     var importErrorMessage: String?
     var showImportSuccessAlert = false
+    var nonWritableCoreDatabaseFiles: [String] = []
+    var showWritePermissionAlert = false
+
+    private let nonWritableCoreDatabaseFilesProvider: @Sendable () -> [String]
 
     #if os(macOS)
     let updateSubject = PassthroughSubject<LibraryUpdate, Never>()
@@ -126,7 +130,12 @@ final class LibraryViewModel: ViewModelBase {
 
     // MARK: - Init
 
-    override init() {
+    init(
+        nonWritableCoreDatabaseFilesProvider: @escaping @Sendable () -> [String] = {
+            AppConfig.nonWritableCoreDatabaseFiles()
+        }
+    ) {
+        self.nonWritableCoreDatabaseFilesProvider = nonWritableCoreDatabaseFilesProvider
         super.init()
         #if os(iOS)
         filterMode = showOnlyDownloaded ? .downloaded : .all
@@ -134,6 +143,24 @@ final class LibraryViewModel: ViewModelBase {
         MainActor.assumeIsolated {
             setupObservers()
         }
+    }
+
+    func openBookUpdates() {
+        guard ensureCoreDatabasesWritable() else { return }
+        showingUpdateSheet = true
+    }
+
+    func openBookImport() {
+        guard ensureCoreDatabasesWritable() else { return }
+        showingImportSheet = true
+    }
+
+    private func ensureCoreDatabasesWritable() -> Bool {
+        let files = nonWritableCoreDatabaseFilesProvider()
+        guard !files.isEmpty else { return true }
+        nonWritableCoreDatabaseFiles = files
+        showWritePermissionAlert = true
+        return false
     }
 
     // MARK: - Shared Helpers

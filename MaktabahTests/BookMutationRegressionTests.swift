@@ -757,4 +757,70 @@ struct BookMutationRegressionTests {
         #expect(harness.catalogStore.booksById[500] == nil)
         #expect(harness.catalogStore.getAuthorFromCache(id: 901) == nil)
     }
+
+    @Test("nonWritableCoreDatabaseFiles detects read-only main/special sqlite only when not in bundle mode")
+    func nonWritableCoreDatabaseFilesRespectsBundleModeAndPermissions() throws {
+        let fm = FileManager.default
+        let tempDir = fm.temporaryDirectory.appendingPathComponent("core_perm_test_\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempDir) }
+
+        let mainURL = tempDir.appendingPathComponent("main.sqlite")
+        let specialURL = tempDir.appendingPathComponent("special.sqlite")
+        try Data("main".utf8).write(to: mainURL)
+        try Data("special".utf8).write(to: specialURL)
+
+        let customConfig = StorageConfiguration(
+            databaseFilesPath: tempDir.path,
+            archiveFilesPath: tempDir.path,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let bundleConfig = StorageConfiguration(
+            databaseFilesPath: tempDir.path,
+            archiveFilesPath: tempDir.path,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: true,
+            bookIndexURL: nil
+        )
+
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: fm).isEmpty)
+
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: mainURL.path)
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: specialURL.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: mainURL.path)
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: specialURL.path)
+        }
+
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: fm) == ["main.sqlite", "special.sqlite"])
+        #expect(bundleConfig.nonWritableCoreDatabaseFiles(fileManager: fm).isEmpty)
+    }
+
+    @Test("LibraryViewModel blocks opening update/import sheets and shows alert when core databases are non-writable")
+    @MainActor
+    func libraryViewModelBlocksSheetsWhenCoreDatabasesAreNonWritable() {
+        let blockedVM = LibraryViewModel(nonWritableCoreDatabaseFilesProvider: { ["main.sqlite", "special.sqlite"] })
+        blockedVM.openBookUpdates()
+        #expect(blockedVM.showingUpdateSheet == false)
+        #expect(blockedVM.showWritePermissionAlert == true)
+        #expect(blockedVM.nonWritableCoreDatabaseFiles == ["main.sqlite", "special.sqlite"])
+
+        blockedVM.showWritePermissionAlert = false
+        blockedVM.openBookImport()
+        #expect(blockedVM.showingImportSheet == false)
+        #expect(blockedVM.showWritePermissionAlert == true)
+
+        let allowedVM = LibraryViewModel(nonWritableCoreDatabaseFilesProvider: { [] })
+        allowedVM.openBookUpdates()
+        #expect(allowedVM.showingUpdateSheet == true)
+        #expect(allowedVM.showWritePermissionAlert == false)
+
+        allowedVM.openBookImport()
+        #expect(allowedVM.showingImportSheet == true)
+        #expect(allowedVM.showWritePermissionAlert == false)
+    }
 }

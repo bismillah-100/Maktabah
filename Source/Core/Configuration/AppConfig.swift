@@ -163,6 +163,10 @@ enum AppConfig {
         return "\(base)/special.sqlite"
     }
 
+    static func nonWritableCoreDatabaseFiles(fileManager: FileManager = .default) -> [String] {
+        LiveConfigurationProvider().nonWritableCoreDatabaseFiles(fileManager: fileManager)
+    }
+
     // MARK: - Helper: Get appropriate path untuk archive files (1-20.sqlite)
 
     /// Return path untuk archive files

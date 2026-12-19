@@ -642,6 +642,52 @@
         }
       }
     },
+    "databaseWritePermissionMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم منح إذن الكتابة للملف %@ (ربما تم نسخه من مستخدم آخر). يرجى منح إذن القراءة والكتابة لهذه الملفات قبل تحديث الكتب أو استيرادها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write access to %@ is not granted (possibly copied from a different user). Please grant Read & Write permission to these files before updating or importing books."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izin akses tulis untuk file %@ belum diberikan (kemungkinan hasil salinan dari pengguna lain). Silakan berikan izin Baca & Tulis pada file tersebut sebelum memperbarui atau mengimpor kitab."
+          }
+        }
+      }
+    },
+    "databaseWritePermissionTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذن الكتابة مطلوب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write Permission Required"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izin Akses Tulis Diperlukan"
+          }
+        }
+      }
+    },
     "Delete Download" : {
       "extractionState" : "manual",
       "localizations" : {
