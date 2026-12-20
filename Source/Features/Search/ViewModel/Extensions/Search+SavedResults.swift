@@ -39,9 +39,8 @@ extension SearchViewModel {
             var buffer = ResultBuffer()
 
             for (archiveId, items) in grouped {
-                guard !Task.isCancelled,
-                      let arc = Int(archiveId)
-                else { return }
+                if Task.isCancelled { return }
+                guard let arc = Int(archiveId) else { continue }
 
                 do {
                     try bkConn.connect(archive: arc)

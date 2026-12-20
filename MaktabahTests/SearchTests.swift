@@ -218,6 +218,68 @@ struct SearchTests {
         #expect(viewModel.isSearching == false)
     }
 
+    @Test("SearchHitResolver: clearCache invalidates stale in-flight tasks")
+    @MainActor
+    func testSearchHitResolver_clearCacheInvalidatesInFlightTasks() async {
+        let firstStarted = AsyncStream<Void>.makeStream()
+        let secondStarted = AsyncStream<Void>.makeStream()
+        var releaseFirst: CheckedContinuation<CachedSearchHit?, Never>?
+        var releaseSecond: CheckedContinuation<CachedSearchHit?, Never>?
+        var buildCount = 0
+
+        let stalePayload = CachedSearchHit(
+            snippet: NSAttributedString(string: "stale"),
+            chapterTitle: "Stale"
+        )
+        let freshPayload = CachedSearchHit(
+            snippet: NSAttributedString(string: "fresh"),
+            chapterTitle: "Fresh"
+        )
+
+        let resolver = SearchHitResolver { _, _, _ in
+            buildCount += 1
+
+            switch buildCount {
+            case 1:
+                firstStarted.continuation.yield()
+                return await withCheckedContinuation { releaseFirst = $0 }
+            case 2:
+                secondStarted.continuation.yield()
+                return await withCheckedContinuation { releaseSecond = $0 }
+            default:
+                return CachedSearchHit(snippet: NSAttributedString(string: "unexpected"), chapterTitle: "Unexpected")
+            }
+        }
+        let item = SearchResultItem(archive: "1", tableName: "b1", bookId: 1, bookTitle: "Book", page: 1, part: 1)
+
+        let firstTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        for await _ in firstStarted.stream { break }
+
+        resolver.clearCache()
+
+        let secondTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        for await _ in secondStarted.stream { break }
+
+        releaseFirst?.resume(returning: stalePayload)
+        #expect(await firstTask.value == nil)
+        #expect(resolver.cachedHit(for: item) == nil)
+
+        let replacementTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        await Task.yield()
+        #expect(buildCount == 2)
+
+        releaseSecond?.resume(returning: freshPayload)
+        #expect(await secondTask.value?.chapterTitle == "Fresh")
+        #expect(await replacementTask.value?.chapterTitle == "Fresh")
+        #expect(resolver.cachedHit(for: item)?.chapterTitle == "Fresh")
+    }
+
     @Test("BookTableName mengekstrak dan memformat nama tabel secara konsisten")
     func testBookTableNameHelpers() {
         #expect(BookTableName.numericIdString(from: "5") == "5")
