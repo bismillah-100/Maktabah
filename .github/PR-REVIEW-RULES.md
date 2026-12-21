@@ -1,3 +1,8 @@
+---
+name: maktabah-review
+description: Deep tracing, code, infrastructure, and documentation consistency review rules for Maktabah.
+---
+
 # Deep Tracing, Code & Documentation Review Rules
 
 ---
@@ -87,11 +92,17 @@ Do NOT evaluate the git diff in isolation line-by-line. You MUST perform active 
 
 ## SEVERITY CLASSIFICATION FOR FINDINGS
 
-- **`### [BLOCKING]`**:
+Gunakan nilai severity sesuai schema: `critical`, `high`, `medium`, `low`, `info`.
+
+- **`critical`**:
   * Code: Data corruption, memory leaks without cleanup, heavy unbounded main-thread blocking without necessity, insecure secrets/scripts.
   * Docs: Menerjemahkan konstruk Swift ("kelas", "struktur", "protokol"), mendistorsi istilah concurrency (`Task` -> "tugas", `thread` -> "utas"), heading komponen salah, diagram Mermaid rusak.
-- **`### [WARN]`**:
+- **`high`**:
+  * Code/Docs: Temuan serius yang belum memenuhi kriteria `critical`, misalnya bug correctness berdampak besar atau pelanggaran aturan dokumentasi yang meluas.
+- **`medium`**:
   * Code: Sub-optimal virtualization, stale lifecycle states, missing edge-case handling.
   * Docs: Frasa berulang ("Tipe struct..."), kata "instansi" alih-alih `*instance*`, istilah teknis tanpa format cetak miring/inline code, terjemahan kaku.
-- **`### [NIT]`**:
+- **`low`**:
   * Code/Docs: Formatting minor, spasi, typo kosmetik yang tidak mengubah semantik.
+- **`info`**:
+  * Code/Docs: Observasi atau catatan tanpa aksi wajib.
