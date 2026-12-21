@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3613,7 +3613,7 @@
 <h3 id="tanggung-jawab-utama">Tanggung Jawab Utama</h3>
 <ul>
 <li><strong>Memuat Surah &amp; Ayat</strong>: Mengambil data dari tabel <code>Qr</code> dan <code>Sora</code> di basis data <code>special.sqlite</code>.</li>
-<li><strong>Memuat Kitab Tafsir</strong>: Memfilter daftar kitab di <code>LibraryDataManager</code> yang memiliki kategori Tafsir (ID 127 atau 70) dan memiliki nama tafsir (<code>tafseerNam</code>).</li>
+<li><strong>Memuat Kitab Tafsir</strong>: Memfilter daftar kitab di <code>LibraryCatalogStore</code> yang memiliki kategori Tafsir (ID 127 atau 70) dan memiliki nama tafsir (<code>tafseerNam</code>).</li>
 <li><strong>Membaca Konten</strong>: Menggunakan <code>BookConnection</code> untuk menghubungkan arsip SQLite dan mengambil konten dari kitab tafsir pada surah dan ayat spesifik melalui <code>loadTafseer(for:in:)</code>.</li>
 <li><strong>Navigasi Halaman</strong>: Menyediakan fungsi <code>nextPage()</code> dan <code>prevPage()</code> untuk membaca halaman tafsir berikutnya atau sebelumnya.</li>
 <li><strong>Pencarian</strong>: Mendukung pencarian nama surah (<code>searchSurah</code>) dan pencarian kitab tafsir (<code>searchTafseerBooks</code>).</li>

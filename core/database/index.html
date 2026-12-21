@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3976,6 +3976,8 @@
 <p>Sistem basis data dirancang secara modular agar tidak terjadi tumpang tindih peran:</p>
 <ul>
 <li><strong>DatabaseManager</strong>: Berperan sebagai pengelola basis data pusat (katalog buku, penulis, metadata utama). Modul ini tidak menangani isi buku, melainkan fokus pada pengelolaan lokasi berkas, status ketersediaan arsip, dan pemuatan <em>cache</em>.</li>
+<li><strong>CatalogSQLiteWriter &amp; ArchiveSQLiteEngine</strong>: Lapisan tulis (<em>writer</em>) tingkat rendah yang terpisah untuk operasi mutasi atomik pada <code>main.sqlite</code> / <code>special.sqlite</code> (<code>CatalogSQLiteWriter</code>) serta berkas arsip buku dan indeks FTS5 (<code>ArchiveSQLiteEngine</code>), yang diorkestrasi oleh <code>BookMutationEngine</code>.</li>
+<li><strong>BookCacheCoordinator</strong>: Koordinator terpusat untuk menutup koneksi arsip (<code>ArchiveConnectionPool</code>) dan menginvalidasi <em>cache</em> <em>runtime</em> (<code>BookPageCache</code>, <code>BookConnection</code>, <code>DatabaseManager</code>, <code>IntegrationCache</code>, <code>BookDownloadManager</code>, dan <code>SearchHitResolver</code>) secara presisi per buku/arsip.</li>
 <li><strong>SQLiteDatabase</strong>: Merupakan <em>wrapper</em> tingkat rendah ke C-API SQLite (<code>libsqlite3</code>). Modul ini murni bertanggung jawab untuk eksekusi kueri, <em>prepared statements</em>, manajemen <em>locking</em>, dan abstraksi tingkat rendah.</li>
 <li><strong>BookConnection</strong>: Menangani interaksi langsung dengan basis data arsip buku khusus (<em>archive</em>). Bertugas mengambil konten buku, memproses struktur daftar isi / TOC (<em>Table of Contents</em>), mendelegasikan dekompresi teks Zstandard (Zstd), serta mengelola <code>BookPageCache</code>.</li>
 <li><strong>CoreDatabaseDownloader</strong>: Modul <em>standalone</em> yang memisahkan logika pengunduhan berkas (<code>main.sqlite</code> dan <code>special.sqlite</code>) dari GitHub Releases, ekstraksi dekompresi Zstd, serta pembaruan versi.</li>
@@ -4013,14 +4015,17 @@
 </ol>
 <h3 id="databasemanager-class">DatabaseManager (Class)</h3>
 <p>Merupakan <em>singleton</em> utama penampung data katalog Maktabah.</p>
-<div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">DatabaseManager</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">nonisolated</span><span class="p">(</span><span class="n">unsafe</span><span class="p">)</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="p">:</span><span class="w"> </span><span class="n">DatabaseManager</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="kd">private</span><span class="p">(</span><span class="kr">set</span><span class="p">)</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="nv">db</span><span class="p">:</span><span class="w"> </span><span class="n">SQLiteDatabase</span><span class="p">?</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="kd">private</span><span class="p">(</span><span class="kr">set</span><span class="p">)</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="nv">dbSpecial</span><span class="p">:</span><span class="w"> </span><span class="n">SQLiteDatabase</span><span class="p">?</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">lock</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="bp">NSLock</span><span class="p">()</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">shortsCache</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">String</span><span class="p">:</span><span class="w"> </span><span class="n">ShortsMapping</span><span class="p">]</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="nv">archiveAvailabilityCache</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="p">]</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+<div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kr">final</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">DatabaseManager</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="p">:</span><span class="w"> </span><span class="n">DatabaseManager</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="nc">DatabaseState</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nv">db</span><span class="p">:</span><span class="w"> </span><span class="n">SQLiteDatabase</span><span class="p">?</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nv">dbSpecial</span><span class="p">:</span><span class="w"> </span><span class="n">SQLiteDatabase</span><span class="p">?</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nv">shortsCache</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">String</span><span class="p">:</span><span class="w"> </span><span class="n">ShortsMapping</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nv">archiveAvailabilityCache</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">state</span><span class="p">:</span><span class="w"> </span><span class="n">Mutex</span><span class="p">&lt;</span><span class="n">DatabaseState</span><span class="p">&gt;</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">configProvider</span><span class="p">:</span><span class="w"> </span><span class="n">any</span><span class="w"> </span><span class="n">ConfigurationProviding</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
 <li><strong>Properti Utama</strong>:<ul>

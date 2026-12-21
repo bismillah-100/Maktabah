@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3590,7 +3590,7 @@
     end
 
     subgraph Resolvers ["Presentation &amp; Viewport Resolution"]
-        SHR["SearchHitResolver (1000 LRU Cache)"]
+        SHR["SearchHitResolver (1000-item Cache)"]
         BC[("BookConnection (Content Archives)")]
     end
 
@@ -3620,6 +3620,8 @@
 <li><strong>Strategi Multi-Tier Kueri:</strong> Optimasi berlapis (Tier 1 untuk 1 buku, Tier 2 via <code>UNION ALL</code> untuk 2–5 buku, Tier 3 untuk &gt;5 buku) serta <em>early short-circuit</em> lintas arsip.</li>
 <li><strong>Penyangga Aliran Adaptif (<code>SearchResultBuffer</code>):</strong> Mencegah <em>stuttering</em> pada antarmuka pengguna dengan mekanisme <em>throttling</em> (50 item atau 100 ms).</li>
 <li><strong>Resolusi Cuplikan Malas (<code>SearchHitResolver</code>):</strong> Mengeliminasi dekompresi teks di muka dengan mengurai cuplikan teks berformat (<code>NSAttributedString</code>) hanya saat baris memasuki <em>viewport</em> layar pengguna.</li>
+<li><strong>Grouping &amp; Penghapusan Hasil:</strong> UI iOS dan macOS mengelompokkan hasil berdasarkan kitab. Pengguna dapat menghapus satu hasil atau seluruh hasil dalam satu grup tanpa mengubah basis data.</li>
+<li><strong>Resolusi Metadata Hasil:</strong> Resolver mengisi judul bab dan <code>remainingCount</code> bersama snippet.</li>
 <li><strong>Mode Pencarian Fleksibel:</strong> Frasa utuh (<em>Exact Phrase</em>), Semua Kata (<em>AND / All Words</em>), Salah Satu Kata (<em>OR / Any Word</em>), dan Kedekatan (<em>Near Distance</em>).</li>
 <li><strong>Bookmarks (Saved Results) &amp; State Restoration:</strong> Memulihkan dan menampilkan kembali hasil pencarian yang disimpan serta sesi pencarian terakhir secara otomatis.</li>
 </ul>

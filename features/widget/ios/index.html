@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3626,7 +3626,7 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="k">switch</span><span class="w"> </span><span class="n">deepLink</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="p">.</span><span class="n">annotation</span><span class="p">(</span><span class="n">annId</span><span class="p">):</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">annotation</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">AnnotationStore</span><span class="p">.</span><span class="n">shared</span><span class="p">.</span><span class="n">loadAnnotationById</span><span class="p">(</span><span class="n">annId</span><span class="p">),</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">               </span><span class="kd">let</span><span class="w"> </span><span class="nv">book</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">LibraryDataManager</span><span class="p">.</span><span class="n">shared</span><span class="p">.</span><span class="n">getBook</span><span class="p">([</span><span class="n">annotation</span><span class="p">.</span><span class="n">bkId</span><span class="p">]).</span><span class="bp">first</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">               </span><span class="kd">let</span><span class="w"> </span><span class="nv">book</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">LibraryCatalogStore</span><span class="p">.</span><span class="n">shared</span><span class="p">.</span><span class="n">getBook</span><span class="p">([</span><span class="n">annotation</span><span class="p">.</span><span class="n">bkId</span><span class="p">]).</span><span class="bp">first</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">            </span><span class="p">{</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">                </span><span class="k">await</span><span class="w"> </span><span class="n">MainActor</span><span class="p">.</span><span class="n">run</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">                    </span><span class="n">bManager</span><span class="p">.</span><span class="n">openBook</span><span class="p">(</span>
@@ -3640,7 +3640,7 @@
 </span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">            </span><span class="p">}</span>
 </span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
 </span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="p">.</span><span class="n">history</span><span class="p">(</span><span class="n">bkId</span><span class="p">,</span><span class="w"> </span><span class="n">contentId</span><span class="p">):</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">book</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">LibraryDataManager</span><span class="p">.</span><span class="n">shared</span><span class="p">.</span><span class="n">getBook</span><span class="p">([</span><span class="n">bkId</span><span class="p">]).</span><span class="bp">first</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">book</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">LibraryCatalogStore</span><span class="p">.</span><span class="n">shared</span><span class="p">.</span><span class="n">getBook</span><span class="p">([</span><span class="n">bkId</span><span class="p">]).</span><span class="bp">first</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">                </span><span class="k">await</span><span class="w"> </span><span class="n">MainActor</span><span class="p">.</span><span class="n">run</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">                    </span><span class="n">bManager</span><span class="p">.</span><span class="n">openBook</span><span class="p">(</span><span class="n">book</span><span class="p">,</span><span class="w"> </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="n">OpenBookOptions</span><span class="p">(</span><span class="n">contentId</span><span class="p">:</span><span class="w"> </span><span class="n">contentId</span><span class="p">))</span>
 </span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">                </span><span class="p">}</span>
@@ -3650,7 +3650,7 @@
 </span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="p">}</span>
 </span></code></pre></div>
 <ol>
-<li><strong>Resolusi Entitas</strong>: ID buku dan konten diambil secara efisien melalui <code>LibraryDataManager.shared.getBook([bkId])</code>.</li>
+<li><strong>Resolusi Entitas</strong>: ID buku dan konten diambil secara efisien melalui <code>LibraryCatalogStore.shared.getBook([bkId])</code>.</li>
 <li><strong>MainActor Dispatch</strong>: Pembaruan state navigasi dipindahkan ke <code>@MainActor</code> agar perubahan binding UI berjalan mulus tanpa gangguan visual (<em>visual glitch</em>).</li>
 <li><strong>Adaptive Reader Push</strong>: <code>iOSNavigationManager</code> memicu navigasi tumpukan (<em>navigation stack push</em>) pada iPhone atau pembaruan split-detail reader pada iPad.</li>
 </ol>

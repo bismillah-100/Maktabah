@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3961,7 +3961,7 @@
 
 
 <h1 id="dokumentasi-teknis-sistem-pembaruan-buku-book-update">Dokumentasi Teknis: Sistem Pembaruan Buku (Book Update)</h1>
-<p>Dokumen ini membedah arsitektur dan implementasi teknis dari proses pembaruan buku pada aplikasi Maktabah, mulai dari antarmuka pengguna (<code>BookUpdateView</code>), logika bisnis (<code>BookUpdateViewModel</code>), hingga lapisan mesin basis data (<code>BookUpdateManager</code>).</p>
+<p>Dokumen ini membedah arsitektur dan implementasi teknis dari proses pembaruan buku pada aplikasi Maktabah, mulai dari antarmuka pengguna (<code>BookUpdateView</code>), logika bisnis (<code>BookUpdateViewModel</code>), pengambil indeks (<code>BookUpdateManager</code>), hingga lapisan mutasi terpadu (<code>BookMutationEngine</code>, <code>ArchiveSQLiteEngine</code>, dan <code>CatalogSQLiteWriter</code>).</p>
 <hr />
 <h2 id="1-alur-arsitektur-architecture-pipeline">1. Alur Arsitektur (<em>Architecture Pipeline</em>)</h2>
 <p>Alur arsitektur sistem pembaruan buku dirancang dengan pemisahan tanggung jawab yang jelas. Lapisan antarmuka (View) berkomunikasi dengan ViewModel untuk manajemen <em>state</em> dan eksekusi paralel. ViewModel kemudian menyerahkan pekerjaan berat (I/O, basis data, jaringan) kepada komponen terdedikasi, yaitu <code>BookUpdateManager</code>. Setelah selesai, Manager mengirimkan notifikasi ke sistem agar subsistem lain (misalnya Reader atau Library) dapat merespons pembaruan data.</p>
@@ -3974,9 +3974,10 @@
     UI_VM ~~~ Core_Engine
 
     subgraph Core_Engine ["Update Engine &amp; I/O"]
-        VM --&gt;|"loadAvailableUpdates / executeBookUpdates"| BUM["BookUpdateManager"]
+        VM --&gt;|"loadAvailableUpdates / stageUpdate"| BUM["BookUpdateManager"]
         BUM --&gt;|"Fetch CSV &amp; SQLite"| Net["URLSession Network"]
-        BUM --&gt;|"Apply Staged Update"| Importer["Proses Import &amp; SQLite Engine"]
+        VM --&gt;|"Apply Staged Update"| BME["BookMutationEngine"]
+        BME --&gt;|"Acquire Lease &amp; Write"| Importer["ArchiveSQLiteEngine &amp; CatalogSQLiteWriter"]
     end
 
     Core_Engine ~~~ Persistence
@@ -3984,16 +3985,16 @@
     subgraph Persistence ["Target Storage"]
         Importer --&gt; MainDB[("main.sqlite&lt;br/&gt;(Tabel 0bok)")]
         Importer --&gt; ArchiveDB[("Archive DB&lt;br/&gt;(Tabel b{id}, t{id})")]
-        Importer --&gt; FtsDB[("FTS DB&lt;br/&gt;(Tabel b{id}_fts)")]
+        Importer --&gt; FtsDB[("FTS DB&lt;br/&gt;(Unified FTS5 / b{id}_fts)")]
         Importer --&gt; SpecDB[("special.sqlite&lt;br/&gt;(Tabel Muallif)")]
     end
 
     Persistence ~~~ Notifs
 
     subgraph Notifs ["Event Dispatching"]
-        Importer --&gt;|"Post Notification"| NC([".bookIntegrated"])
-        NC -.-&gt;|"Observer"| Lib["Library View"]
-        NC -.-&gt;|"Observer"| Read["Reader View"]
+        BME --&gt;|"Emit Event"| BLB(["BookLifecycleBus (.updated)"])
+        BLB -.-&gt;|"Observer"| Lib["Library View"]
+        BLB -.-&gt;|"Observer"| Read["Reader View"]
     end
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
@@ -4004,9 +4005,9 @@
 
     class UI,Lib,Read ui;
     class VM vm;
-    class BUM,Net,Importer store;
+    class BUM,BME,Net,Importer store;
     class MainDB,ArchiveDB,FtsDB,SpecDB db;
-    class NC event;</code></pre>
+    class BLB event;</code></pre>
 <h3 id="12-alur-pembaruan-update-pipeline">1.2 Alur Pembaruan (Update Pipeline)</h3>
 <p>Proses pembaruan buku secara garis besar berjalan dalam tahapan berikut:</p>
 <ol>
@@ -4014,7 +4015,7 @@
 <li><strong>Download Berkas (<em>Staging</em>)</strong>: Mengunduh basis data SQLite baru per-buku ke direktori sementara (<code>Updates/</code>).</li>
 <li><strong>Pengecekan Metadata Berkas</strong>: Membaca tabel <code>main_update</code> dari basis data hasil unduhan untuk mendapatkan informasi metadata yang akan disinkronisasikan.</li>
 <li><strong>Penerapan Pembaruan (<em>Apply</em>)</strong>:<ul>
-<li>Menutup koneksi pembaca aktif di <code>LibraryDataManager</code> untuk arsip tujuan.</li>
+<li>Menangguhkan (<em>suspend</em>) dan menutup koneksi pembaca aktif di <code>ArchiveConnectionPool</code> melalui <code>ArchiveWriteCoordinator</code> untuk arsip tujuan.</li>
 <li>Konversi isi teks menjadi blob Zstandard.</li>
 <li>Memindahkan tabel data dan TOC ke <em>archive database</em>.</li>
 <li>Menjalankan pembangunan ulang tabel FTS (<em>Full-Text Search</em>).</li>
@@ -4023,8 +4024,7 @@
 </li>
 <li><strong>Pembersihan (<em>Cleanup</em>)</strong>:<ul>
 <li>Mengeksekusi <em>checkpoint</em> WAL (<code>TRUNCATE</code>), mengembalikan <em>journal mode</em> ke <code>DELETE</code>, menutup koneksi C-SQLite, lalu membersihkan berkas <em>sidecar</em> (<code>-shm</code>, <code>-wal</code>) pada basis data arsip dan FTS via <code>FileManager.default.removeDatabaseSidecars</code>.</li>
-<li>Menginvalidasi <em>cache</em> ketersediaan arsip di <code>DatabaseManager</code>.</li>
-<li>Menghapus basis data sementara hasil unduhan dan memancarkan notifikasi pembaruan sistem.</li>
+<li>Menginvalidasi <em>cache</em> melalui <code>BookCacheCoordinator</code> dan memancarkan <code>BookLifecycleEvent.updated</code> via <code>BookLifecycleBus</code>.</li>
 </ul>
 </li>
 </ol>
@@ -4079,11 +4079,9 @@
 <ul>
 <li><strong>View Layer (<code>BookUpdateView.swift</code>)</strong>: Murni bertanggung jawab atas tampilan UI. Komponen ini merefleksikan perubahan properti dari <code>viewModel</code> dan menggunakan instruksi pra-kompilasi <code>#if os(macOS)</code> dan antarmuka khusus iOS untuk diferensiasi antarmuka <em>native</em>.</li>
 <li><strong>ViewModel Layer (<code>BookUpdateVM.swift</code>)</strong>: Menampung status presentasi (<code>isUpdating</code>, <code>progressMessage</code>) dan mengendalikan orkestrasi <em>task</em>. ViewModel memanfaatkan <code>TaskGroup</code> untuk unduhan paralel, namun tidak menulis langsung ke disk atau basis data.</li>
-<li><strong>Manager Layer (<code>BookUpdateManager</code>)</strong>: Berperan sebagai <em>engine</em> I/O dan basis data. Terbagi ke dalam ekstensi-ekstensi:<ul>
-<li><code>+Fetch.swift</code>: Pengambilan CSV dan pemeriksaan versi.</li>
-<li><code>+Metadata.swift</code>: Pembacaan dan penulisan metadata utama ke <code>main.sqlite</code>.</li>
-<li><code>+Import.swift</code>: Logika FTS, kompresi Zstandard, dan penyalinan arsip.</li>
-<li><code>+SQLite.swift</code>: Eksekusi operasi C-SQLite API tingkat rendah.</li>
+<li><strong>Manager &amp; Mutation Layer (<code>BookUpdateManager</code>, <code>BookMutationEngine</code>)</strong>:<ul>
+<li><code>BookUpdateManager</code> (<code>+Fetch.swift</code>, <code>+Metadata.swift</code>): Pengambilan CSV, pemeriksaan versi, dan pengunduhan <em>staging</em> ke direktori <code>Updates/</code>.</li>
+<li><code>BookMutationEngine</code>: Orkestrasi mutasi <em>staged update</em> (<code>applyStagedOnlineUpdate</code> dan <code>finalizeBatchOnlineUpdates</code>) menggunakan <code>ArchiveSQLiteEngine</code> dan <code>CatalogSQLiteWriter</code>.</li>
 </ul>
 </li>
 </ul>
@@ -4276,7 +4274,7 @@
 <li><code>applyStagedBookUpdate(_:knownExists:isOfflineImport:)</code>:<ul>
 <li>Memastikan data pengarang terunduh dan terpasang.</li>
 <li>Memanggil <code>convertBookDatabase</code> untuk kompresi teks ke blob Zstandard.</li>
-<li>Menggunakan <code>BookArchiveSingleFlight</code> agar penulisan arsip terkunci serial guna mencegah bentrokan transaksi SQLite antar-<em>thread</em>.</li>
+<li>Menggunakan <code>ArchiveWriteCoordinator</code> (<code>ArchiveWriteLease</code>) agar penulisan arsip terkunci serial guna mencegah bentrokan transaksi SQLite antar-<em>thread</em>.</li>
 <li>Mengeksekusi <code>replaceArchiveDatabase</code> (menutup koneksi pembaca aktif, menyalin data secara atomik, mengeksekusi <code>wal_checkpoint(TRUNCATE)</code>, menutup koneksi basis data, membersihkan berkas <em>sidecar</em> <code>-shm</code>/<code>-wal</code> dengan <code>FileManager.default.removeDatabaseSidecars</code>, serta menginvalidasi <em>cache</em> arsip).</li>
 <li>Memperbarui rekaman metadata lokal (<code>saveBookMetadata</code>).</li>
 </ul>

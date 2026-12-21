@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3034,10 +3034,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-searchcellview-class-render-cuplikan-highlight" class="md-nav__link">
+  <a href="#searchcontentcellview-class-render-cuplikan-remaining-count" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. SearchCellView (Class) - Render Cuplikan &amp; Highlight
+        SearchContentCellView (Class) - Render Cuplikan &amp; Remaining Count
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#searchgroupheadercellview-class-header-grup-kitab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SearchGroupHeaderCellView (Class) - Header Grup Kitab
       
     </span>
   </a>
@@ -3707,10 +3718,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-searchcellview-class-render-cuplikan-highlight" class="md-nav__link">
+  <a href="#searchcontentcellview-class-render-cuplikan-remaining-count" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. SearchCellView (Class) - Render Cuplikan &amp; Highlight
+        SearchContentCellView (Class) - Render Cuplikan &amp; Remaining Count
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#searchgroupheadercellview-class-header-grup-kitab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SearchGroupHeaderCellView (Class) - Header Grup Kitab
       
     </span>
   </a>
@@ -3804,9 +3826,10 @@
       cancelBtn["Pembatalan Kueri Aktif"]
       progress["NSProgressIndicator"]
     Penyajian Hasil
-      resultsTable["NSTableView"]
-      highlightCell["SearchCellView (Cuplikan Kuning)"]
-      contextMenu["Salin Teks Arab &amp; Referensi"]</code></pre>
+      resultsTable["NSTableView + SearchTableModel"]
+      groupCell["SearchGroupHeaderCellView (Grup Kitab)"]
+      contentCell["SearchContentCellView (Snippet + Remaining Count)"]
+      contextMenu["Salin, Hapus Hasil, Hapus Hasil Kitab"]</code></pre>
 <hr />
 <h2 id="2-alur-interaksi-dari-aksi-klik-hasil-pencarian-ke-textview">2. Alur Interaksi: Dari Aksi Klik Hasil Pencarian ke TextView</h2>
 <p>Ketika pengguna mengklik salah satu baris cuplikan hasil pencarian pada tabel <code>OptionSearchVC</code>:</p>
@@ -3850,17 +3873,24 @@
 <li>Berperan sebagai kontroler pusat pencarian yang dapat ditempatkan di panel bawah <code>SplitVC</code> atau di dalam <code>OptionSearchPopover</code>.</li>
 <li><strong>Pemantauan Combine Asinkron</strong>: Mengamati sinyal <code>searchDidReceiveResult</code> dan <code>searchProgressDidUpdate</code> dari <code>SearchViewModel</code> untuk memperbarui baris tabel secara bertahap tanpa memblokir antarmuka utama.</li>
 <li><strong>Kendali Eksekusi</strong>: Tombol jeda/lanjutkan (<em>Pause/Resume</em>) dan pembatalan (<em>Cancel</em>) pencarian FTS <em>multithread</em>.</li>
-<li><strong>Menu Konteks Hasil</strong>: Menyediakan <em>context menu</em> klik kanan "Salin" (<em>Copy</em>) yang mematuhi <em>protocol</em> <code>CopyableResult</code> untuk menyusun kutipan teks Arab beserta referensi juz dan halaman.</li>
+<li><strong>Grouping per Kitab</strong>: <code>SearchTableModel</code> menampilkan header kitab dan baris hasil di bawahnya. Header tidak dapat dipilih sebagai hasil.</li>
+<li><strong>Kolom Chapter</strong>: Kolom kitab dipakai untuk menampilkan judul bab. Header kolom mengikuti kitab pada baris teratas yang terlihat.</li>
+<li><strong>Menu Konteks Hasil</strong>: Menyediakan "Salin" (<em>Copy</em>), "Delete", dan "Delete Book Results". Penghapusan memperbarui tabel dan <code>SearchViewModel</code>.</li>
 </ul>
 <h3 id="2-searchsidebarvc-class-penyaring-cakupan-scope">2. SearchSidebarVC (Class) - Penyaring Cakupan / Scope</h3>
 <ul>
 <li>Menampilkan hierarki kategori dan kitab menggunakan <code>NSOutlineView</code> yang ditenagai oleh <code>LibraryViewManager</code>.</li>
 <li>Pengguna dapat memilih satu kitab, sekumpulan kategori, atau seluruh perpustakaan sebagai batasan cakupan (<em>scope</em>) kueri pencarian FTS.</li>
 </ul>
-<h3 id="3-searchcellview-class-render-cuplikan-highlight">3. SearchCellView (Class) - Render Cuplikan &amp; Highlight</h3>
+<h3 id="searchcontentcellview-class-render-cuplikan-remaining-count">SearchContentCellView (Class) - Render Cuplikan &amp; Remaining Count</h3>
 <ul>
-<li><em>Subclass</em> <code>NSTableCellView</code> yang dirancang untuk me-<em>render</em> teks hasil dengan tipografi Arab RTL.</li>
-<li>Menggunakan <code>NSAttributedString</code> untuk memberikan latar belakang sorotan kuning pada setiap kata kunci yang cocok dengan kueri pengguna.</li>
+<li><em>Subclass</em> <code>NSTableCellView</code> yang menampilkan snippet Arab RTL dan badge jumlah kecocokan lanjutan.</li>
+<li><code>SearchHitResolver</code> mengisi <code>NSAttributedString</code> secara lazy. <code>setRemainingCount(_:)</code> menampilkan jumlah hasil yang belum masuk snippet.</li>
+</ul>
+<h3 id="searchgroupheadercellview-class-header-grup-kitab">SearchGroupHeaderCellView (Class) - Header Grup Kitab</h3>
+<ul>
+<li>Menampilkan judul kitab sebagai header non-result pada <code>NSTableView</code>.</li>
+<li>Header ikut dihapus saat seluruh hasil dalam grup dihapus.</li>
 </ul>
 <h3 id="4-optionsearchpopover-class">4. OptionSearchPopover (Class)</h3>
 <ul>

@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3174,10 +3174,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-searchresultslistview-struct-rendering-teks-tersorot" class="md-nav__link">
+  <a href="#searchresultslistview-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. SearchResultsListView (Struct) &amp; Rendering Teks Tersorot
+        SearchResultsListView (Struct)
       
     </span>
   </a>
@@ -3707,10 +3707,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-searchresultslistview-struct-rendering-teks-tersorot" class="md-nav__link">
+  <a href="#searchresultslistview-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. SearchResultsListView (Struct) &amp; Rendering Teks Tersorot
+        SearchResultsListView (Struct)
       
     </span>
   </a>
@@ -3766,7 +3766,7 @@
     SMV ~~~ COMP
 
     COMP["SearchComponents (InputBar, Progress, Toolbar)"]
-    RLIST["SearchResultsListView"]
+    RLIST["SearchResultsListView → SearchResultsCollectionView"]
 
     SMV --&gt; COMP
     SMV --&gt; RLIST
@@ -3807,8 +3807,10 @@
       SearchProgressView["Indikator rasio progres pencarian"]
       SearchToolbar["Tombol filter cakupan &amp; menu pengurutan"]
     Penyajian Hasil
-      SearchResultsListView["LazyVStack / List performa tinggi"]
-      SearchResultItem["Sel baris RTL dengan info juz &amp; halaman"]
+      SearchResultsListView["SwiftUI wrapper untuk UICollectionView"]
+      SearchResultItem["Baris RTL: kitab, bab, juz, halaman"]
+      Grouping["Grouping per kitab + diffable snapshot"]
+      Delete["Trailing swipe delete"]
       AttributedString["Sorotan kuning native pada kata cocok"]
     Penyaring Cakupan
       FilterSheet["Jembatan UIViewControllerRepresentable"]
@@ -3863,10 +3865,14 @@
 <li><strong><code>SearchProgressView</code></strong>: Bilah kemajuan yang menampilkan rasio pencarian secara riil (jumlah arsip/halaman yang telah dipindai dari total koleksi).</li>
 <li><strong><code>SearchToolbar</code></strong>: Bilah tombol aksi untuk menyaring cakupan pustaka, mengubah mode pencarian (Frasa, Dan/Atau, Dekat), serta mengatur urutan hasil pencarian.</li>
 </ul>
-<h3 id="3-searchresultslistview-struct-rendering-teks-tersorot">3. SearchResultsListView (Struct) &amp; Rendering Teks Tersorot</h3>
+<h3 id="searchresultslistview-struct">SearchResultsListView (Struct)</h3>
 <ul>
-<li>Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL).</li>
+<li>Menjadi wrapper SwiftUI untuk <code>SearchResultsCollectionView</code>, yaitu <code>UICollectionViewController</code> berbasis diffable data source.</li>
+<li>Mengelompokkan hasil berdasarkan <code>tableName</code> dan mempertahankan urutan kemunculan kitab.</li>
+<li>Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman.</li>
 <li><strong>Kompatibilitas AttributedString</strong>: Mengonversi <code>NSAttributedString</code> (<em>Foundation</em>) dari hasil pencarian FTS menjadi tipe nilai SwiftUI <code>AttributedString</code>, memungkinkan <em>rendering</em> sorotan warna kuning pada suku kata yang cocok secara <em>native</em> tanpa hambatan performa tata letak.</li>
+<li><code>UICollectionViewDataSourcePrefetching</code> menjalankan resolusi snippet sebelum sel terlihat. Hasil resolusi menyimpan snippet, judul bab, dan <code>remainingCount</code>.</li>
+<li>Aksi geser pada sisi trailing menghapus hasil dari daftar aktif dan menyinkronkan <code>SearchViewModel</code>.</li>
 </ul>
 <h3 id="4-iossearchfilterviewcontroller-class-penyaring-cakupan-scope">4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope</h3>
 <ul>

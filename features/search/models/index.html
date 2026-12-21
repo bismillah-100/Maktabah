@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3012,6 +3012,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#snippetresult-struct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SnippetResult (Struct)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#searchtablemodel-struct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SearchTableModel (Struct)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#searchsortkey-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3635,6 +3657,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#snippetresult-struct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SnippetResult (Struct)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#searchtablemodel-struct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SearchTableModel (Struct)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#searchsortkey-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3737,20 +3781,31 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">bookTitle</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">page</span><span class="p">:</span><span class="w"> </span><span class="nb">Int</span>
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">part</span><span class="p">:</span><span class="w"> </span><span class="nb">Int</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">nonisolated</span><span class="p">(</span><span class="n">unsafe</span><span class="p">)</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">rawAttributedText</span><span class="p">:</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="p">?</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">attributedText</span><span class="p">:</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="n">rawAttributedText</span><span class="w"> </span><span class="p">??</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="p">(</span><span class="n">string</span><span class="p">:</span><span class="w"> </span><span class="s">""</span><span class="p">)</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">hasResolvedSnippet</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">        </span><span class="n">rawAttributedText</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">id</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"</span><span class="si">\(</span><span class="n">archive</span><span class="si">)</span><span class="s">_</span><span class="si">\(</span><span class="n">tableName</span><span class="si">)</span><span class="s">_</span><span class="si">\(</span><span class="n">bookId</span><span class="si">)</span><span class="s">"</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">uniqueId</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="p">}</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">chapterTitle</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">?</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">nonisolated</span><span class="p">(</span><span class="n">unsafe</span><span class="p">)</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">rawAttributedText</span><span class="p">:</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="p">?</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">attributedText</span><span class="p">:</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="n">rawAttributedText</span><span class="w"> </span><span class="p">??</span><span class="w"> </span><span class="bp">NSAttributedString</span><span class="p">(</span><span class="n">string</span><span class="p">:</span><span class="w"> </span><span class="s">""</span><span class="p">)</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">hasResolvedSnippet</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">        </span><span class="n">rawAttributedText</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">id</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"</span><span class="si">\(</span><span class="n">archive</span><span class="si">)</span><span class="s">_</span><span class="si">\(</span><span class="n">tableName</span><span class="si">)</span><span class="s">_</span><span class="si">\(</span><span class="n">bookId</span><span class="si">)</span><span class="s">"</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">uniqueId</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">}</span>
 </span></code></pre></div>
+<p><code>chapterTitle</code> menyimpan judul bab dari tabel TOC. Nilainya dapat tetap <code>nil</code> sampai <code>SearchHitResolver</code> menyelesaikan hasil.</p>
+<h3 id="snippetresult-struct">SnippetResult (Struct)</h3>
+<p>Membawa teks snippet dan jumlah kecocokan yang belum ditampilkan:</p>
+<div class="language-swift highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">struct</span><span class="w"> </span><span class="nc">SnippetResult</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">text</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">remainingCount</span><span class="p">:</span><span class="w"> </span><span class="nb">Int</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
+</span></code></pre></div>
+<h3 id="searchtablemodel-struct">SearchTableModel (Struct)</h3>
+<p>Memproyeksikan <code>[SearchResultItem]</code> menjadi baris tabel macOS. Model menambahkan <code>SearchDisplayRow.groupHeader</code> saat grouping aktif, lalu menghapus header kosong ketika hasil terakhir dalam grup dihapus.</p>
 <div class="admonition note">
 <p class="admonition-title">Lazy Snippet &amp; Deep Immutability</p>
 <p>Properti <code>rawAttributedText</code> bersifat <em>immutable</em> (<code>let</code>) dan bernilai <code>nil</code> secara bawaan ketika hasil pencarian dipancarkan dari mesin FTS. Teks berformat <code>NSAttributedString</code> baru diurai dan disorot warnanya secara <em>on-demand</em> melalui <code>SearchHitResolver</code> ketika sel antarmuka pengguna memasuki <em>viewport</em> layar. Hal ini menjamin <em>deep immutability</em> pada <code>SearchResultItem</code> sehingga bebas dari potensi <em>data race</em> saat dibagikan lintas aktor/thread.</p>
@@ -3768,12 +3823,12 @@
 <h3 id="copyableresult-protocol">CopyableResult (Protocol)</h3>
 <p><em>Protocol</em> yang menetapkan standar pemformatan <em>string</em> ketika pengguna menyalin (<em>copy</em>) hasil pencarian ke dalam <em>clipboard</em>. <em>Protocol</em> ini secara otomatis merangkai teks kutipan beserta judul kitab, juz, dan nomor halaman dalam format angka Arab.</p>
 <p>Terdapat ekstensi pembantu (<em>helper</em>) khusus di macOS:</p>
-<div class="language-swift highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">ReusableFunc</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">func</span><span class="w"> </span><span class="nf">copyResults</span><span class="p">(</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">        </span><span class="kc">_</span><span class="w"> </span><span class="n">items</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">some</span><span class="w"> </span><span class="n">CopyableResult</span><span class="p">],</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="n">tableView</span><span class="p">:</span><span class="w"> </span><span class="n">NSTableView</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="p">)</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+<div class="language-swift highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">ReusableFunc</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">func</span><span class="w"> </span><span class="nf">copyResults</span><span class="p">(</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">        </span><span class="kc">_</span><span class="w"> </span><span class="n">items</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">some</span><span class="w"> </span><span class="n">CopyableResult</span><span class="p">],</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">        </span><span class="n">tableView</span><span class="p">:</span><span class="w"> </span><span class="n">NSTableView</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="p">)</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="searchresultssorter-struct">SearchResultsSorter (Struct)</h3>
 <p>Modul utilitas dengan metode statis <code>sort(_:by:ascending:)</code> untuk menyortir <em>array</em> <code>SearchResultItem</code> secara dinamis menyesuaikan kriteria yang diteruskan melalui <code>SearchSortKey</code>.</p>

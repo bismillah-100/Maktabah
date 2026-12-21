@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4005,7 +4005,9 @@
 <p>Mesin pencari memerlukan normalisasi khusus untuk menyorot kata kunci dalam bahasa Arab di tengah teks panjang.</p>
 <ul>
 <li><strong>Normalisasi Skalar (<code>NormalizedArabicScalarMap</code>)</strong>: Memetakan huruf Arab yang bentuk dasarnya sama tetapi kode Unicode-nya berbeda (seperti <em>alif</em>, <em>alif maksura</em>, <em>ya</em>, <em>hamza</em>) agar pencocokan kueri tahan terhadap variasi penulisan.</li>
-<li><strong><code>snippetNear(keywords:nearDistance:)</code></strong>: Algoritma ekstraksi cuplikan teks (<em>snippet</em>) khusus mode <em>Search Near</em> (pencarian kedekatan kata). Menggunakan metode <em>sliding window</em> untuk menghitung batas-batas klaster kata yang memenuhi toleransi kedekatan (<code>nearDistance</code>) sebelum memotong teks konteks (<code>contextLength</code>).</li>
+<li><strong><code>snippetAround(keywords:)</code></strong>: Mengekstrak hingga tiga window kecocokan yang tidak saling tumpang tindih. Window dipilih berdasarkan cakupan keyword dan panjang konteks adaptif.</li>
+<li><strong><code>snippetNear(keywords:nearDistance:)</code></strong>: Mengekstrak dan memberi peringkat klaster kecocokan berdasarkan cakupan keyword, prioritas exact/proclitic match, dan jarak antarkata. Mode ini memakai word index untuk menghitung jarak tanpa memecah string berulang kali.</li>
+<li><strong><code>SnippetResult</code></strong>: Mengembalikan teks snippet bersama <code>remainingCount</code>, yaitu jumlah kecocokan yang tidak masuk ke window terpilih.</li>
 <li><strong><code>highlightedAttributedText()</code></strong>: Menyuntikkan atribut warna latar belakang ke dalam <code>NSAttributedString</code> untuk setiap kemunculan kata kunci (<em>keywords</em>).</li>
 <li><strong>Pencocokan Judul TOC (<code>findTOCMatchingRange(title:)</code>)</strong>: Algoritma pelacak rentang (<em>range</em>) judul bab pada teks halaman aktif untuk navigasi daftar isi (TOC). Menerapkan strategi bertingkat (<em>multi-priority tiers</em>):<ol>
 <li><em>Prioritas 1</em>: Pencocokan persis pada awal paragraf (<code>onlyParagraphStart: true</code>).</li>

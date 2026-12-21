@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3582,17 +3582,22 @@
 
     LVM ~~~ Core
 
-    subgraph Core ["Core Engine &amp; Database"]
-        DM["LibraryDataManager (Mutex Protected)"]
+    subgraph Core ["Core Engine, Store &amp; Mutation"]
+        LCS["LibraryCatalogStore (Mutex Protected)"]
+        BME["BookMutationEngine (Unified Write)"]
+        BLB["BookLifecycleBus (@MainActor)"]
         BDM["BookDownloadManager (SingleFlight)"]
-        BAI["BookArchiveIntegrator (Actor)"]
+        AWC["ArchiveWriteCoordinator (Actor)"]
     end
 
-    LVM --&gt;|"Query / Cache"| DM
+    LVM --&gt;|"Query / Cache"| LCS
     LVM --&gt;|"Download Book"| BDM
-    LVM --&gt;|"Integrate Archive"| BAI
+    LVM --&gt;|"Mutate (Import/Update/Delete)"| BME
+    BME --&gt;|"Acquire Lease"| AWC
+    BME --&gt;|"Emit Event"| BLB
+    BLB --&gt;|"Invalidate &amp; Sync"| LVM
 
-    DM --&gt; SQLite[("main.sqlite (Katalog)")]
+    LCS --&gt; SQLite[("main.sqlite (Katalog)")]
     BDM &lt;--&gt;|"Fetch zstd"| GitHub["GitHub Releases"]
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
@@ -3603,20 +3608,21 @@
 
     class MAC,IOS ui;
     class LVM vm;
-    class DM,BDM,BAI,GitHub store;
+    class LCS,BME,BDM,AWC,GitHub store;
+    class BLB event;
     class SQLite db;</code></pre>
 <hr />
 <h2 id="2-struktur-sub-dokumentasi">2. Struktur Sub-Dokumentasi</h2>
 <p>Modul Library disusun secara modular ke dalam beberapa sub-dokumen teknis:</p>
 <ul>
 <li><strong><a href="models/">Data Models</a></strong>: Model katalog inti (<code>BooksData</code>, <code>CategoryData</code>, <code>Muallif</code>), entitas pembaruan (<code>BookUpdateModels</code>), dan enum filter antarmuka pengguna.</li>
-<li><strong><a href="database/">Database &amp; Core Persistence</a></strong>: Integrasi <code>LibraryDataManager</code> dengan <code>DatabaseManager</code> dan arsitektur <em>caching in-memory</em> berbasis <code>Mutex</code>.</li>
-<li><strong><a href="download-integration/">Download &amp; Archive Integration</a></strong>: Mekanisme <code>BookDownloadManager</code>, deduplikasi HTTP <code>SingleFlight</code>, dan integrasi arsip <code>BookArchiveIntegrator</code> berbasis <em>Actor</em>.</li>
+<li><strong><a href="database/">Database &amp; Core Persistence</a></strong>: Dekomposisi menjadi <code>LibraryCatalogStore</code> (penyimpanan katalog berbasis <code>Mutex</code>), <code>CoreBookOriginClassifier</code>, <code>ArchiveConnectionPool</code>, <code>ArchiveWriteCoordinator</code>, <code>BookLifecycleBus</code>, dan <code>BookMutationEngine</code>.</li>
+<li><strong><a href="download-integration/">Download &amp; Archive Integration</a></strong>: Mekanisme <code>BookDownloadManager</code>, deduplikasi HTTP <code>SingleFlight</code>, <code>IntegrationCache</code> (<code>integration_cache_v2</code>), serta integrasi arsip melalui <code>ArchiveWriteCoordinator</code> dan <code>ArchiveSQLiteEngine</code>.</li>
 <li><strong><a href="stemming/">FTS Indexing &amp; Stemming</a></strong>: Proses pembuatan indeks FTS5, dekompresi Zstandard (zstd), normalisasi teks Arab, dan migrasi FTS.</li>
 <li><strong><a href="ios/">iOS Implementation</a></strong>: Implementasi SwiftUI (<code>iOSLibraryView</code>), jembatan UIKit (<code>LibraryViewControllerWrapper</code>), mode <em>toolbar</em>, dan impor luring (<em>offline import</em>).</li>
 <li><strong><a href="macos/">macOS Implementation</a></strong>: Implementasi AppKit (<code>LibraryVC</code>), manajemen struktur hierarki multi-kolom (<code>LibraryViewManager</code>), dan <em>batch diffing</em>.</li>
 <li><strong><a href="protocols/">Protocols &amp; Delegation</a></strong>: Kontrak <code>LibraryDelegate</code>, <code>LibraryViewDelegate</code>, dan <code>SearchableLibrarySidebar</code>.</li>
-<li><strong><a href="viewmodel/">ViewModel, State &amp; Combine</a></strong>: Arsitektur <code>@Observable LibraryViewModel</code>, pengelolaan <em>state</em> katalog, <em>pagination</em>, mode filter, dan observasi Combine/NotificationCenter.</li>
+<li><strong><a href="viewmodel/">ViewModel, State &amp; Combine</a></strong>: Arsitektur <code>@Observable LibraryViewModel</code>, pengelolaan <em>state</em> katalog, <em>pagination</em>, mode filter, dan observasi Combine/<code>BookLifecycleBus</code>.</li>
 </ul>
 
 

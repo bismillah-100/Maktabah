@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3920,7 +3920,7 @@
 <li>Menjembatani <code>iOSLibraryViewController</code> (UIKit) ke SwiftUI untuk menjamin kestabilan <em>frame rate</em> 60–120 FPS saat pengguliran ribuan baris buku.</li>
 <li>Menghubungkan <em>closure</em> aksi informasi buku <code>onShowBookInfo</code> dari sel <code>iOSLibraryViewController</code> (<code>makeBookInfoAction(for:)</code>) menuju <code>navigationManager.selectedBookForInfo</code> yang disajikan di root antarmuka <code>iOSMainView</code>.</li>
 <li>Mengisolasi delegasi seleksi buku dan memperbarui status filter pencarian tanpa membuat ulang hierarki <em>view</em>.</li>
-<li><strong>Menu Konteks Adaptif</strong>: Pada sel buku, aksi hapus beradaptasi otomatis via <code>LibraryDataManager.isCoreBook(id:)</code> antara "Hapus Unduhan" (kitab inti) dan "Hapus Kitab dari Perpustakaan" (kitab kustom).</li>
+<li><strong>Menu Konteks Adaptif</strong>: Pada sel buku, aksi hapus beradaptasi otomatis via <code>CoreBookOriginClassifier.shared.isCoreBook(id:)</code> antara "Hapus Unduhan" (kitab inti) dan "Hapus Kitab dari Perpustakaan" (kitab kustom).</li>
 </ul>
 <h3 id="d-authormodeview-struct">D. AuthorModeView (Struct)</h3>
 <ul>

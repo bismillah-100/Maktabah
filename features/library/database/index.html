@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1818,15 +1818,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#ketergantungan-erat-librarydatamanager-dan-databasemanager" class="md-nav__link">
+  <a href="#ketergantungan-librarycatalogstore-dan-databasemanager" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Ketergantungan Erat LibraryDataManager dan DatabaseManager
+        Ketergantungan LibraryCatalogStore dan DatabaseManager
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Ketergantungan Erat LibraryDataManager dan DatabaseManager">
+    <nav class="md-nav" aria-label="Ketergantungan LibraryCatalogStore dan DatabaseManager">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1852,10 +1852,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#mutex-thread-safety-di-librarydatamanager" class="md-nav__link">
+  <a href="#mutex-thread-safety-di-librarycatalogstore" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Mutex &amp; Thread-Safety di LibraryDataManager
+        Mutex &amp; Thread-Safety di LibraryCatalogStore
       
     </span>
   </a>
@@ -3573,15 +3573,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#ketergantungan-erat-librarydatamanager-dan-databasemanager" class="md-nav__link">
+  <a href="#ketergantungan-librarycatalogstore-dan-databasemanager" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Ketergantungan Erat LibraryDataManager dan DatabaseManager
+        Ketergantungan LibraryCatalogStore dan DatabaseManager
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Ketergantungan Erat LibraryDataManager dan DatabaseManager">
+    <nav class="md-nav" aria-label="Ketergantungan LibraryCatalogStore dan DatabaseManager">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3607,10 +3607,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#mutex-thread-safety-di-librarydatamanager" class="md-nav__link">
+  <a href="#mutex-thread-safety-di-librarycatalogstore" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Mutex &amp; Thread-Safety di LibraryDataManager
+        Mutex &amp; Thread-Safety di LibraryCatalogStore
       
     </span>
   </a>
@@ -3651,21 +3651,29 @@
 
 
 <h1 id="database-persistensi-katalog">Database &amp; Persistensi Katalog</h1>
-<p>Modul Library mengandalkan <strong><code>LibraryDataManager</code></strong> sebagai lapisan akses data utama (<em>Data Access Layer</em>) untuk mengambil struktur katalog (kategori, pengarang, dan kitab). Namun, <code>LibraryDataManager</code> memiliki ketergantungan erat dengan <strong><code>DatabaseManager</code></strong> pada level <em>Core</em>.</p>
+<p>Modul Library telah didekomposisi dari <code>LibraryDataManager</code> menjadi beberapa komponen terfokus dengan tanggung jawab tunggal:</p>
+<ul>
+<li><strong><code>LibraryCatalogStore</code></strong>: Penyimpanan <em>state</em> katalog <em>in-memory</em> (kategori, kitab, pengarang, arsip) beserta filter hierarki yang dilindungi <code>Mutex</code>.</li>
+<li><strong><code>CoreBookOriginClassifier</code></strong>: Klasifikasi kitab dan pengarang bawaan vs. impor/kustom agar aturan penghapusan dapat diuji secara terisolasi.</li>
+<li><strong><code>ArchiveConnectionPool</code> &amp; <code>ArchiveWriteCoordinator</code></strong>: <em>Connection pool</em> <code>BookConnection</code> yang <em>thread-safe</em> dengan suspensi <em>write-lease</em> (<code>ArchiveWriteLease</code>) berbasis <code>actor</code> agar pembaca tidak membuka ulang arsip saat mutasi SQLite berjalan.</li>
+<li><strong><code>BookLifecycleBus</code></strong>: Bus peristiwa dua fase pada <code>@MainActor</code> (<code>.domainState</code> → <code>.presentation</code>) yang menjamin invalidasi <em>cache</em> sinkron melalui <code>BookCacheCoordinator</code> sebelum <em>ViewModel</em> dan <em>UI</em> diperbarui.</li>
+<li><strong><code>LibrarySearchCoordinator</code></strong>: Mengorkestrasi pencarian lintas arsip FTS dan resolusi konten/koneksi pembaca.</li>
+<li><strong><code>BookMutationEngine</code></strong>: Titik masuk tunggal mutasi kitab (<em>offline import</em>, <em>staged online update</em>, penghapusan, dan migrasi ID kitab lintas basis data) yang berkoordinasi dengan <code>ArchiveSQLiteEngine</code> dan <code>CatalogSQLiteWriter</code>.</li>
+</ul>
 <hr />
-<h2 id="ketergantungan-erat-librarydatamanager-dan-databasemanager">Ketergantungan Erat LibraryDataManager dan DatabaseManager</h2>
-<p><code>LibraryDataManager</code> bertindak sebagai <em>repository</em> yang menyediakan fungsi pembacaan data (<em>read-only</em>) untuk UI dan ViewModel, sedangkan eksekusi kuerinya didelegasikan secara penuh ke koneksi yang dikelola oleh <code>DatabaseManager.shared</code>.</p>
+<h2 id="ketergantungan-librarycatalogstore-dan-databasemanager">Ketergantungan LibraryCatalogStore dan DatabaseManager</h2>
+<p><code>LibraryCatalogStore</code> bertindak sebagai <em>store</em> katalog <em>in-memory</em> untuk UI dan ViewModel, sedangkan eksekusi kueri baca awal didelegasikan ke koneksi yang dikelola oleh <code>DatabaseManager.shared</code>.</p>
 <h3 id="peran-databasemanager">Peran DatabaseManager</h3>
 <p><code>DatabaseManager</code> merupakan komponen inti (<em>Core</em>) yang mengelola siklus hidup koneksi SQLite terhadap basis data korpus utama:</p>
 <ul>
 <li><code>main.sqlite</code>: Menyimpan katalog buku, kategori, dan metadata inti.</li>
 <li><code>special.sqlite</code>: Menyimpan data sekunder seperti daftar pengarang (<em>muallif</em>) dan singkatan.</li>
 </ul>
-<p>Koneksi-koneksi ini dilindungi di dalam <code>DatabaseManager</code> untuk menjamin keamanan konkurensi (<em>thread-safe</em>) dan mencegah akses bersamaan yang berpotensi memicu <em>database lock</em>.</p>
+<p>Koneksi-koneksi ini dilindungi <code>Mutex</code> di dalam <code>DatabaseManager</code> untuk menjamin keamanan konkurensi (<em>thread-safe</em>) dan mencegah akses bersamaan yang berpotensi memicu <em>database lock</em>.</p>
 <h3 id="alur-eksekusi">Alur Eksekusi</h3>
-<p>Setiap kali <code>LibraryDataManager</code> perlu memuat atau menyegarkan (<em>refresh</em>) data katalog dari disk, komponen ini menggunakan <em>instance</em> <code>SQLiteDatabase</code> aktif dari <code>DatabaseManager</code>:</p>
+<p>Setiap kali <code>LibraryCatalogStore</code> perlu memuat atau menyegarkan (<em>refresh</em>) data katalog dari disk, komponen ini menggunakan <em>instance</em> <code>SQLiteDatabase</code> aktif dari <code>DatabaseManager</code>:</p>
 <pre class="mermaid"><code>flowchart TD
-    VM["LibraryViewModel"] --&gt;|"Panggil loadData()"| LDM["LibraryDataManager"]
+    VM["LibraryViewModel"] --&gt;|"Panggil loadData()"| LCS["LibraryCatalogStore"]
 
     subgraph Core ["Core Persistence"]
         DBM["DatabaseManager.shared"]
@@ -3673,51 +3681,55 @@
         SQL_Special[("special.sqlite&lt;br/&gt;(Pengarang &amp; Singkatan)")]
     end
 
-    LDM -.-&gt;|"Minta Koneksi DB"| DBM
+    LCS -.-&gt;|"Minta Koneksi DB"| DBM
     DBM --&gt;|"Eksekusi Query"| SQL_Main
     DBM --&gt;|"Eksekusi Query"| SQL_Special
 
-    LDM --&gt;|"Return Models (BooksData, CategoryData)"| VM
+    LCS --&gt;|"Return Models (BooksData, CategoryData)"| VM
 
     classDef vm fill:#3b82f626,stroke:#2563eb,stroke-width:2px;
     classDef store fill:#22c55e26,stroke:#16a34a,stroke-width:2px;
     classDef db fill:#f9731626,stroke:#ea580c,stroke-width:2px;
 
     class VM vm;
-    class LDM,DBM store;
+    class LCS,DBM store;
     class SQL_Main,SQL_Special db;</code></pre>
-<h3 id="mutex-thread-safety-di-librarydatamanager">Mutex &amp; Thread-Safety di LibraryDataManager</h3>
-<p>Karena data katalog sering diakses dari berbagai <em>thread</em> (misalnya dari UI saat <em>scrolling</em>, dari <em>Search Engine</em> untuk pencarian judul buku, atau saat sinkronisasi data), <code>LibraryDataManager</code> menyembunyikan <em>state cache in-memory</em> internalnya di balik proteksi <code>Mutex</code> untuk pencarian $O(1)$ yang <em>thread-safe</em>.</p>
-<div class="language-swift highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">private</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="nc">LibraryDataState</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">rawCategories</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">CategoryData</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">rawAuthors</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">Muallif</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">rawBooks</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">BooksData</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="c1">// ... indeks cache untuk O(1) lookup</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">}</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">state</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">Mutex</span><span class="p">(</span><span class="n">LibraryDataState</span><span class="p">())</span>
+<h3 id="mutex-thread-safety-di-librarycatalogstore">Mutex &amp; Thread-Safety di LibraryCatalogStore</h3>
+<p>Karena data katalog sering diakses dari berbagai <em>thread</em> (misalnya dari UI saat <em>scrolling</em>, dari <code>LibrarySearchCoordinator</code> untuk pencarian judul buku, atau saat mutasi data), <code>LibraryCatalogStore</code> mengenkapsulasi <em>state cache in-memory</em> internalnya di balik proteksi <code>Mutex</code> untuk pencarian $O(1)$ yang <em>thread-safe</em>.</p>
+<div class="language-swift highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">private</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="nc">LibraryState</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">allRootCategories</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">CategoryData</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">categoryMap</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">CategoryData</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">booksById</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">BooksData</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">archives</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">ArchiveInfo</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">archivesBuiltFromFullData</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">authorsCache</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">Muallif</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">isDataLoaded</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">isAuthorsLoaded</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">loadingTask</span><span class="p">:</span><span class="w"> </span><span class="n">Task</span><span class="p">&lt;</span><span class="nb">Void</span><span class="p">,</span><span class="w"> </span><span class="n">Never</span><span class="p">&gt;?</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">state</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">Mutex</span><span class="p">(</span><span class="n">LibraryState</span><span class="p">())</span>
 </span></code></pre></div>
 <p>Dengan pola pemisahan ini:</p>
 <ol>
-<li><strong><code>DatabaseManager</code></strong> bertanggung jawab penuh atas manajemen I/O disk (pembacaan berkas SQLite yang <em>thread-safe</em>).</li>
-<li><strong><code>LibraryDataManager</code></strong> bertanggung jawab atas struktur data dan I/O memori (<em>caching</em> model data di RAM yang <em>thread-safe</em> via Mutex).</li>
+<li><strong><code>DatabaseManager</code></strong> bertanggung jawab penuh atas manajemen koneksi SQLite baca (<em>read-only</em>/<em>shared</em> <em>runtime caches</em>).</li>
+<li><strong><code>LibraryCatalogStore</code></strong> bertanggung jawab atas struktur hierarki dan <em>cache</em> model katalog di RAM yang <em>thread-safe</em> via <code>Mutex</code>.</li>
+<li><strong><code>CatalogSQLiteWriter</code> &amp; <code>ArchiveSQLiteEngine</code></strong> bertanggung jawab atas penulisan atomik ke disk di bawah koordinasi <code>BookMutationEngine</code> dan <code>ArchiveWriteCoordinator</code>.</li>
 </ol>
-<p>Integrasi dan pemisahan tanggung jawab ini memastikan Maktabah dapat me-<em>render</em> ribuan buku, memfilter katalog, dan mencari metadata secara cepat tanpa membebani memori maupun operasi I/O disk secara repetitif.</p>
 <hr />
 <h2 id="klasifikasi-penghapusan-buku-non-katalog-bundle-mode-vs-full-mode">Klasifikasi &amp; Penghapusan Buku Non-Katalog (Bundle Mode vs Full Mode)</h2>
-<p>Untuk membedakan kitab katalog inti dari kitab tambahan (hasil <strong>Import Manual</strong> maupun <strong>Pembaruan Buku</strong>) tanpa tabel pelacak ekstra maupun batas ID <em>hardcoded</em>, <code>LibraryDataManager</code> menerapkan strategi dua mode berdasarkan <code>AppConfig.isUsingBundleMode</code>:</p>
+<p>Untuk membedakan kitab katalog inti dari kitab tambahan (hasil <strong>Import Manual</strong> maupun <strong>Pembaruan Buku</strong>) tanpa tabel pelacak ekstra maupun batas ID <em>hardcoded</em>, <code>CoreBookOriginClassifier</code> menerapkan strategi dua mode berdasarkan <code>ConfigurationProviding.isUsingBundleMode</code>:</p>
 <ul>
 <li><strong>Bundle Mode (<code>true</code>)</strong>: Menggunakan <em>cache</em> <code>coreIndexIds</code> (<code>Mutex&lt;(books: Set&lt;Int&gt;, authors: Set&lt;Int&gt;)?&gt;</code>) pada <code>BookDownloadIndexCache</code> yang diisi otomatis saat <code>index.json</code> dimuat (<code>bkid</code> dan <code>authno</code>), bersifat <em>fail-closed</em> bila belum tersedia.</li>
 <li><strong>Full Library Mode (<code>false</code>, 100% offline)</strong>: Menggunakan kolom bawaan Shamela <code>oNum</code> pada tabel <code>0bok</code> (<code>BooksData.oNum != nil</code> menandakan kitab katalog inti) dan <code>Auth.oNum IS NULL</code> + pengecekan <code>!isAuthorUsed</code> untuk membersihkan pengarang yatim di <code>special.sqlite</code>.</li>
 </ul>
 <pre class="mermaid"><code>flowchart TD
-    Check["LibraryDataManager.isCoreBook(id:) / shouldRemoveAuthor(muallifId:)"] --&gt; Mode{"AppConfig.isUsingBundleMode?"}
+    Check["CoreBookOriginClassifier.isCoreBook(id:) / shouldRemoveAuthor(muallifId:)"] --&gt; Mode{"configProvider.isUsingBundleMode?"}
     Mode --&gt;|"true (Bundle Mode)"| Index["BookDownloadIndexCache&lt;br/&gt;coreIndexIds (index.json: bkid + authno)"]
     Mode --&gt;|"false (Full Mode - Offline)"| SQLite["0bok.oNum != nil (BooksData in-memory)&lt;br/&gt;Auth.oNum IS NULL (special.sqlite)"]
     Index --&gt; Actions["Import Form Validation · Context Menu · Bulk Selection · Delete Alert"]
     SQLite --&gt; Actions
-    Actions --&gt; Remove["BookArchiveIntegrator.executeBookRemoval&lt;br/&gt;Capture flags sebelum delete SQLite → drop b/t/fts → hapus 0bok &amp; Auth yatim → update memori"]</code></pre>
+    Actions --&gt; Remove["BookMutationEngine.deleteBooks(...)&lt;br/&gt;Acquire ArchiveWriteLease → ArchiveSQLiteEngine &amp; CatalogSQLiteWriter → BookLifecycleBus (.deleted)"]</code></pre>
 
 
 

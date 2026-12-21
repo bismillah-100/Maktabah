@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3940,7 +3940,7 @@ deactivate TV</code></pre>
 <h3 id="b-libraryvc-class">B. LibraryVC (Class)</h3>
 <ul>
 <li>Mengelola siklus hidup tampilan <em>sidebar</em>, kaitan <em>constraint</em> pencarian, dan inisialisasi awal dataset secara asinkron (<code>dataVM.prepareData</code>).</li>
-<li>Mengamati notifikasi <code>.libraryFolderChanged</code> untuk mereset seleksi dan memuat ulang struktur direktori saat folder basis data beralih.</li>
+<li>Mengamati <code>BookLifecycleBus</code> (<code>.libraryFolderChanged</code>, <code>.bundledDataCleaned</code>, dll.) untuk mereset seleksi dan memuat ulang struktur direktori saat folder basis data beralih.</li>
 <li><strong>Pencegahan Re-setup Redundan</strong>: Mengeliminasi pemanggilan berulang <code>setupUI()</code> selama progress pemuatan berlangsung, menjaga kestabilan <em>layout hierarchy</em>.</li>
 </ul>
 <h3 id="c-libraryviewmanager-class-render-baris-kustom">C. LibraryViewManager (Class) &amp; Render Baris Kustom</h3>
@@ -3949,7 +3949,7 @@ deactivate TV</code></pre>
 <li>Menyediakan <em>context menu</em> klik kanan:</li>
 <li><strong>Buka di <em>Tab</em> Baru (<code>openBookInNewTab</code>)</strong>: Tersedia untuk kitab yang telah terunduh/terintegrasi secara lokal (<code>isBookIntegrated</code>), mendelegasikan pembuatan <em>window controller</em> baru ke <code>MainWindow.openBookInNewTab</code>.</li>
 <li><strong>Hapus Kitab / Hapus Unduhan</strong>: Menyesuaikan secara adaptif berdasarkan status kitab:<ul>
-<li><em>Kitab Katalog Inti</em> (<code>LibraryDataManager.isCoreBook(id:) == true</code>): Menampilkan aksi "Hapus Unduhan" untuk membuang berkas arsip SQLite lokal dari <em>disk</em> tanpa mencabut rekaman dari katalog.</li>
+<li><em>Kitab Katalog Inti</em> (<code>CoreBookOriginClassifier.shared.isCoreBook(id:) == true</code>): Menampilkan aksi "Hapus Unduhan" untuk membuang berkas arsip SQLite lokal dari <em>disk</em> tanpa mencabut rekaman dari katalog.</li>
 <li><em>Kitab Kustom / Hasil Impor</em> (<code>isCoreBook == false</code>): Menampilkan aksi "Hapus Kitab dari Perpustakaan" untuk menghapus permanen data dari tabel katalog <code>0bok</code>, menghapus tabel <code>b{id}</code>, <code>t{id}</code>, dan FTS, serta membersihkan data pengarang yatim (<em>orphan author</em>) di <code>special.sqlite</code> jika tidak dirujuk kitab lain.</li>
 </ul>
 </li>

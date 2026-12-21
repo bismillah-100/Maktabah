@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3869,7 +3869,7 @@
 <h3 id="ios-swiftui-coordinator-navigation-manager">iOS: SwiftUI Coordinator &amp; Navigation Manager</h3>
 <ul>
 <li><strong>Alur</strong>: Pengguna mengetuk sel $\rightarrow$ <code>iOSAnnotationViewController.didSelectItemAt</code> $\rightarrow$ memicu <em>closure</em> <code>onAnnotationSelected</code> $\rightarrow$ diterima oleh <code>AnnotationViewControllerWrapper.Coordinator.handleSelection(_:)</code>.</li>
-<li><strong>Pemeriksaan Kitab</strong>: <em>Coordinator</em> memeriksa ketersediaan kitab via <code>LibraryDataManager.shared.getBook([ann.bkId])</code>:<ul>
+<li><strong>Pemeriksaan Kitab</strong>: <em>Coordinator</em> memeriksa ketersediaan kitab via <code>LibraryCatalogStore.shared.getBook([ann.bkId])</code>:<ul>
 <li>Jika tersedia: Menjalankan <code>iOSNavigationManager.openBook(book, initialContentId: Int(ann.contentId), targetAnnotation: ann)</code>.</li>
 <li>Jika belum diunduh: Mengirimkan <code>Notification.Name.annotationMissingBook</code> untuk memunculkan modal peringatan di level SwiftUI <code>AnnotationListView</code>.</li>
 </ul>

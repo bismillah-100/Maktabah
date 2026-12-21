@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3554,7 +3554,7 @@
 <p>Manajemen <em>state</em> dan akses data pada fitur Quran ditangani secara langsung oleh <code>QuranDataManager</code> (berpola <em>Singleton</em>) dan dikoordinasikan melalui <em>protocol</em> delegasi (<em>delegation pattern</em>) antar-komponen antarmuka pengguna di macOS.</p>
 <h2 id="alur-data-state">Alur Data &amp; State</h2>
 <ol>
-<li><strong>Inisialisasi</strong>: <code>QuranDataManager</code> memuat daftar Surah dari <code>special.sqlite</code> dan daftar kitab tafsir dari <code>LibraryDataManager</code>.</li>
+<li><strong>Inisialisasi</strong>: <code>QuranDataManager</code> memuat daftar Surah dari <code>special.sqlite</code> dan daftar kitab tafsir dari <code>LibraryCatalogStore</code>.</li>
 <li><strong>Seleksi Ayat</strong>: Ketika pengguna memilih ayat di <code>QuranSidebarVC</code>, <em>event</em> diteruskan melalui <code>QuranDelegate</code> ke <code>QuranNashVC</code>.</li>
 <li><strong>Pemuatan Tafsir</strong>: <code>QuranNashVC</code> meminta konten tafsir yang sesuai ke <code>QuranDataManager.loadTafseer(for:in:)</code>.</li>
 <li><strong>Navigasi Konten</strong>: Perubahan halaman dikomunikasikan kembali ke <em>sidebar</em> untuk menyinkronkan posisi ayat yang sedang aktif dibaca.</li>

@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1914,33 +1914,22 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-bookarchiveintegrator-class" class="md-nav__link">
+  <a href="#archivewritecoordinator-actor-archivesqliteengine-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. BookArchiveIntegrator (Class)
+        ArchiveWriteCoordinator (Actor) &amp; ArchiveSQLiteEngine (Class)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="1. BookArchiveIntegrator (Class)">
+    <nav class="md-nav" aria-label="ArchiveWriteCoordinator (Actor) &amp; ArchiveSQLiteEngine (Class)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#struct-class" class="md-nav__link">
+  <a href="#integratephase-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Struct &amp; Class
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#enum-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enum &amp; Status
+        IntegratePhase (Enum)
       
     </span>
   </a>
@@ -3753,33 +3742,22 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-bookarchiveintegrator-class" class="md-nav__link">
+  <a href="#archivewritecoordinator-actor-archivesqliteengine-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. BookArchiveIntegrator (Class)
+        ArchiveWriteCoordinator (Actor) &amp; ArchiveSQLiteEngine (Class)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="1. BookArchiveIntegrator (Class)">
+    <nav class="md-nav" aria-label="ArchiveWriteCoordinator (Actor) &amp; ArchiveSQLiteEngine (Class)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#struct-class" class="md-nav__link">
+  <a href="#integratephase-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Struct &amp; Class
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#enum-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enum &amp; Status
+        IntegratePhase (Enum)
       
     </span>
   </a>
@@ -3936,11 +3914,12 @@
 <p>Berikut adalah diagram interaksi komponen yang merepresentasikan jalur integrasi dan <em>indexing</em> FTS:</p>
 <pre class="mermaid"><code>flowchart TD
     subgraph Ingestion ["Ingestion &amp; Trigger"]
-        DLM["BookDownloadManager"] --&gt;|"Download Selesai"| BAI["BookArchiveIntegrator"]
+        DLM["BookDownloadManager"] --&gt;|"Download Selesai"| BME["BookMutationEngine"]
         MIG["FtsMigrationManager"] --&gt;|"Migrasi Versi &lt; 2"| ADT["ArchiveDatabaseTools"]
     end
 
-    BAI --&gt;|"ensureBookIntegrated"| Phase{"IntegratePhase"}
+    BME --&gt;|"Acquire Lease (ArchiveWriteCoordinator)"| ASE["ArchiveSQLiteEngine"]
+    ASE --&gt;|"integrateDownloadedBook"| Phase{"IntegratePhase"}
 
     Phase --&gt;|".data"| Copy["Database Table Copy"]
     Phase --&gt;|".fts"| ADT
@@ -3960,38 +3939,30 @@
     classDef db fill:#f9731626,stroke:#ea580c,stroke-width:2px;
     classDef event fill:#be185d26,stroke:#9d174d,stroke-width:2px,color:#9d174d;
 
-    class DLM,BAI,MIG,ADT,Copy,Prep,Stem store;
+    class DLM,BME,ASE,MIG,ADT,Copy,Prep,Stem store;
     class DB_Archive,DB_Source,DB_Fts db;
     class Phase vm;</code></pre>
 <h3 id="separation-of-concerns-prinsip-pemisahan-tanggung-jawab">Separation of Concerns (Prinsip Pemisahan Tanggung Jawab)</h3>
 <p>Desain arsitektur FTS Maktabah menerapkan pemisahan yang jelas antar-lapisan:</p>
 <ul>
 <li><strong>Network &amp; Cache Layer (<code>BookDownloadManager</code>)</strong>: Bertanggung jawab secara spesifik pada pengambilan data Zstd/SQLite dari jaringan dan dekompresi berkas.</li>
-<li><strong>Coordination Layer (<code>BookArchiveIntegrator</code>, <code>FtsMigrationManager</code>)</strong>: Mengatur waktu eksekusi integrasi dan <em>indexing</em>, sinkronisasi antar-<em>Task/Thread</em>, serta pelaporan progres.</li>
-<li><strong>Database &amp; Core Engine (<code>ArchiveDatabaseTools</code>)</strong>: Menyediakan operasi primitif SQLite, kompresi blob, <em>stemming</em> teks Arab, dan pembuatan struktur tabel virtual FTS5.</li>
+<li><strong>Coordination Layer (<code>BookMutationEngine</code>, <code>ArchiveWriteCoordinator</code>, <code>FtsMigrationManager</code>)</strong>: Mengatur waktu eksekusi integrasi dan <em>indexing</em>, serialisasi <em>write-lease</em> antar-<em>Task</em>/<em>thread</em>, serta pelaporan progres.</li>
+<li><strong>Database &amp; Core Engine (<code>ArchiveSQLiteEngine</code>, <code>ArchiveDatabaseTools</code>)</strong>: Menyediakan operasi primitif SQLite, kompresi blob Zstd, <em>stemming</em> teks Arab, dan pembuatan struktur tabel virtual FTS5.</li>
 </ul>
 <h2 id="bedah-komponen-teknis">Bedah Komponen Teknis</h2>
-<h3 id="1-bookarchiveintegrator-class">1. BookArchiveIntegrator (Class)</h3>
-<p>Komponen ini mengatur integrasi kitab individual yang baru selesai diunduh.</p>
-<h4 id="struct-class">Struct &amp; Class</h4>
-<div class="language-swift highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">actor</span><span class="w"> </span><span class="n">BookArchiveSingleFlight</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">BookArchiveSingleFlight</span><span class="p">()</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="nv">bookTasks</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">Task</span><span class="p">&lt;</span><span class="nb">Void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">&gt;]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="nv">archiveTail</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Int</span><span class="p">:</span><span class="w"> </span><span class="n">Task</span><span class="p">&lt;</span><span class="nb">Void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">&gt;]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[:]</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="c1">// (1)!</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kr">final</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">BookArchiveIntegrator</span><span class="p">:</span><span class="w"> </span><span class="p">@</span><span class="n">unchecked</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">BookArchiveIntegrator</span><span class="p">()</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">pendingVacuumArchiveIds</span><span class="p">:</span><span class="w"> </span><span class="n">Set</span><span class="p">&lt;</span><span class="nb">Int</span><span class="p">&gt;</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="c1">// (2)!</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="p">}</span>
+<h3 id="archivewritecoordinator-actor-archivesqliteengine-class">ArchiveWriteCoordinator (Actor) &amp; ArchiveSQLiteEngine (Class)</h3>
+<p>Komponen ini menggantikan peran <code>BookArchiveIntegrator</code> untuk mengatur integrasi kitab individual yang baru selesai diunduh maupun mutasi arsip lainnya di bawah <code>ArchiveWriteLease</code>.</p>
+<div class="language-swift highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">actor</span><span class="w"> </span><span class="n">ArchiveWriteCoordinator</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">ArchiveWriteCoordinator</span><span class="p">()</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="c1">// FIFO write-lease per archiveId dan bookId + suspensi ArchiveConnectionPool</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="p">}</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kr">final</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">ArchiveSQLiteEngine</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nv">shared</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">ArchiveSQLiteEngine</span><span class="p">()</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="c1">// Eksekusi SQLite atomik (integrateDownloadedBook, upsertStagedBook, removeBookTables, renameBookId, vacuumArchive)</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<ol>
-<li><code>BookArchiveSingleFlight</code> memastikan deduplikasi (satu kitab tidak diindeks dua kali secara bersamaan) dan serialisasi per-arsip.</li>
-<li>Menggunakan atribut <code>@unchecked Sendable</code> karena <em>mutable state</em>-nya dilindungi oleh struktur internal atau dijalankan pada antrean khusus.</li>
-</ol>
-<h4 id="enum-status">Enum &amp; Status</h4>
+<h4 id="integratephase-enum">IntegratePhase (Enum)</h4>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">enum</span><span class="w"> </span><span class="nc">IntegratePhase</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="n">fts</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="n">data</span>

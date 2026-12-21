@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3993,15 +3993,15 @@
 <pre class="mermaid"><code>flowchart TD
     View["OfflineImportFormView"] --&gt;|"User Input &amp; File"| VM["BookImportViewModel"]
 
-    VM --&gt;|"Mode 0/1: Import"| BUM_Import["BookUpdateManager.importOfflineUpdate"]
-    VM --&gt;|"Mode 2: Change ID"| BUM_Change["BookUpdateManager.changeBookId"]
-    VM --&gt;|"Sync Domain"| SyncGrp["AnnotationStore &amp; ResultsHandler"]
+    VM --&gt;|"Mode 0/1: Import"| BME_Import["BookMutationEngine.importOfflineBook"]
+    VM --&gt;|"Mode 2: Change ID"| BME_Change["BookMutationEngine.changeBookId"]
+    VM -.-&gt;|"Post-Commit Sync"| SyncGrp["UserDataMigratable (Annotations, Results, History)"]
 
     SyncGrp --&gt;|"Upload Changes"| Cloud["CloudKitSyncManager"]
 
-    BUM_Import --&gt;|"1. Staging"| Stage["StagedBookUpdate"]
-    Stage --&gt;|"2. Kompres ZSTD"| Zstd["ZstdDecompressor"]
-    Stage --&gt;|"3. Build FTS"| Archive["ArchiveDatabaseTools"]
+    BME_Import --&gt;|"1. Prepare &amp; Compress"| Zstd["ArchiveSQLiteEngine + Zstd"]
+    Zstd --&gt;|"2. Acquire Lease"| AWC["ArchiveWriteCoordinator"]
+    AWC --&gt;|"3. Commit Atomik"| Archive["ArchiveSQLiteEngine &amp; CatalogSQLiteWriter"]
 
     subgraph Persistence ["Basis Data Target"]
         MainDB[("SQLite Main (main.sqlite)")]
@@ -4009,11 +4009,12 @@
         FtsDB[("SQLite FTS")]
     end
 
+    Archive --&gt;|"Upsert Metadata"| MainDB
     Archive --&gt;|"Commit Atomik"| ArchDB
     Archive --&gt;|"appendBookToUnifiedFTS"| FtsDB
-    BUM_Change --&gt;|"Update Metadata"| MainDB
-    BUM_Change --&gt;|"Rename b{id}"| ArchDB
-    BUM_Change --&gt;|"Update archive_index / Rename b{id}_fts"| FtsDB
+    BME_Change --&gt;|"Update Metadata"| MainDB
+    BME_Change --&gt;|"Rename b{id}, t{id}"| ArchDB
+    BME_Change --&gt;|"Update archive_index / Rename b{id}_fts"| FtsDB
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
     classDef vm fill:#3b82f626,stroke:#2563eb,stroke-width:2px;
@@ -4022,38 +4023,40 @@
 
     class View ui;
     class VM vm;
-    class BUM_Change,BUM_Import,SyncGrp,Cloud store;
-    class MainDB,ArchDB,FtsDB,Stage,Zstd,Archive db;</code></pre>
+    class BME_Change,BME_Import,AWC,SyncGrp,Cloud store;
+    class MainDB,ArchDB,FtsDB,Zstd,Archive db;</code></pre>
 <h3 id="2-event-dispatch-invalidation">2. Event Dispatch &amp; Invalidation</h3>
 <pre class="mermaid"><code>flowchart LR
     subgraph Triggers ["Emitters"]
-        Archive["ArchiveDatabaseTools"]
-        BUM_Change["BookUpdateManager.changeBookId"]
+        BME["BookMutationEngine"]
     end
 
-    subgraph Events ["NotificationCenter"]
-        Notif1([".bookIntegrated"])
-        Notif2([".bookIdMigrated"])
+    subgraph Events ["BookLifecycleBus (@MainActor)"]
+        Notif1(["BookLifecycleEvent.integrated"])
+        Notif2(["BookLifecycleEvent.idChanged"])
     end
 
-    subgraph Handlers ["Subscribers / Invalidation"]
-        Subs1["Library / Reader Cache Invalidation"]
-        Subs2["Reader Hot-Reload &amp; UI Coordination"]
+    subgraph Handlers ["Two-Phase Subscribers"]
+        Cache["BookCacheCoordinator (Synchronous Invalidation)"]
+        Subs1[".domainState (LibraryViewModel, ReaderStateManager, Stores)"]
+        Subs2[".presentation (UI ViewControllers / SwiftUI)"]
     end
 
-    Archive --&gt;|"Post"| Notif1
-    BUM_Change --&gt;|"Post"| Notif2
+    BME --&gt;|"Emit"| Notif1
+    BME --&gt;|"Emit"| Notif2
 
-    Notif1 --&gt; Subs1
-    Notif2 --&gt; Subs2
+    Notif1 --&gt; Cache
+    Notif2 --&gt; Cache
+    Cache --&gt; Subs1
+    Subs1 --&gt; Subs2
 
     classDef store fill:#f9731626,stroke:#ea580c,stroke-width:2px;
     classDef event fill:#be185d26,stroke:#9d174d,stroke-width:2px,color:#9d174d;
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
 
-    class Archive,BUM_Change store;
+    class BME store;
     class Notif1,Notif2 event;
-    class Subs1,Subs2 ui;</code></pre>
+    class Cache,Subs1,Subs2 ui;</code></pre>
 <h3 id="prinsip-pemisahan-tanggung-jawab-separation-of-concerns">Prinsip Pemisahan Tanggung Jawab (Separation of Concerns)</h3>
 <p>Sistem pembaruan pustaka Maktabah dirancang dengan batasan tanggung jawab yang ketat:</p>
 <ol>
@@ -4066,8 +4069,8 @@
     Mengelola kondisi tampilan (<em>state</em>) dan memvalidasi interaksi. ViewModel menentukan kapan memanggil fungsi penggantian ID versus kapan mengimpor data baru, lalu meminta subsistem sinkronisasi (<code>CloudKitSyncManager</code>) untuk mencadangkan hasil mutasi lokal.</p>
 </li>
 <li>
-<p><strong>Core Database Engine (<code>BookUpdateManager</code>)</strong>
-    Sebagai mesin utama yang mengeksekusi <em>raw SQL query</em>. Mesin ini menangani operasi seperti melampirkan (<em>attach</em>) <em>database</em> ganda, membuat tabel FTS sementara, menukar nama tabel, hingga membersihkan berkas setelah transaksi selesai.</p>
+<p><strong>Core Mutation &amp; Storage Layer (<code>BookMutationEngine</code>, <code>ArchiveSQLiteEngine</code>, <code>CatalogSQLiteWriter</code>)</strong>
+    <code>BookMutationEngine</code> bertindak sebagai koordinator mutasi terpadu di bawah <code>ArchiveWriteLease</code> (<code>ArchiveWriteCoordinator</code>). Operasi SQL tingkat rendah didelegasikan ke <code>ArchiveSQLiteEngine</code> (tabel arsip &amp; FTS5) dan <code>CatalogSQLiteWriter</code> (<code>main.sqlite</code> &amp; <code>special.sqlite</code>), sehingga seluruh mutasi berjalan atomik dan dapat di-<em>rollback</em>.</p>
 </li>
 </ol>
 <h3 id="alur-impor-import-pipeline">Alur Impor (Import Pipeline)</h3>
@@ -4079,25 +4082,25 @@
 </li>
 <li>
 <p><strong>Ekstraksi Metadata dan Persiapan (Preparation)</strong>
-    Fungsi <code>importOfflineUpdate</code> dipanggil. Sistem mengekstrak <code>BookMetadata</code> langsung dari berkas sumber. Berkas tersebut kemudian disiapkan menjadi berkas arsip (untuk konten dan TOC) serta berkas <em>FTS Source</em> (tabel sumber agar mesin FTS dapat membaca teks lengkap).</p>
+    <code>BookMutationEngine.importOfflineBook</code> dipanggil. Sistem mengekstrak <code>BookMetadata</code> langsung dari berkas sumber. Berkas tersebut kemudian disiapkan menjadi berkas arsip (untuk konten dan TOC) serta berkas <em>FTS Source</em> (tabel sumber agar mesin FTS dapat membaca teks lengkap).</p>
 </li>
 <li>
 <p><strong>Kompresi Konten Zstandard (Data Conversion)</strong>
-    Mesin memindai kolom teks. Setiap teks dikonversi menjadi BLOB menggunakan Zstandard (<code>ZstdDecompressor</code>). Tabel sementara (<code>_zstd</code>) dibangun lalu namanya dikembalikan menjadi <code>b{id}</code>.</p>
+    <code>ArchiveSQLiteEngine</code> memindai kolom teks. Setiap teks dikonversi menjadi BLOB menggunakan Zstandard (<code>ZstdDecompressor</code>). Tabel sementara (<code>_zstd</code>) dibangun lalu namanya dikembalikan menjadi <code>b{id}</code>.</p>
 </li>
 <li>
 <p><strong>Integrasi ke Archive Database (Build &amp; Replace)</strong>
-    Fungsi <code>replaceArchiveDatabase</code> dipanggil secara atomik:</p>
+    Di bawah <code>ArchiveWriteCoordinator.withWriteLease</code>, <code>ArchiveSQLiteEngine.upsertStagedBook</code> dipanggil secara atomik:</p>
 <ul>
-<li>Menutup koneksi pembaca aktif (<code>BookConnection</code>) pada <code>LibraryDataManager</code> untuk arsip target sebelum mutasi agar tidak menahan <em>file lock</em> atau pemetaan memori bersama (<em>shared memory</em>).</li>
+<li><code>ArchiveWriteCoordinator</code> menangguhkan (<em>suspend</em>) dan menutup koneksi pembaca aktif (<code>BookConnection</code>) pada <code>ArchiveConnectionPool</code> untuk arsip target sebelum mutasi agar tidak menahan <em>file lock</em> atau pemetaan memori bersama (<em>shared memory</em>).</li>
 <li>Menjalankan <code>ATTACH DATABASE</code> untuk <code>source_db</code> (asal), <code>fts_source_db</code> (teks belum dikompresi), dan <code>fts_db</code> (tabel pencarian target).</li>
 <li>Tabel data utama (<code>b{id}</code>) dan TOC (<code>t{id}</code>) disalin dalam satu sesi transaksi (<em>transaction</em>).</li>
 <li>Teks diindeks ke dalam skema Unified FTS (<code>archive_fts</code> dan <code>archive_index</code>) menggunakan <code>ArchiveDatabaseTools.appendBookToUnifiedFTS</code> (atau tabel <em>fallback</em> <code>b{id}_fts</code> pada arsip versi lama).</li>
 </ul>
 </li>
 <li>
-<p><strong>Finalisasi (Checkpoint, Sidecar Cleanup &amp; Notification)</strong>
-    Sistem merilis (<em>detach</em>) basis data, mengeksekusi <code>PRAGMA wal_checkpoint(TRUNCATE)</code>, dan mengembalikan <em>journal mode</em> ke <code>DELETE</code>. Setelah koneksi SQLite ditutup (<code>sqlite3_close_v2</code>), sistem membersihkan sisa berkas <em>sidecar</em> (<code>-shm</code>, <code>-wal</code>) pada basis data arsip dan FTS menggunakan <code>FileManager.default.removeDatabaseSidecars</code>. Terakhir, <em>cache</em> ketersediaan arsip diinvalidasi dan notifikasi <code>.bookIntegrated</code> dipancarkan melalui <code>NotificationCenter</code> agar <em>cache</em> pembaca memuat ulang buku tersebut.</p>
+<p><strong>Finalisasi (Checkpoint, Sidecar Cleanup &amp; Lifecycle Event)</strong>
+    Sistem merilis (<em>detach</em>) basis data, mengeksekusi <code>PRAGMA wal_checkpoint(TRUNCATE)</code>, dan mengembalikan <em>journal mode</em> ke <code>DELETE</code>. Setelah koneksi SQLite ditutup (<code>sqlite3_close_v2</code>), sistem membersihkan sisa berkas <em>sidecar</em> (<code>-shm</code>, <code>-wal</code>) pada basis data arsip dan FTS menggunakan <code>FileManager.default.removeDatabaseSidecars</code>. Terakhir, <em>cache</em> diinvalidasi secara sinkron oleh <code>BookCacheCoordinator</code> dan <em>event</em> <code>.integrated</code> dipancarkan melalui <code>BookLifecycleBus</code> (<code>.domainState</code> → <code>.presentation</code>).</p>
 </li>
 </ol>
 <h3 id="metode-manipulasi-database">Metode Manipulasi Database</h3>
@@ -4105,11 +4108,11 @@
 <ul>
 <li>
 <p><strong>Mode 0 (New) &amp; Mode 1 (Replace)</strong>
-    Mengandalkan <code>importOfflineUpdate</code>. Pada mode ini, basis data dimigrasikan secara penuh dan tabel yang sudah ada sebelumnya akan ditimpa. Metode ini mengeksekusi klausa SQL <code>DROP TABLE IF EXISTS</code> dan merekonstruksi FTS dari awal.</p>
+    Mengandalkan <code>BookMutationEngine.importOfflineBook</code>. Pada mode ini, basis data dimigrasikan secara penuh dan tabel yang sudah ada sebelumnya akan ditimpa. Metode ini mengeksekusi klausa SQL <code>DROP TABLE IF EXISTS</code> dan merekonstruksi FTS dari awal.</p>
 </li>
 <li>
 <p><strong>Mode 2 (Change Book ID)</strong>
-    Sistem mengeksekusi <code>changeBookId(oldId:newId:)</code>. Mode ini tidak memindahkan teks atau mengubah Zstandard. Operasi DDL (<em>rename table</em>) dijalankan dengan <em>journal mode</em> non-WAL (<code>enableWAL: false</code>) disertai pembersihan berkas <em>sidecar</em> di blok <code>defer</code>:</p>
+    Sistem mengeksekusi <code>BookMutationEngine.changeBookId(from:to:)</code>. Mode ini tidak memindahkan teks atau mengubah Zstandard. Operasi DDL (<em>rename table</em>) dijalankan oleh <code>ArchiveSQLiteEngine</code> dan <code>CatalogSQLiteWriter</code> disertai mekanisme <em>rollback</em> transaksional lintas basis data:</p>
 <ul>
 <li>Tahapan dimulai dengan mengambil lokasi berkas arsip (misalnya <code>20.sqlite</code>) di dalam basis data utama.</li>
 <li>Mengeksekusi <code>ALTER TABLE "b{oldId}" RENAME TO "b{newId}";</code> serta hal yang sama untuk tabel TOC (<code>t{oldId}</code>).</li>
@@ -4190,15 +4193,17 @@
 </li>
 <li>
 <p><strong>Validasi ID Kitab &amp; Perlindungan Kitab Inti</strong>:
-  Pada properti komputasi <code>isValid</code>, formulir memeriksa apakah <code>customBookIdText</code> bentrok dengan ID yang sudah ada (<code>isBookIdTaken</code>). Jika bentrok dan teridentifikasi sebagai kitab katalog inti melalui <code>LibraryDataManager.isCoreBook(id:)</code> (memeriksa <code>coreIndexIds</code> dari <code>index.json</code> pada Bundle Mode atau <code>0bok.oNum != nil</code> pada Full Mode), sistem mengunci tombol eksekusi dan memunculkan badge <code>idReservedBySystem</code> untuk melindungi integritas berkas katalog utama.</p>
+  Pada properti komputasi <code>isValid</code>, formulir memeriksa apakah <code>customBookIdText</code> bentrok dengan ID yang sudah ada (<code>isBookIdTaken</code>). Jika bentrok dan teridentifikasi sebagai kitab katalog inti melalui <code>CoreBookOriginClassifier.shared.isCoreBook(id:)</code> (memeriksa <code>coreIndexIds</code> dari <code>index.json</code> pada Bundle Mode atau <code>0bok.oNum != nil</code> pada Full Mode), sistem mengunci tombol eksekusi dan memunculkan badge <code>idReservedBySystem</code> untuk melindungi integritas berkas katalog utama.</p>
 </li>
 </ol>
-<p>ViewModel ini memanggil <code>executeDatabaseChanges(oldId:newId:)</code> pada proses <em>Change ID</em>, yang memicu tiga panggilan berurutan secara transaksional di <em>background thread</em>:</p>
+<p>ViewModel ini mendelegasikan proses <em>Change ID</em> ke <code>BookMutationEngine.shared.changeBookId(from:to:)</code>, yang mengorkestrasi mutasi atomik &amp; <em>rollback</em>-able lintas SQLite bersama seluruh peserta <code>UserDataMigratable</code>:</p>
 <ol>
-<li><code>BookUpdateManager.shared.changeBookId</code></li>
-<li><code>AnnotationStore.shared.updateAnnotationsBookId</code></li>
-<li><code>ResultsHandler.shared.migrateBookId</code></li>
+<li><code>CatalogSQLiteWriter</code> &amp; <code>ArchiveSQLiteEngine</code> (<code>main.sqlite</code>, arsip, dan FTS)</li>
+<li><code>AnnotationMigrationParticipant</code> (<code>AnnotationStore</code>)</li>
+<li><code>ResultsMigrationParticipant</code> (<code>ResultsHandler</code>)</li>
+<li><code>HistoryMigrationParticipant</code> (<code>HistoryDatabaseManager</code>)</li>
 </ol>
+<p>Sinkronisasi ke <code>CloudKitSyncManager</code> hanya dijalankan setelah seluruh transaksi lokal berhasil (<em>post-commit</em>).</p>
 <h3 id="3-manager-database-engine">3. Manager &amp; Database Engine</h3>
 <h4 id="bookupdatemanager-class">BookUpdateManager (Class)</h4>
 <p>Manajer tunggal (<em>singleton</em>) yang bertanggung jawab atas proses SQL level rendah.</p>

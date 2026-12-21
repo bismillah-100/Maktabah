@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -514,6 +514,17 @@
     <span class="md-ellipsis">
       
         AppConfig (Enum)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#storageconfiguration-struct-configurationproviding-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        StorageConfiguration (Struct) &amp; ConfigurationProviding (Protocol)
       
     </span>
   </a>
@@ -3786,6 +3797,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#storageconfiguration-struct-configurationproviding-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        StorageConfiguration (Struct) &amp; ConfigurationProviding (Protocol)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#settingsactions-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4021,6 +4043,13 @@
 <p class="admonition-title">Pemulihan Mode Bundel Otomatis (BootstrapManager)</p>
 <p>Pada siklus inisialisasi aplikasi (khususnya di iOS melalui <code>BootstrapManager</code>), apabila konfigurasi diarahkan ke <em>Custom Mode</em> namun validasi <code>hasCustomDatabaseFolder()</code> gagal menemukan direktori fisik yang sah, sistem secara aman mengalihkan konfigurasi kembali ke <em>Bundle Mode</em> (<code>isUsingBundleMode = true</code>) guna mencegah kegagalan peluncuran (<em>crash/unresponsive launch</em>).</p>
 </div>
+<h3 id="storageconfiguration-struct-configurationproviding-protocol">StorageConfiguration (Struct) &amp; ConfigurationProviding (Protocol)</h3>
+<p>Selain <code>AppConfig</code> yang statis, lapisan penyimpanan modern mengonsumsi abstraksi <code>ConfigurationProviding</code> agar <em>store</em> dan <em>engine</em> dapat diuji secara terisolasi tanpa menyentuh <code>UserDefaults</code>:</p>
+<ul>
+<li><strong><code>ConfigurationProviding</code> (<em>protocol</em> <code>Sendable</code>)</strong>: Menyediakan resolusi <em>path</em> berbasis konfigurasi aktif, seperti <code>mainDatabasePath</code>, <code>specialDatabasePath</code>, <code>updatesWorkingDirectory</code>, <code>historyDatabaseURL</code>, <code>annotationsDatabaseURL</code>, <code>resultsDatabaseURL</code>, <code>bookFilesPath</code>, <code>integrationCacheDirectory</code> (<code>integration_cache_v2</code>), <code>archiveDatabasePath(archiveId:)</code>, dan <code>archiveFtsDatabasePath(archiveId:)</code>.</li>
+<li><strong><code>LiveConfigurationProvider</code> (<em>struct</em>)</strong>: Implementasi produksi yang meneruskan pembacaan ke <code>AppConfig</code>.</li>
+<li><strong><code>StaticConfigurationProvider</code> (<em>struct</em>)</strong>: Implementasi statis terisolasi yang membungkus <code>StorageConfiguration</code> khusus untuk pengujian unit paralel.</li>
+</ul>
 <h3 id="settingsactions-enum">SettingsActions (Enum)</h3>
 <p><code>SettingsActions</code> memfasilitasi interaksi I/O eksternal dan pemindahan berkas.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">@</span><span class="n">MainActor</span>
@@ -4071,7 +4100,7 @@
 </span></code></pre></div>
 <p><strong>Penjelasan Status Utama:</strong></p>
 <ul>
-<li><code>isVacuuming</code>: Penanda status (<em>flag</em>) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat <code>BookArchiveIntegrator.shared.vacuumPendingArchives()</code> berjalan di latar belakang (<em>background thread</em>). Penanda ini digunakan pada <code>AppDelegate</code> macOS untuk menjalankan perintah <code>VACUUM</code> saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.</li>
+<li><code>isVacuuming</code>: Penanda status (<em>flag</em>) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat <code>BookMutationEngine.shared.vacuumPendingArchives()</code> berjalan di latar belakang (<em>background thread</em>). Penanda ini digunakan pada <code>AppDelegate</code> macOS untuk menjalankan perintah <code>VACUUM</code> saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.</li>
 <li><code>showCollisionAlert</code>: Menginstruksikan <code>SettingsView</code> untuk menampilkan peringatan konflik berkas saat migrasi.</li>
 <li><code>pendingCollisionAction</code>: Menyimpan titik URL untuk melanjutkan proses migrasi setelah opsi penyelesaian konflik (timpa atau pertahankan) dipilih oleh pengguna.</li>
 </ul>

@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/sepia.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3934,6 +3934,7 @@
 <li><strong><code>openHistory(book: BooksData, contentId: Int?) async throws</code></strong>: Membuka buku dan melompat ke posisi bacaan terakhir.</li>
 <li><strong>Proteksi Status Restorasi pada ReaderStateComponent</strong>: Pada metode <code>updateState(_:)</code>, perekaman koordinat <code>state.scrollPosition = scrollView.contentView.bounds.origin</code> diproteksi dengan guard <code>pendingRestoreTask == nil</code>. Hal ini mencegah koordinat sementara yang belum tuntas (<em>intermediate scroll position</em>) tersimpan secara keliru ke dalam <code>ReaderState</code> saat pemulihan posisi sedang berjalan.</li>
 <li><strong>Pemulihan Seleksi Outline Seketika</strong>: Saat beralih tab (<code>applyState</code>), apabila <code>libraryVC?.dataVM.isSetupComplete == true</code>, sistem langsung memanggil <code>libraryVC?.dataVM.restoreSelection(byBookName: book.book)</code> agar baris kitab aktif pada <em>outline view</em> segera tersorot tanpa jeda.</li>
+<li><strong>Pemulihan Seleksi TOC setelah Search</strong>: Saat query pada <code>SidebarVC</code> dibersihkan, semua node hasil filter di-<em>collapse</em>, lalu node TOC untuk <code>currentContentId</code> dipilih dan parent-nya di-<em>expand</em> melalui callback <code>onSearchCleared</code>.</li>
 <li><strong>Perekaman Histori Bersyarat</strong>: Pembaruan seleksi buku ke <code>LibraryViewModel</code> membedakan antara aksi navigasi aktif dan pemuatan pratinjau:
   <div class="language-swift highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">if</span><span class="w"> </span><span class="n">viewModel</span><span class="p">.</span><span class="n">recordHistory</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">libraryVC</span><span class="p">?.</span><span class="n">dataVM</span><span class="p">.</span><span class="n">viewModel</span><span class="p">.</span><span class="n">handleBookSelection</span><span class="p">(</span><span class="n">book</span><span class="p">:</span><span class="w"> </span><span class="n">book</span><span class="p">)</span>
