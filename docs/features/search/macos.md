@@ -64,9 +64,10 @@ mindmap
       cancelBtn["Pembatalan Kueri Aktif"]
       progress["NSProgressIndicator"]
     Penyajian Hasil
-      resultsTable["NSTableView"]
-      highlightCell["SearchCellView (Cuplikan Kuning)"]
-      contextMenu["Salin Teks Arab & Referensi"]
+      resultsTable["NSTableView + SearchTableModel"]
+      groupCell["SearchGroupHeaderCellView (Grup Kitab)"]
+      contentCell["SearchContentCellView (Snippet + Remaining Count)"]
+      contextMenu["Salin, Hapus Hasil, Hapus Hasil Kitab"]
 ```
 
 ---
@@ -123,17 +124,24 @@ sequenceDiagram
 * Berperan sebagai kontroler pusat pencarian yang dapat ditempatkan di panel bawah `SplitVC` atau di dalam `OptionSearchPopover`.
 * **Pemantauan Combine Asinkron**: Mengamati sinyal `searchDidReceiveResult` dan `searchProgressDidUpdate` dari `SearchViewModel` untuk memperbarui baris tabel secara bertahap tanpa memblokir antarmuka utama.
 * **Kendali Eksekusi**: Tombol jeda/lanjutkan (*Pause/Resume*) dan pembatalan (*Cancel*) pencarian FTS *multithread*.
-* **Menu Konteks Hasil**: Menyediakan *context menu* klik kanan "Salin" (*Copy*) yang mematuhi *protocol* `CopyableResult` untuk menyusun kutipan teks Arab beserta referensi juz dan halaman.
+* **Grouping per Kitab**: `SearchTableModel` menampilkan header kitab dan baris hasil di bawahnya. Header tidak dapat dipilih sebagai hasil.
+* **Kolom Chapter**: Kolom kitab dipakai untuk menampilkan judul bab. Header kolom mengikuti kitab pada baris teratas yang terlihat.
+* **Menu Konteks Hasil**: Menyediakan "Salin" (*Copy*), "Delete", dan "Delete Book Results". Penghapusan memperbarui tabel dan `SearchViewModel`.
 
 ### 2. SearchSidebarVC (Class) - Penyaring Cakupan / Scope
 
 * Menampilkan hierarki kategori dan kitab menggunakan `NSOutlineView` yang ditenagai oleh `LibraryViewManager`.
 * Pengguna dapat memilih satu kitab, sekumpulan kategori, atau seluruh perpustakaan sebagai batasan cakupan (*scope*) kueri pencarian FTS.
 
-### 3. SearchCellView (Class) - Render Cuplikan & Highlight
+### SearchContentCellView (Class) - Render Cuplikan & Remaining Count
 
-* *Subclass* `NSTableCellView` yang dirancang untuk me-*render* teks hasil dengan tipografi Arab RTL.
-* Menggunakan `NSAttributedString` untuk memberikan latar belakang sorotan kuning pada setiap kata kunci yang cocok dengan kueri pengguna.
+* *Subclass* `NSTableCellView` yang menampilkan snippet Arab RTL dan badge jumlah kecocokan lanjutan.
+* `SearchHitResolver` mengisi `NSAttributedString` secara lazy. `setRemainingCount(_:)` menampilkan jumlah hasil yang belum masuk snippet.
+
+### SearchGroupHeaderCellView (Class) - Header Grup Kitab
+
+* Menampilkan judul kitab sebagai header non-result pada `NSTableView`.
+* Header ikut dihapus saat seluruh hasil dalam grup dihapus.
 
 ### 4. OptionSearchPopover (Class)
 

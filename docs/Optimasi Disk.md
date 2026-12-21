@@ -31,7 +31,7 @@ Kolom `nass` pada tabel kitab `b{bkid}`:
 
 ### Waktu Pelaksanaan Kompresi
 
-Saat proses impor atau integrasi kitab (`BookUpdateManager` / `BookArchiveIntegrator`):
+Saat proses impor atau integrasi kitab (`BookMutationEngine` / `ArchiveSQLiteEngine`):
 1. Membuat tabel sementara `b{bkid}_zstd`.
 2. Menyalin kolom metadata (`id`, `page`, `part`).
 3. Mengompresi teks kolom `nass` menjadi BLOB menggunakan pustaka C Zstandard tingkat rendah (`ZstdDecompressor.compressData`).

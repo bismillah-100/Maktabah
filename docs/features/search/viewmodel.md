@@ -40,28 +40,30 @@ final class SearchResultBuffer: Sendable {
 
 ### 2. SearchHitResolver (Class)
 
-Merupakan *singleton* berstatus `@MainActor` yang bertugas menyelesaikan cuplikan teks berformat (`NSAttributedString`) secara *lazy* (sesuai kebutuhan sel tabel yang sedang terlihat di layar):
+Merupakan *singleton* berstatus `@MainActor` yang menyelesaikan payload hasil secara *lazy* sesuai kebutuhan sel yang terlihat di layar. Payload disimpan sebagai `CachedSearchHit`, bukan hanya `NSAttributedString`:
 
 ```swift
 @MainActor
 final class SearchHitResolver {
     static let shared = SearchHitResolver()
-    private let cache = NSCache<NSString, NSAttributedString>() // Batas kapasitas: 1000 entri
+    private let cache = NSCache<NSString, CachedSearchHit>() // Batas kapasitas: 1000 entri
     
-    func resolveSnippet(
+    func resolveHit(
         for item: SearchResultItem,
         keywords: [String],
         mode: SearchMode,
         nearDistance: Int
-    ) async -> NSAttributedString?
+    ) async -> CachedSearchHit?
 }
 ```
 
 - **Alur Resolusi**:
   1. Memeriksa *cache* `NSCache` menggunakan kunci unik `item.id`.
-  2. Jika belum tersedia, membaca baris teks spesifik secara langsung dari basis data arsip melalui `LibraryDataManager.shared.fetchSingleContent`.
+  2. Jika belum tersedia, membaca baris teks dan judul bab melalui `LibrarySearchCoordinator.shared.fetchSingleContentAndChapter`.
   3. Membersihkan teks Arab (`cleaningLineBreaks`, `stripSpanTags`), menormalisasi angka (`convertToArabicDigits`), dan mencari rentang kata kunci.
-  4. Menyimpan hasil `NSAttributedString` yang telah disorot warnanya ke dalam *cache* 1000 item.
+  4. Menyimpan `CachedSearchHit` berisi `snippet`, `chapterTitle`, dan `remainingCount` ke dalam *cache* 1000 item.
+
+Hasil pencarian dapat dihapus melalui `removeResults(withIds:)`. Method ini menjaga `SearchViewModel.results` tetap sinkron dengan baris yang dihapus UI.
 
 ---
 
@@ -78,7 +80,7 @@ Di AppKit (macOS), ekstensi ini memanfaatkan *Combine Publishers* seperti `searc
 
 ### 2. Library (`Search+Library.swift`)
 
-Bertindak sebagai adapter dan delegator menuju `LibraryDataManager` untuk melacak tabel SQLite (*resolve*) terhadap pustaka kitab terkait.
+Bertindak sebagai adapter dan delegator menuju `LibrarySearchCoordinator` dan `LibraryCatalogStore` untuk melacak tabel SQLite (*resolve*) terhadap pustaka kitab terkait.
 
 ### 3. Observers (`Search+Observers.swift`)
 

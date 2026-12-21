@@ -39,7 +39,7 @@ Kode sumber Maktabah dibagi menjadi tiga lapisan utama yang memiliki aturan kete
 2. **Antar-Fitur (*Cross-Feature*)** tidak boleh saling mengimpor secara langsung. Komunikasi antar-fitur wajib melalui:
     * ***Protocol* / Delegate** (contoh: `AnnotationDelegate` untuk melompat ke pembaca di `Reader`).
     * **Notification / Combine Stream** (contoh: `AnnotationEvent`, `HistoryUpdateEvent`).
-    * **Koordinator Sentral** (`AppCoordinator`, `LibraryDataManager`).
+    * **Koordinator Sentral** (`AppCoordinator`, `BookMutationEngine`, `BookLifecycleBus`, `LibraryCatalogStore`).
 
 ---
 
@@ -146,7 +146,7 @@ sequenceDiagram
     Sidebar->>Del: didSelect(annotation: ann)
     Del->>+Reader: Task { openAnnotation(ann) }
     Reader->>Reader: pendingRestoreTask?.cancel()
-    Note over Reader: Validasi buku via LibraryDataManager
+    Note over Reader: Validasi buku via LibraryCatalogStore
     opt Jika buku berbeda (currentBook?.id != bkId)
         Reader->>Reader: displayBook(book, loadContent: false)
     end

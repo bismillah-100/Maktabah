@@ -177,7 +177,7 @@ init(_ configuration: ListContentConfiguration) {
 * Menjembatani `iOSLibraryViewController` (UIKit) ke SwiftUI untuk menjamin kestabilan *frame rate* 60–120 FPS saat pengguliran ribuan baris buku.
 * Menghubungkan *closure* aksi informasi buku `onShowBookInfo` dari sel `iOSLibraryViewController` (`makeBookInfoAction(for:)`) menuju `navigationManager.selectedBookForInfo` yang disajikan di root antarmuka `iOSMainView`.
 * Mengisolasi delegasi seleksi buku dan memperbarui status filter pencarian tanpa membuat ulang hierarki *view*.
-* **Menu Konteks Adaptif**: Pada sel buku, aksi hapus beradaptasi otomatis via `LibraryDataManager.isCoreBook(id:)` antara "Hapus Unduhan" (kitab inti) dan "Hapus Kitab dari Perpustakaan" (kitab kustom).
+* **Menu Konteks Adaptif**: Pada sel buku, aksi hapus beradaptasi otomatis via `CoreBookOriginClassifier.shared.isCoreBook(id:)` antara "Hapus Unduhan" (kitab inti) dan "Hapus Kitab dari Perpustakaan" (kitab kustom).
 
 ### D. AuthorModeView (Struct)
 

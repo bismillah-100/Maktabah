@@ -35,7 +35,7 @@ flowchart TD
     LDB -->|"emit SearchResultItem"| SRB
 
     SRB -->|"onResult (Batched)"| UI
-    UI -.->|"Lazy Render & Snippet"| SHR["SearchHitResolver (1000 LRU Cache)"]
+    UI -.->|"Lazy Render & Snippet"| SHR["SearchHitResolver (1000-item Cache)"]
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
     classDef vm fill:#3b82f626,stroke:#2563eb,stroke-width:2px;

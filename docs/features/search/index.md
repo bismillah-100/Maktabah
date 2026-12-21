@@ -21,7 +21,7 @@ flowchart TD
     end
     
     subgraph Resolvers ["Presentation & Viewport Resolution"]
-        SHR["SearchHitResolver (1000 LRU Cache)"]
+        SHR["SearchHitResolver (1000-item Cache)"]
         BC[("BookConnection (Content Archives)")]
     end
 
@@ -53,5 +53,7 @@ flowchart TD
 - **Strategi Multi-Tier Kueri:** Optimasi berlapis (Tier 1 untuk 1 buku, Tier 2 via `UNION ALL` untuk 2–5 buku, Tier 3 untuk >5 buku) serta *early short-circuit* lintas arsip.
 - **Penyangga Aliran Adaptif (`SearchResultBuffer`):** Mencegah *stuttering* pada antarmuka pengguna dengan mekanisme *throttling* (50 item atau 100 ms).
 - **Resolusi Cuplikan Malas (`SearchHitResolver`):** Mengeliminasi dekompresi teks di muka dengan mengurai cuplikan teks berformat (`NSAttributedString`) hanya saat baris memasuki *viewport* layar pengguna.
+- **Grouping & Penghapusan Hasil:** UI iOS dan macOS mengelompokkan hasil berdasarkan kitab. Pengguna dapat menghapus satu hasil atau seluruh hasil dalam satu grup tanpa mengubah basis data.
+- **Resolusi Metadata Hasil:** Resolver mengisi judul bab dan `remainingCount` bersama snippet.
 - **Mode Pencarian Fleksibel:** Frasa utuh (*Exact Phrase*), Semua Kata (*AND / All Words*), Salah Satu Kata (*OR / Any Word*), dan Kedekatan (*Near Distance*).
 - **Bookmarks (Saved Results) & State Restoration:** Memulihkan dan menampilkan kembali hasil pencarian yang disimpan serta sesi pencarian terakhir secara otomatis.

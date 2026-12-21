@@ -2,18 +2,24 @@
 
 Sumber kode:
 
+* `Source/Core/Domain/`
+    * `BookMutationEngine.swift`
+* `Source/Core/Storage/`
+    * `ArchiveSQLiteEngine.swift`
+    * `CatalogSQLiteWriter.swift`
 * `Source/Features/Library/Database/`
     * `BookDownloadManager.swift`
-    * `BookArchiveIntegrator.swift`
+    * `ArchiveWriteCoordinator.swift`
+    * `ArchiveConnectionPool.swift`
+    * `BookLifecycleBus.swift`
+    * `IntegrationCache.swift`
     * `Downloader/`
         * `BookDownloadDelegate.swift`
         * `BulkDownloadProgressTracker.swift`
     * `Updater/`
         * `BookUpdateManager.swift`
         * `BookUpdateMgr+Fetch.swift`
-        * `BookUpdateMgr+Import.swift`
         * `BookUpdateMgr+Metadata.swift`
-        * `BookUpdateMgr+SQLite.swift`
 
 ---
 
@@ -32,18 +38,18 @@ Arsitektur Maktabah menyelesaikan tantangan ini melalui **Tiga Pilar Siklus Data
                                     │ Menghasilkan temporary .sqlite
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ 2. BookArchiveIntegrator (Integrator Database & FTS)                   │
-│    • Menyuntikkan tabel b{id} dan t{id} ke arsip 1-20.sqlite           │
-│    • BookArchiveSingleFlight (Actor): Antrean serial per-arsip         │
-│    • Pembangunan indeks teks penuh (FTS5 tokenization)                 │
+│ 2. ArchiveWriteCoordinator & ArchiveSQLiteEngine (Storage & FTS)       │
+│    • ArchiveWriteCoordinator (Actor): FIFO ArchiveWriteLease per-arsip │
+│    • ArchiveSQLiteEngine: Menyuntikkan tabel b{id}, t{id}, & FTS5      │
+│    • Suspensi otomatis ArchiveConnectionPool selama mutasi SQLite      │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ Saat versi baru tersedia di server
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ 3. BookUpdateManager (Staging & Atomic Upgrade Engine)                 │
+│ 3. BookUpdateManager & BookMutationEngine (Staging & Atomic Upgrade)   │
 │    • Komparasi versi bver di main.sqlite vs index.json                 │
 │    • Unduh pembaruan pengarang, staging working directory terisolasi   │
-│    • Transaksi atomik penggantian tabel tanpa merusak bookmark/anotasi  │
+│    • Transaksi atomik via BookMutationEngine tanpa merusak anotasi     │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -102,9 +108,9 @@ flowchart TD
     end
 
     subgraph SingleFlow ["3. Single Book Flow (On-Demand)"]
-        BAI["BookArchiveIntegrator\n.ensureBookIntegrated"] --> BDM
-        STREAM -->|onDownloadProgress| BAI
-        BAI -->|Update State| PBD["ProgressBooksDownload\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
+        BME["BookMutationEngine\n.ensureBookIntegrated"] --> BDM
+        STREAM -->|onDownloadProgress| BME
+        BME -->|Update State| PBD["ProgressBooksDownload\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
     end
 
     subgraph BulkFlow ["4. Bulk Download Flow (Concurrent)"]
@@ -122,52 +128,29 @@ flowchart TD
 
 ---
 
-## 3. BookArchiveIntegrator: Integrasi Tabel & Pembentukan FTS5
+## 3. ArchiveWriteCoordinator & ArchiveSQLiteEngine: Integrasi Tabel & FTS5
 
-Setelah berkas sementara `.sqlite` kitab selesai diunduh, berkas tersebut diintegrasikan ke dalam salah satu dari 20 berkas arsip induk (`1.sqlite` s.d. `20.sqlite`).
+Setelah berkas sementara `.sqlite` kitab selesai diunduh, `BookMutationEngine` berkoordinasi dengan `ArchiveWriteCoordinator` dan `ArchiveSQLiteEngine` untuk mengintegrasikan tabel kitab ke dalam salah satu dari 20 berkas arsip induk (`1.sqlite` s.d. `20.sqlite`).
 
-### A. BookArchiveSingleFlight (Actor) - Koordinasi Konkurensi
-Unduhan jaringan berkas sumber kitab berjalan paralel secara independen di luar antrean. Namun, penulisan ke basis data SQLite arsip tetap diserialisasi per-arsip untuk mencegah galat `SQLITE_BUSY` (*database is locked*). Modul ini menggunakan `actor` dengan antrean *predecessor* dan pembersihan rantai *task*:
+### A. ArchiveWriteCoordinator (Actor) & ArchiveWriteLease (Struct)
+Unduhan jaringan berkas sumber kitab berjalan paralel secara independen di luar *write lease*. Namun, penulisan ke basis data SQLite arsip diserialisasi secara deterministik (FIFO) per `archiveId` dan `bookId` untuk mencegah galat `SQLITE_BUSY` (*database is locked*). Selama `ArchiveWriteLease` aktif, `ArchiveConnectionPool` menangguhkan (*suspend*) koneksi baca untuk arsip terkait dan memulihkannya (*resume*) setelah mutasi selesai:
 
 ```swift
-actor BookArchiveSingleFlight {
-    static let shared = BookArchiveSingleFlight()
+actor ArchiveWriteCoordinator {
+    static let shared = ArchiveWriteCoordinator()
 
-    private struct ArchiveQueueItem {
-        let id: UInt64
-        let task: Task<Void, Error>
-    }
+    func runDeduplicatedIntegration<Prepared: Sendable>(
+        archiveId: Int,
+        bookId: Int,
+        prepareBeforeLease: @escaping @Sendable () async throws -> Prepared,
+        operation: @escaping @Sendable (Prepared, ArchiveWriteLease) async throws -> Void
+    ) async throws
 
-    private var nextTaskId: UInt64 = 0
-    private var bookTasks: [Int: Task<Void, Error>] = [:]
-    private var archiveTail: [Int: ArchiveQueueItem] = [:]
-
-    func run(archiveId: Int, bookId: Int, operation: @escaping @Sendable () async throws -> Void) async throws {
-        // 1. Dedup per-buku: Hindari integrasi ganda untuk buku yang sama
-        if let existingTask = bookTasks[bookId] {
-            try await existingTask.value
-            return
-        }
-
-        let taskId = nextTaskId
-        nextTaskId += 1
-
-        // 2. Serialisasi per-arsip: Tunggu operasi sebelumnya di arsip yang sama selesai
-        let predecessor = archiveTail[archiveId]?.task
-        let task = Task<Void, Error> { [weak self] in
-            defer {
-                Task { [weak self] in
-                    await self?.finishTask(archiveId: archiveId, bookId: bookId, taskId: taskId)
-                }
-            }
-            _ = try? await predecessor?.value
-            try await operation()
-        }
-
-        bookTasks[bookId] = task
-        archiveTail[archiveId] = ArchiveQueueItem(id: taskId, task: task)
-        try await task.value
-    }
+    func withWriteLease<T: Sendable>(
+        archiveIds: Set<Int>,
+        bookIds: Set<Int>,
+        operation: @escaping @Sendable (ArchiveWriteLease) async throws -> T
+    ) async throws -> T
 }
 ```
 
@@ -264,6 +247,6 @@ struct StagedBookUpdate: Sendable {
 | Skenario Risiko | Mekanisme Pertahanan Maktabah |
 | :--- | :--- |
 | **Aplikasi dimatikan paksa saat proses unduh** | `SingleFlight` membersihkan berkas sementara; basis data utama tidak terpengaruh sebelum tahap *commit*. |
-| **Dua buku dalam arsip yang sama selesai diunduh bersamaan** | `BookArchiveSingleFlight` memastikan buku kedua mengantre hingga buku pertama selesai menulis ke berkas arsip. |
+| **Dua buku dalam arsip yang sama selesai diunduh bersamaan** | `ArchiveWriteCoordinator` memastikan buku kedua mengantre melalui `ArchiveWriteLease` hingga buku pertama selesai menulis ke berkas arsip. |
 | **Pembaruan buku saat pengguna sedang membaca kitab terkait** | Mode `WAL` (*Write-Ahead Logging*) di SQLite memungkinkan pembaca mengakses *snapshot* lama hingga koneksi disegarkan oleh *event* `.booksChanged`. |
-| **Fragmentasi ruang kosong akibat pembaruan berulang** | `BookArchiveIntegrator` mencatat ID arsip ke `PendingVacuumArchiveIds` (`UserDefaults`) untuk menjadwalkan operasi `VACUUM` di latar belakang. |
+| **Fragmentasi ruang kosong akibat pembaruan berulang** | `ArchiveSQLiteEngine` mencatat ID arsip ke `PendingVacuumArchiveIds` (`UserDefaults`) untuk menjadwalkan operasi `VACUUM` melalui `BookMutationEngine.vacuumPendingArchives()`. |

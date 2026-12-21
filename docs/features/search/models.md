@@ -39,6 +39,7 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
     let bookTitle: String
     let page: Int
     let part: Int
+    let chapterTitle: String?
     private nonisolated(unsafe) let rawAttributedText: NSAttributedString?
 
     var attributedText: NSAttributedString {
@@ -53,6 +54,23 @@ struct SearchResultItem: Codable, CopyableResult, Hashable, Sendable, Identifiab
     var uniqueId: String { id }
 }
 ```
+
+`chapterTitle` menyimpan judul bab dari tabel TOC. Nilainya dapat tetap `nil` sampai `SearchHitResolver` menyelesaikan hasil.
+
+### SnippetResult (Struct)
+
+Membawa teks snippet dan jumlah kecocokan yang belum ditampilkan:
+
+```swift
+struct SnippetResult: Sendable {
+    let text: String
+    let remainingCount: Int
+}
+```
+
+### SearchTableModel (Struct)
+
+Memproyeksikan `[SearchResultItem]` menjadi baris tabel macOS. Model menambahkan `SearchDisplayRow.groupHeader` saat grouping aktif, lalu menghapus header kosong ketika hasil terakhir dalam grup dihapus.
 
 !!! note "Lazy Snippet & Deep Immutability"
     Properti `rawAttributedText` bersifat *immutable* (`let`) dan bernilai `nil` secara bawaan ketika hasil pencarian dipancarkan dari mesin FTS. Teks berformat `NSAttributedString` baru diurai dan disorot warnanya secara *on-demand* melalui `SearchHitResolver` ketika sel antarmuka pengguna memasuki *viewport* layar. Hal ini menjamin *deep immutability* pada `SearchResultItem` sehingga bebas dari potensi *data race* saat dibagikan lintas aktor/thread.

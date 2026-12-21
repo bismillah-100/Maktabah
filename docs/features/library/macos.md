@@ -173,7 +173,7 @@ Di bagian bawah *sidebar*, `LibraryVC` menyematkan bilah segmentasi mengambang b
 ### B. LibraryVC (Class)
 
 * Mengelola siklus hidup tampilan *sidebar*, kaitan *constraint* pencarian, dan inisialisasi awal dataset secara asinkron (`dataVM.prepareData`).
-* Mengamati notifikasi `.libraryFolderChanged` untuk mereset seleksi dan memuat ulang struktur direktori saat folder basis data beralih.
+* Mengamati `BookLifecycleBus` (`.libraryFolderChanged`, `.bundledDataCleaned`, dll.) untuk mereset seleksi dan memuat ulang struktur direktori saat folder basis data beralih.
 * **Pencegahan Re-setup Redundan**: Mengeliminasi pemanggilan berulang `setupUI()` selama progress pemuatan berlangsung, menjaga kestabilan *layout hierarchy*.
 
 ### C. LibraryViewManager (Class) & Render Baris Kustom
@@ -182,7 +182,7 @@ Di bagian bawah *sidebar*, `LibraryVC` menyematkan bilah segmentasi mengambang b
 * Menyediakan *context menu* klik kanan:
   * **Buka di *Tab* Baru (`openBookInNewTab`)**: Tersedia untuk kitab yang telah terunduh/terintegrasi secara lokal (`isBookIntegrated`), mendelegasikan pembuatan *window controller* baru ke `MainWindow.openBookInNewTab`.
   * **Hapus Kitab / Hapus Unduhan**: Menyesuaikan secara adaptif berdasarkan status kitab:
-    * *Kitab Katalog Inti* (`LibraryDataManager.isCoreBook(id:) == true`): Menampilkan aksi "Hapus Unduhan" untuk membuang berkas arsip SQLite lokal dari *disk* tanpa mencabut rekaman dari katalog.
+    * *Kitab Katalog Inti* (`CoreBookOriginClassifier.shared.isCoreBook(id:) == true`): Menampilkan aksi "Hapus Unduhan" untuk membuang berkas arsip SQLite lokal dari *disk* tanpa mencabut rekaman dari katalog.
     * *Kitab Kustom / Hasil Impor* (`isCoreBook == false`): Menampilkan aksi "Hapus Kitab dari Perpustakaan" untuk menghapus permanen data dari tabel katalog `0bok`, menghapus tabel `b{id}`, `t{id}`, dan FTS, serta membersihkan data pengarang yatim (*orphan author*) di `special.sqlite` jika tidak dirujuk kitab lain.
   * **Informasi Kitab**: Menampilkan *popover* informasi bibliografi kitab [`BookInfo`](file:///Volumes/Dokumen/Downloads/Shamela/Repositories/Maktabah/Source/Features/Library/macOS/LibraryViewManager.swift#L560) yang terjangkar presisi via helper `outlineView.cellAnchor(forRow:)`.
   * **Favorit**: Menambah atau menghapus kitab dari daftar favorit.

@@ -39,7 +39,7 @@ Metode `openAnnotation(_:)` pada `IbarotTextVC` menangani seluruh siklus hidup n
 func openAnnotation(_ annotation: Annotation) async throws {
     let bkId = annotation.bkId
     let contentId = annotation.contentId
-    guard let book = LibraryDataManager.shared.getBook([bkId]).first else {
+    guard let book = LibraryCatalogStore.shared.getBook([bkId]).first else {
         ReusableFunc.showAlert(
             title: String(localized: .Library.bookNotFound(bkId)),
             message: String(localized: .Library.bookMissingOnAnnotationClick)
