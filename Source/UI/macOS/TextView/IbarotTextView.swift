@@ -1096,6 +1096,19 @@ extension IbarotTextView: TextViewRenderable {
     }
 
     @MainActor
+    func highlightText(_ text: String, mode: SearchMode?, nearDistance: Int) async {
+        taskQueue.enqueue { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            textStorage?.highlightSearchText(
+                searchText: text,
+                mode: mode,
+                baseColor: .highlightText,
+                nearDistance: nearDistance
+            )
+        }
+    }
+
+    @MainActor
     func scrollToTOC(title: String) async {
         taskQueue.enqueue { [weak self] in
             guard let self, !Task.isCancelled else { return }

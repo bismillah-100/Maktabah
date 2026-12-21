@@ -704,7 +704,7 @@ extension IbarotTextVC: ReaderStateComponent {
         if let query = resolvedState.searchQuery {
             let mode = resolvedState.searchModeRaw.flatMap { SearchMode(rawValue: $0) }
             let nearDistance = resolvedState.searchNearDistance ?? 10
-            await textDelegate?.highlightAndScrollToText(query, mode: mode, nearDistance: nearDistance)
+            await textDelegate?.highlightText(query, mode: mode, nearDistance: nearDistance)
         }
 
         guard !Task.isCancelled else { return }
