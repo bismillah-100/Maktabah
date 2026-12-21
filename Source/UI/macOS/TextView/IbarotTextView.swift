@@ -1069,29 +1069,24 @@ extension IbarotTextView: TextViewRenderable {
 
     @MainActor
     func highlightAndScrollToAnns(_ ann: Annotation) async {
-        taskQueue.enqueue { [weak self] in
+        taskQueue.enqueue { @MainActor [weak self] in
             guard let self, !Task.isCancelled else { return }
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                let r = displayedRange(for: ann)
-                scrollAndShowFindIndicator(for: r)
-            }
+            let r = displayedRange(for: ann)
+            scrollAndShowFindIndicator(for: r)
         }
     }
 
     @MainActor
     func highlightAndScrollToText(_ searchText: String, mode: SearchMode?, nearDistance: Int) async {
-        taskQueue.enqueue { [weak self] in
-            guard let self, !Task.isCancelled else { return }
-            await MainActor.run { [weak self] in
-                guard let self, let firstRange = textStorage?.highlightSearchText(
+        taskQueue.enqueue { @MainActor [weak self] in
+            guard let self, !Task.isCancelled,
+                  let firstRange = textStorage?.highlightSearchText(
                     searchText: searchText,
                     mode: mode,
                     baseColor: .highlightText,
                     nearDistance: nearDistance
-                ).first else { return }
-                scrollAndShowFindIndicator(for: firstRange)
-            }
+                  ).first else { return }
+            scrollAndShowFindIndicator(for: firstRange)
         }
     }
 
@@ -1110,62 +1105,55 @@ extension IbarotTextView: TextViewRenderable {
 
     @MainActor
     func scrollToTOC(title: String) async {
-        taskQueue.enqueue { [weak self] in
-            guard let self, !Task.isCancelled else { return }
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                guard let text = textStorage?.string else { return }
+        taskQueue.enqueue { @MainActor [weak self] in
+            guard let self, !Task.isCancelled,
+                  let text = textStorage?.string
+            else { return }
 
-                if let range = text.findTOCMatchingRange(title: title) {
-                    scrollAndShowFindIndicator(for: range)
-                } else {
-                    scrollToBeginningOfDocument(nil)
-                }
+            if let range = text.findTOCMatchingRange(title: title) {
+                scrollAndShowFindIndicator(for: range)
+            } else {
+                scrollToBeginningOfDocument(nil)
             }
         }
     }
 
     func scrollTo(_ scrollPos: CGPoint) async {
-        await taskQueue.enqueue { [weak self] in
-            guard let self else { return }
-            await MainActor.run { [weak self] in
-                guard let self, let scrollView = enclosingScrollView,
-                      scrollPos.y > 0, let tlm = textLayoutManager
-                else { return }
+        await taskQueue.enqueue { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, let scrollView = enclosingScrollView,
+                  scrollPos.y > 0, let tlm = textLayoutManager
+            else { return }
 
-                let viewportHeight = max(scrollView.contentView.bounds.height, 400)
-                let targetY = scrollPos.y + viewportHeight
-                tlm.enumerateTextLayoutFragments(
-                    from: tlm.documentRange.location, options: [.ensuresLayout]
-                ) { fragment in
-                    fragment.layoutFragmentFrame.maxY < targetY
-                }
-                scrollView.contentView.layoutSubtreeIfNeeded()
-                scrollView.contentView.scroll(to: NSPoint(x: .zero, y: max(0, scrollPos.y)))
-                scrollView.reflectScrolledClipView(scrollView.contentView)
-                tlm.textViewportLayoutController.layoutViewport()
+            let viewportHeight = max(scrollView.contentView.bounds.height, 400)
+            let targetY = scrollPos.y + viewportHeight
+            tlm.enumerateTextLayoutFragments(
+                from: tlm.documentRange.location, options: [.ensuresLayout]
+            ) { fragment in
+                fragment.layoutFragmentFrame.maxY < targetY
             }
+            scrollView.contentView.layoutSubtreeIfNeeded()
+            scrollView.contentView.scroll(to: NSPoint(x: .zero, y: max(0, scrollPos.y)))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            tlm.textViewportLayoutController.layoutViewport()
         }.value
     }
 
     func restoreSelectedRange(_ range: NSRange) async {
-        await taskQueue.enqueue { [weak self] in
-            guard let self, !Task.isCancelled else { return }
-            await MainActor.run { [weak self] in
-                guard let self, let ts = textStorage, ts.length > 0,
-                      range.location != NSNotFound, range.length > 0
-                else { return }
+        await taskQueue.enqueue { @MainActor [weak self] in
+            guard let self, !Task.isCancelled,
+                  let ts = textStorage, ts.length > 0,
+                  range.location != NSNotFound, range.length > 0
+            else { return }
 
-                let maxLen = ts.length
-                guard range.location < maxLen else { return }
-                let clampedLen = min(range.length, maxLen - range.location)
-                guard clampedLen > 0 else { return }
-                let validRange = NSRange(location: range.location, length: clampedLen)
-                textLayoutManager?.ensureLayout(for: validRange)
-                setSelectedRange(validRange)
-                if window?.isKeyWindow == true {
-                    window?.makeFirstResponder(self)
-                }
+            let maxLen = ts.length
+            guard range.location < maxLen else { return }
+            let clampedLen = min(range.length, maxLen - range.location)
+            guard clampedLen > 0 else { return }
+            let validRange = NSRange(location: range.location, length: clampedLen)
+            textLayoutManager?.ensureLayout(for: validRange)
+            setSelectedRange(validRange)
+            if window?.isKeyWindow == true {
+                window?.makeFirstResponder(self)
             }
         }.value
     }
