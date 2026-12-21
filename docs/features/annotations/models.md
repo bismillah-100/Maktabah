@@ -79,9 +79,14 @@ final class AnnotationNode: Equatable, Hashable, @unchecked Sendable {
     var bookTitle: String?
     var normalizedBookTitle: String?
     
+    var containsAnnotations: Bool { ... }
+    static func topLevelNodes(_ nodes: [AnnotationNode]) -> [AnnotationNode]
     // ...
 }
 ```
+
+* `containsAnnotations`: Mengindikasikan node dengan anotasi langsung atau anotasi pada keturunannya. Digunakan oleh seleksi grup, menu konteks, dan ekspor untuk menentukan node yang layak diproses.
+* `topLevelNodes(_:)`: Memilih node teratas tanpa menggandakan keturunan yang sudah tercakup dalam seleksi, sehingga ekspor grup tetap mengikuti hierarki tanpa duplikasi.
 
 !!! warning "Catatan Thread-Safety"
     *Class* `AnnotationNode` menggunakan atribut `@unchecked Sendable`. Hal ini karena mutasi dilakukan eksklusif saat fase pembentukan struktur hierarki di *background thread*. Setelah dipublikasikan ke antarmuka pengguna, objek ini dianggap *read-only* (*frozen*). Hindari memutasi objek ini dari Main Actor secara langsung.

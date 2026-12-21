@@ -39,6 +39,8 @@ final class LibraryViewModel: ViewModelBase {
 
     // Lifecycle State
     var state: ViewModelState = .loading
+    var nonWritableCoreDatabaseFiles: [String] = []
+    var showWritePermissionAlert = false
     let reloadTask = Mutex<Task<Void, Never>?>(nil)
 }
 ```
@@ -93,6 +95,10 @@ reloadTask.withLock { currentTask in
 }
 ```
 Pola ini mencegah beberapa *reload task* saling bertabrakan saat *event* folder dipancarkan berulang kali.
+
+### Guard Izin Penulisan Basis Data
+
+`openBookUpdates()` dan `openBookImport()` menjalankan `ensureCoreDatabasesWritable()` sebelum mengaktifkan `showingUpdateSheet` atau `showingImportSheet`. Saat lokasi basis data inti tidak dapat ditulis, daftar `nonWritableCoreDatabaseFiles` diisi dan `showWritePermissionAlert` diaktifkan; lembar terkait tidak dibuka. Penyedia pemeriksaan dapat disuntikkan melalui `nonWritableCoreDatabaseFilesProvider` untuk pengujian terisolasi.
 
 ---
 

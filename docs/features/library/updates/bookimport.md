@@ -101,6 +101,8 @@ Sistem pembaruan pustaka Maktabah dirancang dengan batasan tanggung jawab yang k
 
 Proses impor buku dari berkas sistem pengguna berjalan melalui tahapan yang dirancang agar memiliki ketahanan terhadap kegagalan parsial:
 
+**Preflight Izin Penulisan.** `AppDelegate.showOfflineImportWindow()` memanggil `ensureCoreDatabasesWritable()` sebelum `OfflineImportFormView` dibuka. Pada iOS, `LibraryViewModel.openBookImport()` melakukan guard serupa sebelum `showingImportSheet = true`. Pemeriksaan menggunakan `nonWritableCoreDatabaseFiles()` pada Custom Mode; kegagalan menampilkan *alert* izin penulisan dan menghentikan pembukaan formulir, sedangkan Bundle Mode melewati pemeriksaan.
+
 1. **Pemilihan Berkas dan Staging**
     Pengguna memilih berkas SQLite. `OfflineImportFormView` mengamankan akses berkas (`startAccessingSecurityScopedResource`) lalu menyalin berkas ke direktori kerja sementara (*temporary directory*).
 

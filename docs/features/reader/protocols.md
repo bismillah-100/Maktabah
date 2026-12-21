@@ -33,10 +33,17 @@ protocol TextViewRenderable: AnyObject {
     
     /// Menggulir dokumen lalu memberi sorotan visual pada rentang teks spesifik.
     func highlightAndScrollToText(_ searchText: String, mode: SearchMode?, nearDistance: Int) async
+
+    /// Memberi sorotan visual pada rentang teks spesifik tanpa menggulir dokumen (mis. saat *state restore*).
+    func highlightText(_ text: String, mode: SearchMode?, nearDistance: Int) async
+
+    /// Memulihkan rentang seleksi teks tersimpan.
+    func restoreSelectedRange(_ range: NSRange) async
     
     /// Memfokuskan pengguliran dan penyorotan kepada objek anotasi tertentu.
     func highlightAndScrollToAnns(_ ann: Annotation) async
 }
+```
 
 ### SidebarDelegate (Protocol)
 
@@ -51,7 +58,6 @@ protocol SidebarDelegate: AnyObject {
 ```
 
 * **`didSelectItem(_:title:)`**: Meneruskan seleksi bab daftar isi beserta teks judul bab (`title`) menuju *controller* pembaca. Hal ini memungkinkan `IbarotTextVC` memicu pencarian rentang fuzzy judul di halaman target via `scrollToTOC(title:)`. Protocol extension menyediakan fallback otomatis yang memanggil `didSelectItem(id)`.
-```
 
 ## Alur Implementasi & Contoh Kode (Implementation)
 

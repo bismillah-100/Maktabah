@@ -47,6 +47,17 @@ Merupakan *singleton* berstatus `@MainActor` yang menyelesaikan payload hasil se
 final class SearchHitResolver {
     static let shared = SearchHitResolver()
     private let cache = NSCache<NSString, CachedSearchHit>() // Batas kapasitas: 1000 entri
+    private var cacheGeneration = 0
+    private var inFlightTasks: [String: Task<CachedSearchHit?, Never>] = [:]
+
+    func clearCache() {
+        cacheGeneration &+= 1
+        for task in inFlightTasks.values {
+            task.cancel()
+        }
+        inFlightTasks.removeAll()
+        cache.removeAllObjects()
+    }
     
     func resolveHit(
         for item: SearchResultItem,
@@ -60,8 +71,10 @@ final class SearchHitResolver {
 - **Alur Resolusi**:
   1. Memeriksa *cache* `NSCache` menggunakan kunci unik `item.id`.
   2. Jika belum tersedia, membaca baris teks dan judul bab melalui `LibrarySearchCoordinator.shared.fetchSingleContentAndChapter`.
-  3. Membersihkan teks Arab (`cleaningLineBreaks`, `stripSpanTags`), menormalisasi angka (`convertToArabicDigits`), dan mencari rentang kata kunci.
+  3. Membersihkan teks Arab (`cleaningLineBreaks`, `stripSpanTags`), menormalisasi angka (`convertToArabicDigits`), lalu menerapkan `precomposedStringWithCanonicalMapping.removingHarakat()` sebelum `snippetAround` atau `snippetNear` mencari rentang kata kunci. Kata kunci tetap tidak di-*stem* saat diekstrak oleh `FtsQueryParser.extractKeywords`.
   4. Menyimpan `CachedSearchHit` berisi `snippet`, `chapterTitle`, dan `remainingCount` ke dalam *cache* 1000 item.
+
+`cacheGeneration` melindungi *cache* dari `Task` lama. `clearCache()` menaikkan generasi, membatalkan *task* yang sedang berjalan, dan mengosongkan *cache*; *task* lama tidak menulis hasil atau menghapus entri *in-flight* dari generasi baru.
 
 Hasil pencarian dapat dihapus melalui `removeResults(withIds:)`. Method ini menjaga `SearchViewModel.results` tetap sinkron dengan baris yang dihapus UI.
 
@@ -92,7 +105,9 @@ Membaca dan menyimpan cadangan sesi pencarian (`ReaderState`). Mekanisme ini mem
 
 ### 5. Saved Results (`Search+SavedResults.swift`)
 
-Menyediakan utilitas pemrosesan teks sorotan (cuplikan rentang kata kunci `NSAttributedString`). Ketika riwayat hasil tersimpan (*Saved Results*) diakses, modul memanfaatkan `ResultBuffer` (*batching*) untuk memuat fragmen secara efisien.
+Memuat riwayat hasil tersimpan (*Saved Results*) melalui `ResultBuffer` (*batching*) dan menyelesaikan *snippet* sebagai `NSAttributedString`. Kueri serta mode pencarian dipulihkan dari item pertama. Normalisasi *snippet* menggunakan `precomposedStringWithCanonicalMapping.removingHarakat()` sehingga selaras dengan resolusi *snippet* pada `SearchHitResolver`.
+
+Pembacaan arsip berhenti saat `Task.isCancelled`. Jika `archiveId` tidak dapat dikonversi menjadi `Int`, item arsip tersebut dilewati dengan `continue` tanpa menghentikan arsip berikutnya; galat koneksi arsip juga dilewati agar sisa *Saved Results* tetap dimuat.
 
 ### 6. Ekstensi Spesifik Platform
 

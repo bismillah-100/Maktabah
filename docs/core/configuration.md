@@ -140,6 +140,10 @@ Selain `AppConfig` yang statis, lapisan penyimpanan modern mengonsumsi abstraksi
 * **`LiveConfigurationProvider` (*struct*)**: Implementasi produksi yang meneruskan pembacaan ke `AppConfig`.
 * **`StaticConfigurationProvider` (*struct*)**: Implementasi statis terisolasi yang membungkus `StorageConfiguration` khusus untuk pengujian unit paralel.
 
+`ConfigurationProviding.nonWritableCoreDatabaseFiles(fileManager:)` melakukan *preflight* kepenulisan lokasi basis data inti hanya pada Custom Mode; pemeriksaan dilewati pada Bundle Mode. Pemeriksaan mencakup folder basis data inti dan arsip, `main.sqlite`, `special.sqlite`, `special_fts.sqlite`, arsip `1.sqlite`–`20.sqlite` beserta FTS-nya, serta berkas *sidecar* `-wal`, `-shm`, dan `-journal` yang sudah ada. Folder kitab, direktori kerja pembaruan, dan `integration_cache_v2` juga diperiksa. Lokasi yang belum ada diperiksa melalui induknya menggunakan `FileManager.isWritableFile(atPath:)`.
+
+`AppConfig.nonWritableCoreDatabaseFiles(fileManager:)` meneruskan pemeriksaan ke `LiveConfigurationProvider`, sedangkan `AppConfig.formattedNonWritableLocations(_:limit:)` membatasi daftar lokasi yang ditampilkan dalam *alert* dan menandai jumlah lokasi tambahan.
+
 ### SettingsActions (Enum)
 
 `SettingsActions` memfasilitasi interaksi I/O eksternal dan pemindahan berkas.
@@ -197,6 +201,7 @@ final class SettingsViewModel {
 * `isVacuuming`: Penanda status (*flag*) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat `BookMutationEngine.shared.vacuumPendingArchives()` berjalan di latar belakang (*background thread*). Penanda ini digunakan pada `AppDelegate` macOS untuk menjalankan perintah `VACUUM` saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.
 * `showCollisionAlert`: Menginstruksikan `SettingsView` untuk menampilkan peringatan konflik berkas saat migrasi.
 * `pendingCollisionAction`: Menyimpan titik URL untuk melanjutkan proses migrasi setelah opsi penyelesaian konflik (timpa atau pertahankan) dipilih oleh pengguna.
+* `hasPendingVacuum`: Menandakan masih ada arsip yang menunggu `VACUUM`. Bersama `isVacuuming`, properti ini menentukan visibilitas `optimizationSection` pada macOS dan iOS; syarat Bundle Mode pada iOS telah dihapus. Tombol `runVacuum` dinonaktifkan selama proses berjalan dan menampilkan `ProgressView`.
 
 ---
 

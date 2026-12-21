@@ -59,6 +59,8 @@ flowchart TD
 
 Proses pembaruan buku secara garis besar berjalan dalam tahapan berikut:
 
+**Preflight Izin Penulisan.** `AppDelegate.checkBooksUpdates(_:)` memanggil `ensureCoreDatabasesWritable()` sebelum `UpdateView` dibuka. Pada Custom Mode, `AppConfig.nonWritableCoreDatabaseFiles()` memeriksa basis data inti, arsip, *sidecar* SQLite, serta folder pendukung. Jika ada lokasi non-writable, `ReusableFunc.showAlert` menampilkan `databaseWritePermissionTitle` dan daftar terformat melalui `formattedNonWritableLocations`, lalu pembukaan jendela dihentikan. Pada iOS, `LibraryViewModel.openBookUpdates()` menjalankan guard yang setara sebelum `showingUpdateSheet = true`.
+
 1. **Pengambilan Metadata**: Mengunduh dan mem-*parsing* berkas CSV berisi indeks buku (*main*) dan indeks pengarang (*auth*).
 2. **Download Berkas (*Staging*)**: Mengunduh basis data SQLite baru per-buku ke direktori sementara (`Updates/`).
 3. **Pengecekan Metadata Berkas**: Membaca tabel `main_update` dari basis data hasil unduhan untuk mendapatkan informasi metadata yang akan disinkronisasikan.
