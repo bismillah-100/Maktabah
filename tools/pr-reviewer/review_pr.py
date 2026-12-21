@@ -1,4 +1,5 @@
-"""Review a GitHub pull request with a Gemini managed agent, from GitHub Actions.
+"""
+Review a GitHub pull request with a Gemini managed agent, from GitHub Actions.
 
 Flow (runs inside the Actions job):
   1. Read PR context from Actions env vars (or PR_NUMBER for manual runs).
@@ -24,7 +25,7 @@ Flow (runs inside the Actions job):
 
 Required env: GEMINI_API_KEY, GITHUB_TOKEN, GITHUB_REPOSITORY, and the PR
 number (PR_NUMBER, or GITHUB_EVENT_PATH from the pull_request event).
-Optional env: REVIEW_SKILL (default "security-review"), BASE_AGENT,
+Optional env: REVIEW_SKILL (default "maktabah-review"), BASE_AGENT,
 PERSIST=0 to disable follow-up memory, AGENT_GH=0 to remove the GitHub CLI
 from the sandbox, GITHUB_API_URL / GITHUB_SERVER_URL (set by Actions),
 DRY_RUN=1 to print findings instead of posting.
@@ -92,6 +93,9 @@ def find_state(gh: GitHub, pr_number: int, skill_name: str) -> dict[str, Any] | 
         print(f"⚠️  could not list PR comments for state recovery: {exc}", file=sys.stderr)
         return None
     for c in reversed(comments):
+        author = (c.get("user") or {}).get("login")
+        if author != "github-actions[bot]":
+            continue
         m = STATE_MARKER_RE.search(c.get("body") or "")
         if not m:
             continue
@@ -127,8 +131,12 @@ def _extract_text(interaction: Any) -> str:
 
 
 def _parse_json(raw: str) -> dict[str, Any]:
-    """Parse the agent reply into a findings dict, tolerating ```json fences
-    and invalid backslash escapes (regex/code echoed into strings)."""
+    """
+    Parse the agent reply into a findings dict.
+
+    Tolerates ```json fences and invalid backslash escapes (regex/code echoed
+    into strings).
+    """
     raw = raw.strip()
     fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
     if fence:
@@ -158,7 +166,8 @@ def build_environment(
     private: bool,
     enable_gh: bool,
 ) -> dict[str, Any]:
-    """Fresh sandbox config: repo + skill (+ gh shim) mounted, scoped egress.
+    """
+    Fresh sandbox config: repo + skill (+ gh shim) mounted, scoped egress.
 
     Auth headers ride in the network allowlist `transform`s (a LIST of
     {header: value} dicts on google-genai >= 2.10.0): the egress proxy injects
@@ -287,7 +296,8 @@ def _is_connection_error(exc: Exception) -> bool:
 
 
 def _run_streaming(client: genai.Client, **kwargs: Any) -> tuple[str, Any]:
-    """Create the interaction with stream=True and consume the events.
+    """
+    Create the interaction with stream=True and consume the events.
 
     Long reviews over a plain synchronous call sit silent for minutes and get
     killed by intermediate gateways ("Server disconnected without sending a
@@ -316,13 +326,15 @@ def run_review(
     skill_text: str,
     prior_state: dict[str, Any] | None,
     private: bool,
+    enable_gh: bool,
 ) -> tuple[dict[str, Any], str | None, str | None, str]:
-    """Run the review with a resume cascade.
+    """
+    Run the review with a resume cascade.
 
     Attempts, in order:
-      1. Reuse the previous sandbox AND conversation (public repos only: a
-         reused environment carries the previous job's expired token in its
-         auth transform, so private repos skip this).
+      1. Reuse the previous sandbox AND conversation (only when the sandbox
+         carries no ephemeral auth transform: public repos with AGENT_GH=0, as
+         a reused environment otherwise keeps the previous job's expired token).
       2. Fresh sandbox, resumed conversation (previous_interaction_id).
       3. Fresh sandbox, cold start.
 
@@ -336,7 +348,7 @@ def run_review(
 
     attempts: list[tuple[str, dict[str, Any] | str, str | None]] = []
     if prior_state:
-        if not private and prior_state.get("environment_id"):
+        if not private and not enable_gh and prior_state.get("environment_id"):
             attempts.append(
                 ("resumed sandbox + conversation",
                  prior_state["environment_id"], prior_state["interaction_id"])
@@ -465,7 +477,7 @@ def main() -> int:
     try:
         repo = os.environ["GITHUB_REPOSITORY"]
         gh_token = os.environ.get("GITHUB_TOKEN") or os.environ["GH_TOKEN"]
-        os.environ["GEMINI_API_KEY"]  # fail fast; the client reads it itself
+        _ = os.environ["GEMINI_API_KEY"]  # fail fast; the client reads it itself
     except KeyError as exc:
         print(f"❌ Missing required env variable: {exc}", file=sys.stderr)
         return 1
@@ -520,7 +532,7 @@ def main() -> int:
     )
     client = genai.Client(http_options=types.HttpOptions(api_version="v1beta"))
     result, env_id, int_id, mode = run_review(
-        client, environment, prompt, skill_text, prior_state, private
+        client, environment, prompt, skill_text, prior_state, private, enable_gh
     )
     print(f"Review completed ({mode}).")
 

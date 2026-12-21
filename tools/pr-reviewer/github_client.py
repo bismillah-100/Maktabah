@@ -1,9 +1,10 @@
-"""GitHub REST helpers for the PR reviewer: PR context, diff prompt, posting."""
+"""
+GitHub REST helpers for the PR reviewer: PR context, diff prompt, posting.
+"""
 
 from __future__ import annotations
 
 import base64
-import textwrap
 from typing import Any
 
 import requests
@@ -29,12 +30,12 @@ class GitHub:
         return f"{self.api}/repos/{self.repo}{path}"
 
     def get_repo(self) -> dict[str, Any]:
-        r = self.s.get(self._url(""))
+        r = self.s.get(self._url(""), timeout=30)
         r.raise_for_status()
         return r.json()
 
     def get_pr(self, number: int) -> dict[str, Any]:
-        r = self.s.get(self._url(f"/pulls/{number}"))
+        r = self.s.get(self._url(f"/pulls/{number}"), timeout=30)
         r.raise_for_status()
         return r.json()
 
@@ -46,6 +47,7 @@ class GitHub:
             r = self.s.get(
                 self._url(f"/pulls/{number}/files"),
                 params={"per_page": 100, "page": page},
+                timeout=30,
             )
             r.raise_for_status()
             batch = r.json()
@@ -62,6 +64,7 @@ class GitHub:
             r = self.s.get(
                 self._url(f"/issues/{number}/comments"),
                 params={"per_page": 100, "page": page},
+                timeout=30,
             )
             r.raise_for_status()
             batch = r.json()
@@ -73,7 +76,11 @@ class GitHub:
     # ------------------------------------------------------------------ #
     def post_issue_comment(self, number: int, body: str) -> None:
         """A plain comment in the PR conversation (used for the summary)."""
-        r = self.s.post(self._url(f"/issues/{number}/comments"), json={"body": body})
+        r = self.s.post(
+            self._url(f"/issues/{number}/comments"),
+            json={"body": body},
+            timeout=30,
+        )
         r.raise_for_status()
 
     def post_review_comment(
@@ -85,7 +92,8 @@ class GitHub:
         body: str,
         start_line: int | None = None,
     ) -> bool:
-        """One line-anchored review comment on the PR diff.
+        """
+        One line-anchored review comment on the PR diff.
 
         `start_line` anchors a multi-line range (start_line .. line), which is
         what a multi-line suggested change replaces. Returns False (instead of
@@ -103,7 +111,11 @@ class GitHub:
         if start_line is not None and start_line < line:
             payload["start_line"] = start_line
             payload["start_side"] = "RIGHT"
-        r = self.s.post(self._url(f"/pulls/{number}/comments"), json=payload)
+        r = self.s.post(
+            self._url(f"/pulls/{number}/comments"),
+            json=payload,
+            timeout=30,
+        )
         if r.status_code == 422:
             return False
         r.raise_for_status()
@@ -112,7 +124,8 @@ class GitHub:
 
 # ---------------------------------------------------------------------- #
 def build_diff_prompt(files: list[dict[str, Any]], max_chars_per_file: int = 20000) -> str:
-    """Render the PR's per-file diffs into a compact prompt block.
+    """
+    Render the PR's per-file diffs into a compact prompt block.
 
     `patch` can be absent (binary or very large files) — flagged rather than
     silently skipped, so the reviewer knows the file changed.
@@ -134,7 +147,8 @@ def build_diff_prompt(files: list[dict[str, Any]], max_chars_per_file: int = 200
 
 
 def build_basic_auth_header(token: str, username: str = "x-access-token") -> str:
-    """Basic auth header for git-over-HTTPS on GitHub.
+    """
+    Build the Basic auth header for git-over-HTTPS on GitHub.
 
     `x-access-token` works for GitHub Actions installation tokens; for classic
     PATs GitHub accepts any username, so the same header works for both.
@@ -143,19 +157,17 @@ def build_basic_auth_header(token: str, username: str = "x-access-token") -> str
 
 
 def render_finding_comment(f: dict[str, Any], emoji: str) -> str:
-    """Format one finding as a GitHub markdown comment body.
+    """
+    Format one finding as a GitHub markdown comment body.
 
     A `suggestion` field becomes a GitHub suggested change: the fenced
     ```suggestion block renders with a "Commit suggestion" button that applies
     the replacement to the PR branch in one click.
     """
-    body = textwrap.dedent(
-        f"""\
-        {emoji} **[{f['severity'].upper()} · {f['category']}] {f['title']}**
-
-        {f['detail']}
-
-        **Recommendation:** {f['recommendation']}"""
+    body = (
+        f"{emoji} **[{f['severity'].upper()} · {f['category']}] {f['title']}**\n\n"
+        f"{f['detail']}\n\n"
+        f"**Recommendation:** {f['recommendation']}"
     )
     suggestion = f.get("suggestion")
     if suggestion:

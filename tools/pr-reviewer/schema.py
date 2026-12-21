@@ -1,4 +1,5 @@
-"""Base system instruction and the JSON contract the agent must return.
+"""
+Base system instruction and the JSON contract the agent must return.
 
 The base instruction is deliberately REVIEW-TYPE-AGNOSTIC: what the review
 looks for, its categories, and its severity semantics are defined entirely by

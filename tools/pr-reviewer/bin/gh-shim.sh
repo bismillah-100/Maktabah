@@ -14,8 +14,16 @@ GH_BIN="$GH_ROOT/gh_${GH_VERSION}_linux_amd64/bin/gh"
 
 if [ ! -x "$GH_BIN" ]; then
   mkdir -p "$GH_ROOT"
-  curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" \
-    | tar -xz -C "$GH_ROOT"
+  TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "$TMP_DIR"' EXIT
+  ARCHIVE="gh_${GH_VERSION}_linux_amd64.tar.gz"
+  BASE_URL="https://github.com/cli/cli/releases/download/v${GH_VERSION}"
+  curl -fsSL "$BASE_URL/$ARCHIVE" -o "$TMP_DIR/$ARCHIVE"
+  curl -fsSL "$BASE_URL/gh_${GH_VERSION}_checksums.txt" -o "$TMP_DIR/checksums.txt"
+  (cd "$TMP_DIR" && grep " $ARCHIVE\$" checksums.txt | sha256sum -c -)
+  tar -xzf "$TMP_DIR/$ARCHIVE" -C "$GH_ROOT"
+  rm -rf "$TMP_DIR"
+  trap - EXIT
 fi
 
 export GH_TOKEN="${GH_TOKEN:-dummy-token-proxy-injects-real-auth}"
