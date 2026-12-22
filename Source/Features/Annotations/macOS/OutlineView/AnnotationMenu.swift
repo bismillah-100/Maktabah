@@ -10,18 +10,16 @@ import OSLog
 
 extension AnnotationOutlineDataSource: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard let outlineView else { return }
-
-        let nodes = effectiveNodes(for: outlineView)
-        if hideMenuOnGroupRow(nodes: nodes) { return }
-
-        let annotationIDs = prepareContextMenuSelection()
+        let nodes = effectiveNodes()
+        let annotationIDs = prepareContextMenuSelection(nodes)
         let hasAnnotations = nodes.contains { $0.annotation != nil }
+        let hasExportableAnnotations = nodes.contains { $0.containsAnnotations }
         let hasTagRoots = nodes.contains { $0.kind == .tag }
         let hasBookRoots = nodes.contains { $0.kind == .book }
         let hasUntaggedRoot = nodes.contains { $0.kind == .untagged }
+        let hasDateBucket = nodes.contains { $0.kind == .dateBucket }
 
-        let shouldHideDelete = nodes.isEmpty || hasUntaggedRoot
+        let shouldHideDelete = nodes.isEmpty || hasUntaggedRoot || hasDateBucket
 
         let isSingleAnnotation = nodes.count == 1 && nodes.first?.annotation != nil
         editMenuItem.isHidden = !isSingleAnnotation
@@ -37,7 +35,7 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
             updateDeleteMenuItemTitle(hasAnnotations: hasAnnotations, hasTagRoots: hasTagRoots, hasBookRoots: hasBookRoots)
         }
 
-        copyMenuItem.isHidden = outlineView.clickedRow == -1
+        copyMenuItem.isHidden = !hasExportableAnnotations
         copyMenuItem.target = self
         copyMenuItem.action = #selector(copyClickedAnnotation(_:))
 
@@ -63,20 +61,6 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
         } else {
             deleteMenuItem.title = String(localized: "Delete")
         }
-    }
-
-    private func hideMenuOnGroupRow(nodes: [AnnotationNode]) -> Bool {
-        let isDateBucketClick = nodes.count == 1 && nodes.first?.kind == .dateBucket
-        if isDateBucketClick {
-            editMenuItem.isHidden = true
-            deleteMenuItem.isHidden = true
-            copyMenuItem.isHidden = true
-            addTagMenuItem.isHidden = true
-            removeTagMenuItem.isHidden = true
-            renameTagMenuItem.isHidden = true
-        }
-
-        return isDateBucketClick
     }
 
     func setupOutlineMenu() {
@@ -106,7 +90,7 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
 
     @objc private func editAnnotationClicked(_: NSMenuItem) {
         guard let outlineView else { return }
-        let nodes = effectiveNodes(for: outlineView)
+        let nodes = effectiveNodes()
         guard nodes.count == 1,
               let node = nodes.first,
               let annotation = node.annotation
@@ -159,27 +143,36 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
     }
 
     @objc func copyClickedAnnotation(_: NSMenuItem) {
-        guard let rtfData = exportToRTF() else { return }
+        let nodes = effectiveNodes()
+        guard nodes.contains(where: \.containsAnnotations),
+              let rtfData = AnnotationExportFormatter.rtfData(for: nodes, calendar: calendar),
+              let markdown = exportMarkdown(for: nodes)
+        else { return }
+
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setData(rtfData, forType: .rtf)
+        pasteboardItem.setString(markdown, forType: .string)
+
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setData(rtfData, forType: .rtf)
+        pasteboard.writeObjects([pasteboardItem])
     }
 
     @objc private func addTagClicked(_: NSMenuItem) {
-        let annotationIDs = prepareContextMenuSelection()
+        let annotationIDs = prepareContextMenuSelection(effectiveNodes())
         guard !annotationIDs.isEmpty else { return }
         onAddTagsRequested?(annotationIDs, outlineView?.contextMenuAnchorRect() ?? .zero)
     }
 
     @objc private func removeTagClicked(_: NSMenuItem) {
-        let annotationIDs = prepareContextMenuSelection()
+        let annotationIDs = prepareContextMenuSelection(effectiveNodes())
         guard !annotationIDs.isEmpty else { return }
         onRemoveTagsRequested?(annotationIDs, outlineView?.contextMenuAnchorRect() ?? .zero)
     }
 
     @objc private func renameTagClicked(_ sender: NSMenuItem) {
         guard let outlineView else { return }
-        let nodes = effectiveNodes(for: outlineView)
+        let nodes = effectiveNodes()
         guard nodes.count == 1,
               let tagNode = nodes.first,
               tagNode.kind == .tag
@@ -259,15 +252,16 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
         }
     }
 
-    // MARK: - Export RTF
+    // MARK: - Export
 
-    func exportToRTF(nodes: [AnnotationNode]? = nil) -> Data? {
-        guard let outlineView else { return nil }
-        let row = outlineView.clickedRow == -1 ? outlineView.selectedRow : outlineView.clickedRow
-        guard let item = outlineView.item(atRow: row) as? AnnotationNode else { return nil }
+    func exportToRTF(nodes: [AnnotationNode]) -> Data? {
+        guard nodes.contains(where: \.containsAnnotations) else { return nil }
+        return AnnotationExportFormatter.rtfData(for: nodes, calendar: calendar)
+    }
 
-        let items = nodes ?? [item]
-        return AnnotationRTFExporter.rtfData(for: items, calendar: calendar)
+    func exportMarkdown(for nodes: [AnnotationNode]) -> String? {
+        guard nodes.contains(where: \.containsAnnotations) else { return nil }
+        return AnnotationExportFormatter.markdown(for: nodes, calendar: calendar)
     }
 
     // MARK: - Delete Action
@@ -281,10 +275,10 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
         {
             [node]
         } else {
-            effectiveNodes(for: outlineView)
+            effectiveNodes()
         }
 
-        guard !nodes.isEmpty, !nodes.contains(where: { $0.kind == .untagged }) else { return }
+        guard !nodes.isEmpty, !nodes.contains(where: { $0.kind == .untagged || $0.kind == .dateBucket }) else { return }
 
         let annotationNodes = nodes.filter { $0.annotation != nil }
         let tagRootNodes = nodes.filter { $0.kind == .tag }
@@ -322,16 +316,8 @@ extension AnnotationOutlineDataSource: NSMenuDelegate {
 }
 
 private extension AnnotationOutlineDataSource {
-    func effectiveNodes(for outlineView: NSOutlineView) -> [AnnotationNode] {
-        outlineView.effectiveRows().compactMap {
-            outlineView.item(atRow: $0) as? AnnotationNode
-        }
-    }
-
-    func prepareContextMenuSelection() -> [Int64] {
-        guard let outlineView else { return [] }
-        let nodes = effectiveNodes(for: outlineView)
-        guard nodes.allSatisfy({ $0.annotation != nil }) else { return [] }
+    func prepareContextMenuSelection(_ nodes: [AnnotationNode]) -> [Int64] {
+        guard !nodes.isEmpty, nodes.allSatisfy({ $0.annotation != nil }) else { return [] }
         return nodes.compactMap { $0.annotation?.id }
     }
 }

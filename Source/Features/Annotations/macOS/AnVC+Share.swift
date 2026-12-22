@@ -30,18 +30,6 @@ extension AnnotationsVC {
         menu.insertItem(importJSONItem, at: 6)
     }
 
-    func selectedOrEffectiveNodes() -> [AnnotationNode] {
-        let selectedIndexes = outlineView.selectedRowIndexes
-        if !selectedIndexes.isEmpty {
-            return selectedIndexes.compactMap { outlineView.item(atRow: $0) as? AnnotationNode }
-        }
-        let clickedRow = outlineView.clickedRow
-        if clickedRow >= 0, let item = outlineView.item(atRow: clickedRow) as? AnnotationNode {
-            return [item]
-        }
-        return []
-    }
-
     func extractAnnotations(from nodes: [AnnotationNode]) -> [Annotation] {
         var result: [Annotation] = []
         var seenIDs = Set<Int64>()
@@ -62,13 +50,16 @@ extension AnnotationsVC {
     }
 
     @IBAction func saveRTFToFile(_ sender: Any?) {
+        guard let selection = selectedNodesAndAnnotations() else { return }
+        let nodes = selection.nodes
+        guard let data = dataSource.exportToRTF(nodes: nodes) else { return }
+
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.rtf]
         savePanel.nameFieldStringValue = "Exported_Annotations.rtf"
 
-        savePanel.begin { [weak self] response in
-            guard let self, response == .OK, let url = savePanel.url else { return }
-            guard let data = dataSource.exportToRTF() else { return }
+        savePanel.begin { response in
+            guard response == .OK, let url = savePanel.url else { return }
             do {
                 try data.write(to: url)
                 Logger.annotations.debug("Berhasil ekspor ke: \(url.path, privacy: .public)")
@@ -79,15 +70,8 @@ extension AnnotationsVC {
     }
 
     @IBAction func exportSelectedJSON(_ sender: Any?) {
-        let nodes = selectedOrEffectiveNodes()
-        let annotations = extractAnnotations(from: nodes)
-        guard !annotations.isEmpty else {
-            ReusableFunc.showAlert(
-                title: "No Selection".localized,
-                message: "Please select one or more annotations or books to export.".localized
-            )
-            return
-        }
+        guard let selection = selectedNodesAndAnnotations() else { return }
+        let annotations = selection.annotations
 
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.json]
@@ -117,6 +101,22 @@ extension AnnotationsVC {
                 }
             }
         }
+    }
+
+    private func selectedNodesAndAnnotations() -> (
+        nodes: [AnnotationNode],
+        annotations: [Annotation]
+    )? {
+        let nodes = dataSource.selectedNodes()
+        let annotations = extractAnnotations(from: nodes)
+        guard !annotations.isEmpty else {
+            ReusableFunc.showAlert(
+                title: "No Selection".localized,
+                message: "Please select one or more annotations or books to export.".localized
+            )
+            return nil
+        }
+        return (nodes, annotations)
     }
 
     @IBAction func importJSON(_ sender: Any?) {

@@ -11,7 +11,7 @@ import OSLog
 import SwiftUI
 
 class AnnotationsVC: NSViewController {
-    @IBOutlet weak var outlineView: NSOutlineView!
+    @IBOutlet weak var outlineView: AnnotationOutlineView!
     @IBOutlet weak var shareBtn: NSPopUpButton!
     @IBOutlet weak var windowBtn: NSButton!
     @IBOutlet weak var setting: NSPopUpButton!

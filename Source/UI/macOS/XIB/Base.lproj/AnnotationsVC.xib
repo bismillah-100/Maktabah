@@ -39,7 +39,7 @@
                                 <rect key="frame" x="0.0" y="0.0" width="345" height="431"/>
                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                 <subviews>
-                                    <outlineView verticalHuggingPriority="750" allowsExpansionToolTips="YES" mirrorLayoutDirectionWhenInternationalizing="never" columnAutoresizingStyle="lastColumnOnly" multipleSelection="NO" autosaveColumns="NO" rowHeight="30" rowSizeStyle="automatic" viewBased="YES" indentationPerLevel="13" outlineTableColumn="bGY-rp-DNk" userInterfaceLayoutDirection="rightToLeft" id="B3s-0Y-2Ss">
+                                    <outlineView verticalHuggingPriority="750" allowsExpansionToolTips="YES" mirrorLayoutDirectionWhenInternationalizing="never" columnAutoresizingStyle="lastColumnOnly" multipleSelection="NO" autosaveColumns="NO" rowHeight="30" rowSizeStyle="automatic" viewBased="YES" indentationPerLevel="13" outlineTableColumn="bGY-rp-DNk" userInterfaceLayoutDirection="rightToLeft" id="B3s-0Y-2Ss" customClass="AnnotationOutlineView" customModule="Maktabah" customModuleProvider="target">
                                         <rect key="frame" x="0.0" y="0.0" width="345" height="431"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                         <size key="intercellSpacing" width="17" height="0.0"/>

@@ -9,7 +9,7 @@ import Cocoa
 import OSLog
 
 @MainActor
-class AnnotationOutlineDataSource: NSObject, NSOutlineViewDataSource {
+class AnnotationOutlineDataSource: NSObject, @MainActor NSOutlineViewDataSource {
     weak var delegate: AnnotationDelegate?
     weak var outlineView: NSOutlineView? {
         didSet {
@@ -23,6 +23,11 @@ class AnnotationOutlineDataSource: NSObject, NSOutlineViewDataSource {
 
     var onAddTagsRequested: (([Int64], NSRect) -> Void)?
     var onRemoveTagsRequested: (([Int64], NSRect) -> Void)?
+    var activeDragPromises: [UUID: AnnotationDragPromiseHandle] = [:]
+    var pendingDragID: UUID?
+    var primaryDragDidFail = false
+    var sessionDragIDs: [ObjectIdentifier: UUID] = [:]
+    var didApplyPreviewBeforeSession = false
 
     let paragraphStyle = NSMutableParagraphStyle()
     let viewModel = AnnotationViewModel()
@@ -489,6 +494,23 @@ class AnnotationOutlineDataSource: NSObject, NSOutlineViewDataSource {
 
     // MARK: - Public Methods
 
+    func selectedNodes() -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return nodes(at: outlineView.selectedRowIndexes)
+    }
+
+    func effectiveNodes() -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return nodes(at: outlineView.effectiveRows())
+    }
+
+    func nodes(at rows: IndexSet) -> [AnnotationNode] {
+        guard let outlineView else { return [] }
+        return AnnotationNode.topLevelNodes(
+            rows.compactMap { outlineView.item(atRow: $0) as? AnnotationNode }
+        )
+    }
+
     func reload() {
         applyOutlineViewConfiguration()
         treeBuilder.buildAnnotationTree()
@@ -511,6 +533,8 @@ class AnnotationOutlineDataSource: NSObject, NSOutlineViewDataSource {
         outlineView?.floatsGroupRows = isTimeline
         outlineView?.indentationPerLevel = isTimeline ? 0 : 13
         outlineView?.intercellSpacing = isTimeline ? .zero : NSSize(width: 17, height: 0)
+        outlineView?.setDraggingSourceOperationMask(.copy, forLocal: false)
+        outlineView?.setDraggingSourceOperationMask(.copy, forLocal: true)
     }
 
     // MARK: - NSOutlineViewDataSource
