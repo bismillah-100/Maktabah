@@ -36,9 +36,10 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - uses: bismillah-100/antigravity-pr-reviewer@fa8e22855a2db2074fee75978efa86cf9e3effdf
+      - uses: bismillah-100/antigravity-pr-reviewer@1f60052a464143a459c65ccdd82bebd6869b9962
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           review_rules: .github/PR-REVIEW-RULES.md
           review_skill: ${{ inputs.review_skill || 'maktabah-review' }}
+          repo_guidance: CLAUDE.md
           pr_number: ${{ github.event.pull_request.number || inputs.pr_number }}
