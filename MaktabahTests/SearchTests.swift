@@ -62,6 +62,77 @@ struct SearchTests {
         }
     }
 
+    @Test("FtsQueryParser: Stemming query selaras dengan index FTS untuk huruf hamza")
+    func testFtsQueryParser_hamzaCarrierAlignment() {
+        let query = FtsQueryParser.buildFtsQuery(query: "سن سنة سيئة", mode: .contains)
+        #expect(query == "\"سن\" AND \"سنه\" AND \"سيئه\"")
+
+        let keywords = FtsQueryParser.extractKeywords(query: "سيئة", mode: .contains)
+        #expect(keywords == ["سيئة"])
+    }
+
+    @Test("Snippet: Mempertahankan teks asli سيئة dan tetap ter-highlight")
+    func testSnippet_preservesHamzaCarrier() {
+        let text = "من سن سنة سيئة".removingHarakat()
+        let snippet = text.snippetAround(keywords: ["سيئة"], contextLength: 60)
+
+        #expect(snippet.text.contains("سيئة"))
+        #expect(!snippet.text.contains("سيية"))
+        #expect(!text.findArabicMatchingRanges(keywords: ["سيئة"]).isEmpty)
+    }
+
+    @Test("FtsQueryParser: hamza waw, NFD, presentation forms, dan tatweel selaras dengan index")
+    func testFtsQueryParser_hamzaWawAndNormalizationForms() {
+        #expect(FtsQueryParser.buildFtsQuery(query: "سؤال", mode: .contains) == "\"سؤال\"")
+        #expect(FtsQueryParser.buildFtsQuery(query: "مؤمن", mode: .contains) == "\"مؤمن\"")
+
+        let nfd = "سي\u{064A}\u{0654}ة"
+        let presentation = "\u{FEB3}\u{FEF4}\u{FE8C}\u{FE94}"
+        #expect(FtsQueryParser.buildFtsQuery(query: nfd, mode: .contains) == "\"سيئه\"")
+        #expect(FtsQueryParser.buildFtsQuery(query: presentation, mode: .contains) == "\"سيئه\"")
+        #expect(FtsQueryParser.buildFtsQuery(query: "سَيِّئَـةٌ", mode: .contains) == "\"سيئه\"")
+
+        #expect(FtsQueryParser.extractKeywords(query: presentation, mode: .contains) == ["سيئة"])
+        #expect(FtsQueryParser.extractKeywords(query: nfd, mode: .contains) == ["سيئة"])
+    }
+
+    @Test("FtsQueryParser: mode phrase, or, dan near mempertahankan hamza carrier")
+    func testFtsQueryParser_modesPreserveHamzaCarrier() {
+        #expect(FtsQueryParser.buildFtsQuery(query: "سيئة مؤمن", mode: .phrase) == "\"سيئه مؤمن\"")
+        #expect(FtsQueryParser.buildFtsQuery(query: "سيئة مؤمن", mode: .or) == "\"سيئه\" OR \"مؤمن\"")
+        #expect(FtsQueryParser.buildFtsQuery(query: "سيئة مؤمن", mode: .near, nearDistance: 3) == "NEAR(\"سيئه\" \"مؤمن\", 3)")
+        #expect(FtsQueryParser.buildFtsQuery(query: "سيئة NEAR/4 مؤمن", mode: .contains) == "NEAR(\"سيئه\" \"مؤمن\", 4)")
+    }
+
+    @Test("Snippet: jalur highlight produksi menandai substring سيئة dengan tepat")
+    func testSnippet_highlightPathPreservesHamzaCarrier() {
+        let text = "من سن سنة سيئة".removingHarakat()
+        let keywords = FtsQueryParser.extractKeywords(query: "سيئة", mode: .contains)
+        let snippet = text.snippetAround(keywords: keywords, contextLength: 60)
+        let ranges = snippet.text.findArabicMatchingRanges(keywords: keywords)
+
+        #expect(ranges.count == 1)
+        if let range = ranges.first {
+            #expect((snippet.text as NSString).substring(with: range) == "سيئة")
+        }
+
+        let attributed = snippet.text.highlightedAttributedText(keywords: keywords)
+        #expect(attributed.string == snippet.text)
+    }
+
+    @Test("Snippet: teks NFD dan mode near mempertahankan hamza carrier")
+    func testSnippet_nfdAndNearPreserveHamzaCarrier() {
+        let nfd = "من سنة سي\u{064A}\u{0654}ة"
+        let display = nfd.precomposedStringWithCanonicalMapping.removingHarakat()
+        #expect(display.contains("سيئة"))
+        #expect(!display.contains("سيية"))
+
+        let keywords = FtsQueryParser.extractKeywords(query: "سيئة مؤمن", mode: .near)
+        let text = "من سنة سيئة مؤمن".removingHarakat()
+        let snippet = text.snippetNear(keywords: keywords, nearDistance: 5, contextLength: 60)
+        #expect(!snippet.text.findArabicMatchingRanges(keywords: keywords).isEmpty)
+    }
+
     // MARK: - 2. SearchResultsSorter Tests
 
     @Test("SearchResultsSorter: Sorting hasil pencarian berdasarkan judul, juz/part, dan halaman")
@@ -146,6 +217,69 @@ struct SearchTests {
 
         #expect(viewModel.isSearching == false)
     }
+
+    @Test("SearchHitResolver: clearCache invalidates stale in-flight tasks")
+    @MainActor
+    func testSearchHitResolver_clearCacheInvalidatesInFlightTasks() async {
+        let firstStarted = AsyncStream<Void>.makeStream()
+        let secondStarted = AsyncStream<Void>.makeStream()
+        var releaseFirst: CheckedContinuation<CachedSearchHit?, Never>?
+        var releaseSecond: CheckedContinuation<CachedSearchHit?, Never>?
+        var buildCount = 0
+
+        let stalePayload = CachedSearchHit(
+            snippet: NSAttributedString(string: "stale"),
+            chapterTitle: "Stale"
+        )
+        let freshPayload = CachedSearchHit(
+            snippet: NSAttributedString(string: "fresh"),
+            chapterTitle: "Fresh"
+        )
+
+        let resolver = SearchHitResolver { _, _, _ in
+            buildCount += 1
+
+            switch buildCount {
+            case 1:
+                firstStarted.continuation.yield()
+                return await withCheckedContinuation { releaseFirst = $0 }
+            case 2:
+                secondStarted.continuation.yield()
+                return await withCheckedContinuation { releaseSecond = $0 }
+            default:
+                return CachedSearchHit(snippet: NSAttributedString(string: "unexpected"), chapterTitle: "Unexpected")
+            }
+        }
+        let item = SearchResultItem(archive: "1", tableName: "b1", bookId: 1, bookTitle: "Book", page: 1, part: 1)
+
+        let firstTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        for await _ in firstStarted.stream { break }
+
+        resolver.clearCache()
+
+        let secondTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        for await _ in secondStarted.stream { break }
+
+        releaseFirst?.resume(returning: stalePayload)
+        #expect(await firstTask.value == nil)
+        #expect(resolver.cachedHit(for: item) == nil)
+
+        let replacementTask = Task { @MainActor in
+            await resolver.resolveHit(for: item, keywords: ["query"], mode: .contains, nearDistance: 5)
+        }
+        await Task.yield()
+        #expect(buildCount == 2)
+
+        releaseSecond?.resume(returning: freshPayload)
+        #expect(await secondTask.value?.chapterTitle == "Fresh")
+        #expect(await replacementTask.value?.chapterTitle == "Fresh")
+        #expect(resolver.cachedHit(for: item)?.chapterTitle == "Fresh")
+    }
+
     @Test("BookTableName mengekstrak dan memformat nama tabel secara konsisten")
     func testBookTableNameHelpers() {
         #expect(BookTableName.numericIdString(from: "5") == "5")

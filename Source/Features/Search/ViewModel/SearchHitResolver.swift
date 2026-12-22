@@ -25,14 +25,20 @@ final class SearchHitResolver {
 
     private let cache = NSCache<NSString, CachedSearchHit>()
     private var inFlightTasks: [String: Task<CachedSearchHit?, Never>] = [:]
+    private var cacheGeneration = 0
 
     typealias SearchConfig = (keywords: [String], nearDistance: Int)
+    typealias HitBuilder = @MainActor (SearchResultItem, SearchMode, SearchConfig) async -> CachedSearchHit?
 
-    private init() {
+    private let hitBuilder: HitBuilder?
+
+    init(hitBuilder: HitBuilder? = nil) {
+        self.hitBuilder = hitBuilder
         cache.countLimit = 1000
     }
 
     func clearCache() {
+        cacheGeneration &+= 1
         for task in inFlightTasks.values {
             task.cancel()
         }
@@ -69,14 +75,25 @@ final class SearchHitResolver {
             return await existingTask.value
         }
 
+        let generation = cacheGeneration
         let task = Task<CachedSearchHit?, Never> { @MainActor [weak self] in
             defer {
-                self?.inFlightTasks.removeValue(forKey: itemId)
+                if let self, self.cacheGeneration == generation {
+                    self.inFlightTasks.removeValue(forKey: itemId)
+                }
             }
 
-            guard let self, !Task.isCancelled,
-                  let resolvedPayload = await buildCachedHit(item: item, mode: mode, config: (keywords, nearDistance))
-            else {
+            guard let self, !Task.isCancelled else {
+                return nil
+            }
+
+            let resolvedPayload = if let hitBuilder = self.hitBuilder {
+                await hitBuilder(item, mode, (keywords, nearDistance))
+            } else {
+                await self.buildCachedHit(item: item, mode: mode, config: (keywords, nearDistance))
+            }
+
+            guard !Task.isCancelled, cacheGeneration == generation, let resolvedPayload else {
                 return nil
             }
 
@@ -111,17 +128,16 @@ final class SearchHitResolver {
         let normalized = stripped.convertToArabicDigits(isMultilingual: isMultilingual)
         let keywordsConverted = config.keywords.map { $0.convertToArabicDigits(isMultilingual: isMultilingual) }
 
+        let displayText = normalized.precomposedStringWithCanonicalMapping.removingHarakat()
         let snippet: SnippetResult = if mode == .near {
-            normalized
-                .normalizeArabic()
+            displayText
                 .snippetNear(
                     keywords: keywordsConverted,
                     nearDistance: config.nearDistance,
                     contextLength: 60
                 )
         } else {
-            normalized
-                .normalizeArabic()
+            displayText
                 .snippetAround(keywords: keywordsConverted, contextLength: 60)
         }
 
