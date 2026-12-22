@@ -10,7 +10,7 @@ name: pr-review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -31,6 +31,9 @@ permissions:
 
 jobs:
   agent-review:
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'needs-investigation')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
