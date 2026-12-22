@@ -5,28 +5,27 @@
 
 #if canImport(AppKit)
 import AppKit
+
 typealias PlatformColor = NSColor
 typealias PlatformFont = NSFont
 #elseif canImport(UIKit)
 import UIKit
+
 typealias PlatformColor = UIColor
 typealias PlatformFont = UIFont
 #endif
 
-#if canImport(AppKit) || canImport(UIKit)
 import CoreGraphics
 
 extension PlatformColor {
     convenience init?(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("#") { s.removeFirst() }
-        guard s.count == 6 else { return nil }
-        let scanner = Scanner(string: s)
-        var hexNum: UInt64 = 0
-        guard scanner.scanHexInt64(&hexNum) else { return nil }
-        let r = CGFloat((hexNum & 0xFF0000) >> 16) / 255.0
-        let g = CGFloat((hexNum & 0x00FF00) >> 8) / 255.0
-        let b = CGFloat(hexNum & 0x0000FF) / 255.0
+        guard s.count == 6, let hexNum = UInt64(s, radix: 16) else { return nil }
+
+        let r = Double((hexNum & 0xFF0000) >> 16) / 255.0
+        let g = Double((hexNum & 0x00FF00) >> 8) / 255.0
+        let b = Double(hexNum & 0x0000FF) / 255.0
 
         #if os(macOS)
         self.init(srgbRed: r, green: g, blue: b, alpha: 1.0)
@@ -43,12 +42,12 @@ extension PlatformColor {
         var a: CGFloat = 0
 
         #if os(macOS)
-        guard let rgb = self.usingColorSpace(.deviceRGB) else { return defaultColor }
+        guard let rgb = usingColorSpace(.deviceRGB) else { return defaultColor }
         r = rgb.redComponent
         g = rgb.greenComponent
         b = rgb.blueComponent
         #else
-        if !self.getRed(&r, green: &g, blue: &b, alpha: &a) {
+        if !getRed(&r, green: &g, blue: &b, alpha: &a) {
             return defaultColor
         }
         #endif
@@ -69,17 +68,21 @@ extension PlatformColor {
         #else
         let defaultUnderline = PlatformColor.label
         #endif
+
         let cleanHex = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if isUnderline && (cleanHex == "#000000" || cleanHex == "000000" || cleanHex.isEmpty) {
+        if isUnderline,
+           cleanHex.isEmpty ||
+            cleanHex == "#000000" || cleanHex == "000000" ||
+            cleanHex == "#FFFFFF" || cleanHex == "FFFFFF"
+        {
             return defaultUnderline
         }
         guard let color = PlatformColor(hex: hex) else {
             return isUnderline ? defaultUnderline : defaultHighlight
         }
-        if isUnderline && color == .black {
+        if isUnderline, color == .black || color == .white {
             return defaultUnderline
         }
         return color
     }
 }
-#endif

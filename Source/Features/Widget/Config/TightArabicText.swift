@@ -7,12 +7,6 @@
 
 import SwiftUI
 
-#if os(macOS)
-typealias PlatformFont = NSFont
-#else
-typealias PlatformFont = UIFont
-#endif
-
 // MARK: - Font Line Height Extension
 
 extension PlatformFont {
