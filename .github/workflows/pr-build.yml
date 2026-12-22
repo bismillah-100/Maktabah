@@ -4,18 +4,7 @@ on:
   pull_request:
     branches: [ "main" ]
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  workflow_dispatch:
-    inputs:
-      scheme:
-        description: "Scheme yang akan dibangun"
-        required: true
-        default: "all"
-        type: choice
-        options:
-          - all
-          - Maktabah
-          - Maktabah-Direct
-          - Maktabah-iOS
+  workflow_dispatch: {}
 
 concurrency:
   group: >-
@@ -52,7 +41,7 @@ jobs:
               - 'Package.*'
 
   build:
-    name: Build (${{ github.event_name == 'workflow_dispatch' && inputs.scheme || 'all' }})
+    name: Build (All)
     needs: changes
     if: >-
       always() && !cancelled() &&
@@ -81,7 +70,6 @@ jobs:
 
       - name: Build Debug (Maktabah)
         id: build_macos
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.scheme == 'all' || inputs.scheme == 'Maktabah' }}
         continue-on-error: true
         env:
           WORKER_URL: ${{ secrets.WORKER_URL }}
@@ -103,7 +91,6 @@ jobs:
 
       - name: Build Debug (Maktabah-Direct)
         id: build_direct
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.scheme == 'all' || inputs.scheme == 'Maktabah-Direct' }}
         continue-on-error: true
         env:
           WORKER_URL: ${{ secrets.WORKER_URL }}
@@ -125,7 +112,6 @@ jobs:
 
       - name: Build Debug (Maktabah-iOS)
         id: build_ios
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.scheme == 'all' || inputs.scheme == 'Maktabah-iOS' }}
         continue-on-error: true
         env:
           WORKER_URL: ${{ secrets.WORKER_URL }}
@@ -165,10 +151,8 @@ jobs:
             echo "| Maktabah-iOS | \`$IOS\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if { [ "$MACOS" != "success" ] && [ "$MACOS" != "skipped" ]; } || \
-             { [ "$DIRECT" != "success" ] && [ "$DIRECT" != "skipped" ]; } || \
-             { [ "$IOS" != "success" ] && [ "$IOS" != "skipped" ]; }; then
-            echo "One or more executed schemes failed."
+          if [ "$MACOS" != "success" ] || [ "$DIRECT" != "success" ] || [ "$IOS" != "success" ]; then
+            echo "One or more schemes failed."
             exit 1
           fi
 
