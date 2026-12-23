@@ -130,10 +130,11 @@ Karena kutipan teks Arab, catatan pengguna, serta daftar tag memiliki panjang ya
 Saat pengguna berinteraksi dengan daftar baris:
 
 1.  **Seleksi Anotasi**:
-    Ketika baris anotasi dipilih, delegasi `outlineViewSelectionDidChange(_:)` mendeteksi perubahan. Jika item yang dipilih adalah *leaf node* (`AnnotationNode` yang memiliki objek `Annotation`), delegasi memanggil:
+    Ketika baris dipilih, delegasi `outlineViewSelectionDidChange(_:)` mendeteksi perubahan. Navigasi Reader hanya terjadi untuk *leaf node* yang memiliki objek `Annotation`:
     ```swift
     delegate?.didSelect(annotation: annotation)
     ```
+    Baris grup kini dapat dipilih untuk operasi seleksi grup. `AnnotationsOutlineDelegate.outlineView(_:shouldSelectItem:)` tidak lagi membatasi seleksi hanya pada anotasi; aksi salin atau ekspor memeriksa `containsAnnotations` agar node grup tanpa anotasi turunan tidak diproses.
 
 2.  **Penanganan di Mesin Reader**:
     Objek `AnnotationOutlineDataSource.delegate` dihubungkan ke `IbarotTextVC` oleh `SplitVC`. Saat `didSelect(annotation:)` diterima:
@@ -149,8 +150,12 @@ macOS menyediakan interaksi langsung dari *sidebar*:
     Mengimplementasikan `NSTableViewDelegate.tableView(_:rowActionsForRow:edge:)` pada sisi `.trailing`. Menyediakan aksi geser dengan ikon `trash.slash.fill` untuk menghapus anotasi terpilih secara instan.
 *   **Menu Konteks Baris (`AnnotationMenu`)**:
     Menyediakan aksi klik kanan: Salin teks (`copyMenuItem`), Sunting Anotasi (`editMenuItem` — hanya aktif pada satu baris anotasi terpilih dan menyajikan popover `AnnotationEditorVC` yang dijangkarkan secara presisi pada sel via `outlineView.cellAnchor(forRow:)`), Tambah/Hapus Tag, Ubah Tipe (*Highlight* vs. *Underline*), serta opsi hapus.
+*   **Seleksi Grup & Ekspor (`AnnotationExportFormatter`)**:
+    Aksi salin mengekspor node terpilih beserta anotasi turunannya. `AnnotationExportFormatter` menyusun RTF dan Markdown, mendeduplikasi ID anotasi, serta menyediakan nama berkas untuk ekspor. `AnnotationNode.topLevelNodes(_:)` memilih node teratas agar keturunan yang sudah tercakup tidak diekspor ganda, sedangkan `containsAnnotations` menyaring node tanpa anotasi. Hasil salin ditempatkan ke `NSPasteboard` sebagai RTF dan string, sedangkan ekspor berkas RTF memakai `NSSavePanel`.
+*   **Seret ke Finder (`AnnotationDragPromiseHandle`)**:
+    `AnnotationOutlineDataSource` membuat `AnnotationFilePromiseProvider` dan `AnnotationExportPromiseDelegate` untuk seleksi yang mengandung anotasi. Provider mempertahankan delegate secara kuat, menyediakan jenis *pasteboard* RTF serta Markdown, dan menulis RTF secara atomik pada *operation queue* bersama. Hanya baris valid pertama yang membawa *file promise* dengan payload gabungan; baris lain memakai placeholder agar AppKit menampilkan *badge* jumlah. Handle seret dibersihkan setelah penulisan selesai, dengan *fallback* pembersihan bila *promise* tidak diklaim penerima.
 *   **Menu Palet Warna Cepat (`AnnotationColorMenuView`)**:
-    Menampilkan deretan titik warna di dalam menu konteks untuk *highlight* serta tombol *underline* terdedikasi. Ikon *underline* dikonfigurasi menggunakan SF Symbol dengan `NSImage.SymbolConfiguration(paletteColors:)` yang mencerminkan warna terakhir dari `recentUnderlineColors` (fallback ke `.labelColor`).
+    Menampilkan deretan titik warna di dalam menu konteks untuk *highlight* serta tombol *underline* terdedikasi. Untuk *underline*, warna kosong, hitam, dan putih dipetakan ke `PlatformColor.labelColor` agar warna garis bawah tetap terlihat pada latar terang maupun gelap. Ikon *underline* dikonfigurasi menggunakan SF Symbol dengan `NSImage.SymbolConfiguration(paletteColors:)` yang mencerminkan warna terakhir dari `recentUnderlineColors` (fallback ke `.labelColor`).
 *   **Panel Editor Anotasi (`AnnotationEditorVC`)**:
     Panel *popover* untuk mengedit catatan teks lengkap, mengubah tipe (*highlight* vs. *underline*), memilih warna dari `NSColorWell`, serta mengatur tag melalui `NSTokenField`. Nilai warna disinkronkan secara otomatis: jika tipe *underline* aktif, warna disimpan dan dipush ke `UserDefaults.standard.recentUnderlineColors`, sehingga pembuatan *underline* berikutnya secara konsisten memakai warna tersebut.
 *   **Menu Opsi Tampilan & Batas Baris (`AnVC+LineMenu.swift`)**:

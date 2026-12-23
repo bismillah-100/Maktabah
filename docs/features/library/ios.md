@@ -167,10 +167,11 @@ init(_ configuration: ListContentConfiguration) {
 ### B. iOSLibraryView (Struct)
 
 * Mengikat *state* secara deklaratif ke `@Bindable var viewModel = navigationManager.libraryViewModel`.
-* Mengelola presentasi modal (*sheets*):
-  * **Offline Import Sheet (`OfflineImportFormView`)**: Mengimpor berkas kitab `.sqlite` mandiri dari pengelola berkas Files iOS.
-  * **Update Sheet (`UpdateView`)**: Memeriksa dan mengunduh pembaruan isi kitab dari GitHub Releases.
+* Mengelola presentasi modal (*sheets*) melalui `openBookImport()` dan `openBookUpdates()`:
+  * **Offline Import Sheet (`OfflineImportFormView`)**: Mengimpor berkas kitab `.sqlite` mandiri dari pengelola berkas Files iOS setelah *preflight* kepenulisan basis data inti berhasil.
+  * **Update Sheet (`UpdateView`)**: Memeriksa dan mengunduh pembaruan isi kitab dari GitHub Releases setelah *preflight* kepenulisan basis data inti berhasil.
   * **Bulk Delete Dialog & Penghapusan Kitab**: Dialog konfirmasi penghapusan buku. Untuk kitab katalog inti, tindakan menghapus berkas arsip unduhan; sedangkan untuk kitab kustom (`!isCoreBook`), tindakan menghapus kitab secara menyeluruh dari katalog perpustakaan beserta pembersihan pengarang yatim.
+* Menampilkan `.alert(.Library.databaseWritePermissionTitle, isPresented: $viewModel.showWritePermissionAlert)` saat guard penulisan gagal. Pesan alert memakai `AppConfig.formattedNonWritableLocations(viewModel.nonWritableCoreDatabaseFiles)` untuk menampilkan lokasi yang tidak dapat ditulis.
 
 ### C. LibraryViewControllerWrapper (Struct)
 

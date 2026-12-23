@@ -100,9 +100,10 @@ Meskipun tersimpan di direktori `Source/Features/Annotations/macOS/`, komponen i
     * Menggunakan `AnnotationJsonSerializer` untuk serialisasi format dokumen JSON mandiri (`AnnotationJsonDocument`).
     * Di iOS, antarmuka ekspor/impor terintegrasi pada *toolbar* `AnnotationListView` via SwiftUI `.fileExporter` dan `.fileImporter` lengkap dengan dialog konfirmasi penanganan duplikat (*overwrite* atau *skip*).
     * Di macOS, proses ekspor dan impor diakses melalui menu berbagi pada *toolbar* `AnnotationsVC`.
-2. **Ekspor RTF (Khusus macOS)**:
-    * Komponen `AnnotationRTFExporter` menyusun anotasi terpilih ke dalam format RTF (*Rich Text Format*).
-    * Menjaga atribut tipografi teks Arab, nomor jilid/halaman, catatan kaki, serta warna sorotan teks untuk siap disalin ke *clipboard* atau dicetak.
+2. **Ekspor RTF-Markdown (Khusus macOS)**:
+    * `AnnotationExportFormatter` menyusun anotasi terpilih ke dalam format RTF (*Rich Text Format*) dan Markdown.
+    * Ekspor mengikuti hierarki grup, mempertahankan atribut tipografi teks Arab, nomor jilid/halaman, catatan, tag, tanggal, serta *deep link* ke anotasi.
+    * Hasil RTF dan Markdown ditempatkan pada *clipboard* atau *file promise* untuk penyeretan ke Finder; ekspor berkas RTF memakai `NSSavePanel`. Nama berkas disusun oleh `AnnotationExportFormatter.suggestedFileName(for:fileExtension:)`. ID anotasi yang sama dideduplikasi saat ekspor.
 
 ---
 

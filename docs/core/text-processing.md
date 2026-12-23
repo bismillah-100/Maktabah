@@ -104,7 +104,11 @@ Struktur `ArabicRenderResult` menyediakan fungsi translasi dua arah antara siste
 
 ## 3. Pencarian & Cuplikan Teks (`String+Search.swift`)
 
-Mesin pencari memerlukan normalisasi khusus untuk menyorot kata kunci dalam bahasa Arab di tengah teks panjang.
+Mesin pencari memerlukan normalisasi khusus untuk menyorot kata kunci dalam bahasa Arab di tengah teks panjang. Normalisasi kueri FTS dan normalisasi *snippet* tidak sama:
+
+* `FtsQueryParser.extractCleanTerms`: Menerapkan `precomposedStringWithCompatibilityMapping`, menghapus token `NEAR` serta tanda baca, lalu memanggil `stemArabicLight10()` untuk membentuk kueri FTS5.
+* `FtsQueryParser.extractKeywords`: Menggunakan normalisasi kompatibilitas yang sama, menghapus token `NEAR` serta tanda baca tertentu, tetapi hanya memanggil `removingHarakat()` tanpa *stemming* agar kata kunci sesuai dengan teks *snippet*.
+* `SearchHitResolver` dan `Search+SavedResults.swift`: Menerapkan `precomposedStringWithCanonicalMapping.removingHarakat()` pada teks tampilan sebelum `snippetAround` atau `snippetNear` mencari kata kunci. Digit Arab dikonversi terlebih dahulu sesuai konfigurasi kitab.
 
 * **Normalisasi Skalar (`NormalizedArabicScalarMap`)**: Memetakan huruf Arab yang bentuk dasarnya sama tetapi kode Unicode-nya berbeda (seperti *alif*, *alif maksura*, *ya*, *hamza*) agar pencocokan kueri tahan terhadap variasi penulisan.
 * **`snippetAround(keywords:)`**: Mengekstrak hingga tiga window kecocokan yang tidak saling tumpang tindih. Window dipilih berdasarkan cakupan keyword dan panjang konteks adaptif.

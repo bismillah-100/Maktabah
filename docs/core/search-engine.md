@@ -324,7 +324,6 @@ let pattern = #"(?i)(?:NEAR\s*\(\s*[^,\)]+(?:,\s*(\d+))?\s*\)|[^\s]+\s+NEAR(?:/(
 
 Jika pengguna menulis kueri secara eksplisit seperti `kata NEAR/5 lain`, parser langsung menerapkan operator tersebut dengan jarak spesifik `5`.
 
-Kueri teks disanitasi secara berantai:
-`text.trimmingCharacters(in: .whitespacesAndNewlines).normalizeArabic().stemArabicLight10()`
+Untuk kueri FTS, `buildFtsQuery` menerapkan `precomposedStringWithCompatibilityMapping` pada teks, menghapus token eksplisit `NEAR` serta tanda baca, lalu memanggil `stemArabicLight10()` pada setiap kata. Normalisasi ini tidak memanggil `normalizeArabic()` secara terpisah; *stemming* Arab (seperti awalan *"al-"*) tetap diterapkan agar selaras dengan konfigurasi *tokenizer* SQLite.
 
-Langkah ini membersihkan harakat, melakukan *stemming* awal pada kata Arab (seperti awalan *"al-"*), dan menghapus tanda baca agar selaras dengan konfigurasi *tokenizer* SQLite.
+Kata kunci untuk sorotan *snippet* diproses terpisah melalui `extractKeywords(query:mode:)`. Metode ini juga menggunakan `precomposedStringWithCompatibilityMapping`, menghapus token `NEAR` dan tanda baca tertentu, serta memanggil `removingHarakat()` tanpa *stemming*. Pemisahan ini mencegah bentuk kata hasil *stemming* digunakan untuk mencocokkan teks tampilan *snippet*.
