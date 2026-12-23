@@ -16,7 +16,6 @@ concurrency:
 permissions:
   contents: read
   pull-requests: read
-  checks: read
 
 jobs:
   changes:
@@ -159,19 +158,21 @@ jobs:
   build-gate:
     name: Build Gate
     needs: [changes, build]
-    if: always()
+    if: >-
+      always() &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+        github.event.label.name == 'needs-build'
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Verify build requirement
         env:
-          GH_TOKEN: ${{ github.token }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           CODE_CHANGED: ${{ needs.changes.outputs.code }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_ACTION: ${{ github.event.action }}
-          CHANGED_LABEL: ${{ github.event.label.name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HAS_NEEDS_BUILD_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'needs-build') }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -187,35 +188,6 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$HAS_NEEDS_BUILD_LABEL" != "true" ]; then
             echo "Label 'needs-build' not present; build skipped legitimately."
             exit 0
-          fi
-
-          if [ "$EVENT_NAME" = "pull_request" ] && { [ "$EVENT_ACTION" = "labeled" ] || [ "$EVENT_ACTION" = "unlabeled" ]; } && [ "$CHANGED_LABEL" != "needs-build" ]; then
-            CHECK_RUNS_FILE=$(mktemp)
-            trap 'rm -f "$CHECK_RUNS_FILE"' EXIT
-            gh api --paginate \
-              "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-              --jq '.check_runs[] | select(.app.slug == "github-actions")' | jq -s '.' > "$CHECK_RUNS_FILE"
-
-            ACTIVE_RUNS=$(jq -r '
-              [ .[]
-                | select((.name == "Detect Code Changes" or (.name | startswith("Build ("))) and .status != "completed")
-              ] | length' "$CHECK_RUNS_FILE")
-            if [ "$ACTIVE_RUNS" -gt 0 ]; then
-              echo "Unrelated label event ('$EVENT_ACTION: $CHANGED_LABEL') ignored while a build run is still in progress ($ACTIVE_RUNS active check(s))."
-              exit 1
-            fi
-
-            PREV_CONCLUSION=$(jq -r '
-              [ .[]
-                | select(.name == "Build Gate" and .status == "completed")
-              ] | sort_by(.completed_at) | last | .conclusion // ""' "$CHECK_RUNS_FILE")
-            if [ "$PREV_CONCLUSION" = "success" ]; then
-              echo "Unrelated label event ('$EVENT_ACTION: $CHANGED_LABEL'); preserving previous passing Build Gate."
-              exit 0
-            else
-              echo "Unrelated label event ('$EVENT_ACTION: $CHANGED_LABEL') while 'needs-build' is active, without a prior passing Build Gate (last: '${PREV_CONCLUSION:-none}')."
-              exit 1
-            fi
           fi
 
           if [ "$CHANGES_RESULT" != "success" ]; then
