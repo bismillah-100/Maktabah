@@ -4338,9 +4338,8 @@
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kd">let</span><span class="w"> </span><span class="nv">pattern</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">#</span><span class="s">"(?i)(?:NEAR\s*</span><span class="si">\(</span><span class="err">\</span><span class="n">s</span><span class="o">*</span><span class="p">[</span><span class="o">^</span><span class="p">,</span><span class="err">\</span><span class="si">)</span><span class="s">]+(?:,\s*(\d+))?\s*\)|[^\s]+\s+NEAR(?:/(\d+))?\s+[^\s]+)"</span><span class="p">#</span>
 </span></code></pre></div>
 <p>Jika pengguna menulis kueri secara eksplisit seperti <code>kata NEAR/5 lain</code>, parser langsung menerapkan operator tersebut dengan jarak spesifik <code>5</code>.</p>
-<p>Kueri teks disanitasi secara berantai:
-<code>text.trimmingCharacters(in: .whitespacesAndNewlines).normalizeArabic().stemArabicLight10()</code></p>
-<p>Langkah ini membersihkan harakat, melakukan <em>stemming</em> awal pada kata Arab (seperti awalan <em>"al-"</em>), dan menghapus tanda baca agar selaras dengan konfigurasi <em>tokenizer</em> SQLite.</p>
+<p>Untuk kueri FTS, <code>buildFtsQuery</code> menerapkan <code>precomposedStringWithCompatibilityMapping</code> pada teks, menghapus token eksplisit <code>NEAR</code> serta tanda baca, lalu memanggil <code>stemArabicLight10()</code> pada setiap kata. Normalisasi ini tidak memanggil <code>normalizeArabic()</code> secara terpisah; <em>stemming</em> Arab (seperti awalan <em>"al-"</em>) tetap diterapkan agar selaras dengan konfigurasi <em>tokenizer</em> SQLite.</p>
+<p>Kata kunci untuk sorotan <em>snippet</em> diproses terpisah melalui <code>extractKeywords(query:mode:)</code>. Metode ini juga menggunakan <code>precomposedStringWithCompatibilityMapping</code>, menghapus token <code>NEAR</code> dan tanda baca tertentu, serta memanggil <code>removingHarakat()</code> tanpa <em>stemming</em>. Pemisahan ini mencegah bentuk kata hasil <em>stemming</em> digunakan untuk mencocokkan teks tampilan <em>snippet</em>.</p>
 
 
 

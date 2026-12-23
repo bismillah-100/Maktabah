@@ -2058,6 +2058,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#guard-izin-penulisan-basis-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guard Izin Penulisan Basis Data
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3617,6 +3628,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#guard-izin-penulisan-basis-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guard Izin Penulisan Basis Data
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3688,8 +3710,10 @@
 </span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
 </span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="c1">// Lifecycle State</span>
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">state</span><span class="p">:</span><span class="w"> </span><span class="n">ViewModelState</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">.</span><span class="n">loading</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">reloadTask</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">Mutex</span><span class="p">&lt;</span><span class="n">Task</span><span class="p">&lt;</span><span class="nb">Void</span><span class="p">,</span><span class="w"> </span><span class="n">Never</span><span class="p">&gt;?</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">nil</span><span class="p">)</span>
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="p">}</span>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">nonWritableCoreDatabaseFiles</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">String</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">showWritePermissionAlert</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">reloadTask</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="n">Mutex</span><span class="p">&lt;</span><span class="n">Task</span><span class="p">&lt;</span><span class="nb">Void</span><span class="p">,</span><span class="w"> </span><span class="n">Never</span><span class="p">&gt;?</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">nil</span><span class="p">)</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="p">}</span>
 </span></code></pre></div>
 <hr />
 <h2 id="2-event-streaming-notifikasi-combine">2. Event Streaming &amp; Notifikasi Combine</h2>
@@ -3731,6 +3755,8 @@
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
 </span></code></pre></div>
 Pola ini mencegah beberapa <em>reload task</em> saling bertabrakan saat <em>event</em> folder dipancarkan berulang kali.</p>
+<h3 id="guard-izin-penulisan-basis-data">Guard Izin Penulisan Basis Data</h3>
+<p><code>openBookUpdates()</code> dan <code>openBookImport()</code> menjalankan <code>ensureCoreDatabasesWritable()</code> sebelum mengaktifkan <code>showingUpdateSheet</code> atau <code>showingImportSheet</code>. Saat lokasi basis data inti tidak dapat ditulis, daftar <code>nonWritableCoreDatabaseFiles</code> diisi dan <code>showWritePermissionAlert</code> diaktifkan; lembar terkait tidak dibuka. Penyedia pemeriksaan dapat disuntikkan melalui <code>nonWritableCoreDatabaseFilesProvider</code> untuk pengujian terisolasi.</p>
 <hr />
 <h2 id="3-fitur-view-model-extensions">3. Fitur View-Model Extensions</h2>
 <p>Fungsionalitas <code>LibraryViewModel</code> dibagi menjadi modul-modul <em>extension</em>:</p>

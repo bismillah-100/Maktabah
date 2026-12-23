@@ -4010,6 +4010,7 @@
     class BLB event;</code></pre>
 <h3 id="12-alur-pembaruan-update-pipeline">1.2 Alur Pembaruan (Update Pipeline)</h3>
 <p>Proses pembaruan buku secara garis besar berjalan dalam tahapan berikut:</p>
+<p><strong>Preflight Izin Penulisan.</strong> <code>AppDelegate.checkBooksUpdates(_:)</code> memanggil <code>ensureCoreDatabasesWritable()</code> sebelum <code>UpdateView</code> dibuka. Pada Custom Mode, <code>AppConfig.nonWritableCoreDatabaseFiles()</code> memeriksa basis data inti, arsip, <em>sidecar</em> SQLite, serta folder pendukung. Jika ada lokasi non-writable, <code>ReusableFunc.showAlert</code> menampilkan <code>databaseWritePermissionTitle</code> dan daftar terformat melalui <code>formattedNonWritableLocations</code>, lalu pembukaan jendela dihentikan. Pada iOS, <code>LibraryViewModel.openBookUpdates()</code> menjalankan guard yang setara sebelum <code>showingUpdateSheet = true</code>.</p>
 <ol>
 <li><strong>Pengambilan Metadata</strong>: Mengunduh dan mem-<em>parsing</em> berkas CSV berisi indeks buku (<em>main</em>) dan indeks pengarang (<em>auth</em>).</li>
 <li><strong>Download Berkas (<em>Staging</em>)</strong>: Mengunduh basis data SQLite baru per-buku ke direktori sementara (<code>Updates/</code>).</li>

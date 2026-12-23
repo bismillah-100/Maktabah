@@ -4002,9 +4002,16 @@
 </ul>
 <hr />
 <h2 id="3-pencarian-cuplikan-teks-stringsearchswift">3. Pencarian &amp; Cuplikan Teks (<code>String+Search.swift</code>)</h2>
-<p>Mesin pencari memerlukan normalisasi khusus untuk menyorot kata kunci dalam bahasa Arab di tengah teks panjang.</p>
+<p>Mesin pencari memerlukan normalisasi khusus untuk menyorot kata kunci dalam bahasa Arab di tengah teks panjang. Normalisasi kueri FTS dan normalisasi <em>snippet</em> tidak sama:</p>
 <ul>
-<li><strong>Normalisasi Skalar (<code>NormalizedArabicScalarMap</code>)</strong>: Memetakan huruf Arab yang bentuk dasarnya sama tetapi kode Unicode-nya berbeda (seperti <em>alif</em>, <em>alif maksura</em>, <em>ya</em>, <em>hamza</em>) agar pencocokan kueri tahan terhadap variasi penulisan.</li>
+<li><code>FtsQueryParser.extractCleanTerms</code>: Menerapkan <code>precomposedStringWithCompatibilityMapping</code>, menghapus token <code>NEAR</code> serta tanda baca, lalu memanggil <code>stemArabicLight10()</code> untuk membentuk kueri FTS5.</li>
+<li><code>FtsQueryParser.extractKeywords</code>: Menggunakan normalisasi kompatibilitas yang sama, menghapus token <code>NEAR</code> serta tanda baca tertentu, tetapi hanya memanggil <code>removingHarakat()</code> tanpa <em>stemming</em> agar kata kunci sesuai dengan teks <em>snippet</em>.</li>
+<li>
+<p><code>SearchHitResolver</code> dan <code>Search+SavedResults.swift</code>: Menerapkan <code>precomposedStringWithCanonicalMapping.removingHarakat()</code> pada teks tampilan sebelum <code>snippetAround</code> atau <code>snippetNear</code> mencari kata kunci. Digit Arab dikonversi terlebih dahulu sesuai konfigurasi kitab.</p>
+</li>
+<li>
+<p><strong>Normalisasi Skalar (<code>NormalizedArabicScalarMap</code>)</strong>: Memetakan huruf Arab yang bentuk dasarnya sama tetapi kode Unicode-nya berbeda (seperti <em>alif</em>, <em>alif maksura</em>, <em>ya</em>, <em>hamza</em>) agar pencocokan kueri tahan terhadap variasi penulisan.</p>
+</li>
 <li><strong><code>snippetAround(keywords:)</code></strong>: Mengekstrak hingga tiga window kecocokan yang tidak saling tumpang tindih. Window dipilih berdasarkan cakupan keyword dan panjang konteks adaptif.</li>
 <li><strong><code>snippetNear(keywords:nearDistance:)</code></strong>: Mengekstrak dan memberi peringkat klaster kecocokan berdasarkan cakupan keyword, prioritas exact/proclitic match, dan jarak antarkata. Mode ini memakai word index untuk menghitung jarak tanpa memecah string berulang kali.</li>
 <li><strong><code>SnippetResult</code></strong>: Mengembalikan teks snippet bersama <code>remainingCount</code>, yaitu jumlah kecocokan yang tidak masuk ke window terpilih.</li>

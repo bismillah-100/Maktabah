@@ -3910,10 +3910,11 @@
 <h3 id="b-ioslibraryview-struct">B. iOSLibraryView (Struct)</h3>
 <ul>
 <li>Mengikat <em>state</em> secara deklaratif ke <code>@Bindable var viewModel = navigationManager.libraryViewModel</code>.</li>
-<li>Mengelola presentasi modal (<em>sheets</em>):</li>
-<li><strong>Offline Import Sheet (<code>OfflineImportFormView</code>)</strong>: Mengimpor berkas kitab <code>.sqlite</code> mandiri dari pengelola berkas Files iOS.</li>
-<li><strong>Update Sheet (<code>UpdateView</code>)</strong>: Memeriksa dan mengunduh pembaruan isi kitab dari GitHub Releases.</li>
+<li>Mengelola presentasi modal (<em>sheets</em>) melalui <code>openBookImport()</code> dan <code>openBookUpdates()</code>:</li>
+<li><strong>Offline Import Sheet (<code>OfflineImportFormView</code>)</strong>: Mengimpor berkas kitab <code>.sqlite</code> mandiri dari pengelola berkas Files iOS setelah <em>preflight</em> kepenulisan basis data inti berhasil.</li>
+<li><strong>Update Sheet (<code>UpdateView</code>)</strong>: Memeriksa dan mengunduh pembaruan isi kitab dari GitHub Releases setelah <em>preflight</em> kepenulisan basis data inti berhasil.</li>
 <li><strong>Bulk Delete Dialog &amp; Penghapusan Kitab</strong>: Dialog konfirmasi penghapusan buku. Untuk kitab katalog inti, tindakan menghapus berkas arsip unduhan; sedangkan untuk kitab kustom (<code>!isCoreBook</code>), tindakan menghapus kitab secara menyeluruh dari katalog perpustakaan beserta pembersihan pengarang yatim.</li>
+<li>Menampilkan <code>.alert(.Library.databaseWritePermissionTitle, isPresented: $viewModel.showWritePermissionAlert)</code> saat guard penulisan gagal. Pesan alert memakai <code>AppConfig.formattedNonWritableLocations(viewModel.nonWritableCoreDatabaseFiles)</code> untuk menampilkan lokasi yang tidak dapat ditulis.</li>
 </ul>
 <h3 id="c-libraryviewcontrollerwrapper-struct">C. LibraryViewControllerWrapper (Struct)</h3>
 <ul>

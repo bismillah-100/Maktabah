@@ -4075,6 +4075,7 @@
 </ol>
 <h3 id="alur-impor-import-pipeline">Alur Impor (Import Pipeline)</h3>
 <p>Proses impor buku dari berkas sistem pengguna berjalan melalui tahapan yang dirancang agar memiliki ketahanan terhadap kegagalan parsial:</p>
+<p><strong>Preflight Izin Penulisan.</strong> <code>AppDelegate.showOfflineImportWindow()</code> memanggil <code>ensureCoreDatabasesWritable()</code> sebelum <code>OfflineImportFormView</code> dibuka. Pada iOS, <code>LibraryViewModel.openBookImport()</code> melakukan guard serupa sebelum <code>showingImportSheet = true</code>. Pemeriksaan menggunakan <code>nonWritableCoreDatabaseFiles()</code> pada Custom Mode; kegagalan menampilkan <em>alert</em> izin penulisan dan menghentikan pembukaan formulir, sedangkan Bundle Mode melewati pemeriksaan.</p>
 <ol>
 <li>
 <p><strong>Pemilihan Berkas dan Staging</strong>

@@ -3862,9 +3862,15 @@
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">bookTitle</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">?</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">normalizedBookTitle</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">?</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="c1">// ...</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">}</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">containsAnnotations</span><span class="p">:</span><span class="w"> </span><span class="nb">Bool</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">func</span><span class="w"> </span><span class="nf">topLevelNodes</span><span class="p">(</span><span class="kc">_</span><span class="w"> </span><span class="n">nodes</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">AnnotationNode</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">[</span><span class="n">AnnotationNode</span><span class="p">]</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="c1">// ...</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
 </span></code></pre></div>
+<ul>
+<li><code>containsAnnotations</code>: Mengindikasikan node dengan anotasi langsung atau anotasi pada keturunannya. Digunakan oleh seleksi grup, menu konteks, dan ekspor untuk menentukan node yang layak diproses.</li>
+<li><code>topLevelNodes(_:)</code>: Memilih node teratas tanpa menggandakan keturunan yang sudah tercakup dalam seleksi, sehingga ekspor grup tetap mengikuti hierarki tanpa duplikasi.</li>
+</ul>
 <div class="admonition warning">
 <p class="admonition-title">Catatan Thread-Safety</p>
 <p><em>Class</em> <code>AnnotationNode</code> menggunakan atribut <code>@unchecked Sendable</code>. Hal ini karena mutasi dilakukan eksklusif saat fase pembentukan struktur hierarki di <em>background thread</em>. Setelah dipublikasikan ke antarmuka pengguna, objek ini dianggap <em>read-only</em> (<em>frozen</em>). Hindari memutasi objek ini dari Main Actor secara langsung.</p>

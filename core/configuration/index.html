@@ -4050,6 +4050,8 @@
 <li><strong><code>LiveConfigurationProvider</code> (<em>struct</em>)</strong>: Implementasi produksi yang meneruskan pembacaan ke <code>AppConfig</code>.</li>
 <li><strong><code>StaticConfigurationProvider</code> (<em>struct</em>)</strong>: Implementasi statis terisolasi yang membungkus <code>StorageConfiguration</code> khusus untuk pengujian unit paralel.</li>
 </ul>
+<p><code>ConfigurationProviding.nonWritableCoreDatabaseFiles(fileManager:)</code> melakukan <em>preflight</em> kepenulisan lokasi basis data inti hanya pada Custom Mode; pemeriksaan dilewati pada Bundle Mode. Pemeriksaan mencakup folder basis data inti dan arsip, <code>main.sqlite</code>, <code>special.sqlite</code>, <code>special_fts.sqlite</code>, arsip <code>1.sqlite</code>–<code>20.sqlite</code> beserta FTS-nya, serta berkas <em>sidecar</em> <code>-wal</code>, <code>-shm</code>, dan <code>-journal</code> yang sudah ada. Folder kitab, direktori kerja pembaruan, dan <code>integration_cache_v2</code> juga diperiksa. Lokasi yang belum ada diperiksa melalui induknya menggunakan <code>FileManager.isWritableFile(atPath:)</code>.</p>
+<p><code>AppConfig.nonWritableCoreDatabaseFiles(fileManager:)</code> meneruskan pemeriksaan ke <code>LiveConfigurationProvider</code>, sedangkan <code>AppConfig.formattedNonWritableLocations(_:limit:)</code> membatasi daftar lokasi yang ditampilkan dalam <em>alert</em> dan menandai jumlah lokasi tambahan.</p>
 <h3 id="settingsactions-enum">SettingsActions (Enum)</h3>
 <p><code>SettingsActions</code> memfasilitasi interaksi I/O eksternal dan pemindahan berkas.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">@</span><span class="n">MainActor</span>
@@ -4103,6 +4105,7 @@
 <li><code>isVacuuming</code>: Penanda status (<em>flag</em>) untuk menampilkan indikator pemuatan dan menonaktifkan tombol saat <code>BookMutationEngine.shared.vacuumPendingArchives()</code> berjalan di latar belakang (<em>background thread</em>). Penanda ini digunakan pada <code>AppDelegate</code> macOS untuk menjalankan perintah <code>VACUUM</code> saat aplikasi ditutup, khususnya pada berkas basis data yang tabel bukunya telah dihapus saat aplikasi berjalan.</li>
 <li><code>showCollisionAlert</code>: Menginstruksikan <code>SettingsView</code> untuk menampilkan peringatan konflik berkas saat migrasi.</li>
 <li><code>pendingCollisionAction</code>: Menyimpan titik URL untuk melanjutkan proses migrasi setelah opsi penyelesaian konflik (timpa atau pertahankan) dipilih oleh pengguna.</li>
+<li><code>hasPendingVacuum</code>: Menandakan masih ada arsip yang menunggu <code>VACUUM</code>. Bersama <code>isVacuuming</code>, properti ini menentukan visibilitas <code>optimizationSection</code> pada macOS dan iOS; syarat Bundle Mode pada iOS telah dihapus. Tombol <code>runVacuum</code> dinonaktifkan selama proses berjalan dan menampilkan <code>ProgressView</code>.</li>
 </ul>
 <hr />
 <h2 id="status-enum-dan-kesalahan-error-types">Status Enum dan Kesalahan (<em>Error Types</em>)</h2>

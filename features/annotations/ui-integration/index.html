@@ -3893,9 +3893,10 @@
 <li>Di macOS, proses ekspor dan impor diakses melalui menu berbagi pada <em>toolbar</em> <code>AnnotationsVC</code>.</li>
 </ul>
 </li>
-<li><strong>Ekspor RTF (Khusus macOS)</strong>:<ul>
-<li>Komponen <code>AnnotationRTFExporter</code> menyusun anotasi terpilih ke dalam format RTF (<em>Rich Text Format</em>).</li>
-<li>Menjaga atribut tipografi teks Arab, nomor jilid/halaman, catatan kaki, serta warna sorotan teks untuk siap disalin ke <em>clipboard</em> atau dicetak.</li>
+<li><strong>Ekspor RTF-Markdown (Khusus macOS)</strong>:<ul>
+<li><code>AnnotationExportFormatter</code> menyusun anotasi terpilih ke dalam format RTF (<em>Rich Text Format</em>) dan Markdown.</li>
+<li>Ekspor mengikuti hierarki grup, mempertahankan atribut tipografi teks Arab, nomor jilid/halaman, catatan, tag, tanggal, serta <em>deep link</em> ke anotasi.</li>
+<li>Hasil RTF dan Markdown ditempatkan pada <em>clipboard</em> atau <em>file promise</em> untuk penyeretan ke Finder; ekspor berkas RTF memakai <code>NSSavePanel</code>. Nama berkas disusun oleh <code>AnnotationExportFormatter.suggestedFileName(for:fileExtension:)</code>. ID anotasi yang sama dideduplikasi saat ekspor.</li>
 </ul>
 </li>
 </ol>

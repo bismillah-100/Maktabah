@@ -3938,9 +3938,10 @@
 <ol>
 <li>
 <p><strong>Seleksi Anotasi</strong>:
-    Ketika baris anotasi dipilih, delegasi <code>outlineViewSelectionDidChange(_:)</code> mendeteksi perubahan. Jika item yang dipilih adalah <em>leaf node</em> (<code>AnnotationNode</code> yang memiliki objek <code>Annotation</code>), delegasi memanggil:
+    Ketika baris dipilih, delegasi <code>outlineViewSelectionDidChange(_:)</code> mendeteksi perubahan. Navigasi Reader hanya terjadi untuk <em>leaf node</em> yang memiliki objek <code>Annotation</code>:
     <div class="language-swift highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">delegate</span><span class="p">?.</span><span class="n">didSelect</span><span class="p">(</span><span class="n">annotation</span><span class="p">:</span><span class="w"> </span><span class="n">annotation</span><span class="p">)</span>
-</span></code></pre></div></p>
+</span></code></pre></div>
+    Baris grup kini dapat dipilih untuk operasi seleksi grup. <code>AnnotationsOutlineDelegate.outlineView(_:shouldSelectItem:)</code> tidak lagi membatasi seleksi hanya pada anotasi; aksi salin atau ekspor memeriksa <code>containsAnnotations</code> agar node grup tanpa anotasi turunan tidak diproses.</p>
 </li>
 <li>
 <p><strong>Penanganan di Mesin Reader</strong>:
@@ -3959,8 +3960,12 @@
     Mengimplementasikan <code>NSTableViewDelegate.tableView(_:rowActionsForRow:edge:)</code> pada sisi <code>.trailing</code>. Menyediakan aksi geser dengan ikon <code>trash.slash.fill</code> untuk menghapus anotasi terpilih secara instan.</li>
 <li><strong>Menu Konteks Baris (<code>AnnotationMenu</code>)</strong>:
     Menyediakan aksi klik kanan: Salin teks (<code>copyMenuItem</code>), Sunting Anotasi (<code>editMenuItem</code> — hanya aktif pada satu baris anotasi terpilih dan menyajikan popover <code>AnnotationEditorVC</code> yang dijangkarkan secara presisi pada sel via <code>outlineView.cellAnchor(forRow:)</code>), Tambah/Hapus Tag, Ubah Tipe (<em>Highlight</em> vs. <em>Underline</em>), serta opsi hapus.</li>
+<li><strong>Seleksi Grup &amp; Ekspor (<code>AnnotationExportFormatter</code>)</strong>:
+    Aksi salin mengekspor node terpilih beserta anotasi turunannya. <code>AnnotationExportFormatter</code> menyusun RTF dan Markdown, mendeduplikasi ID anotasi, serta menyediakan nama berkas untuk ekspor. <code>AnnotationNode.topLevelNodes(_:)</code> memilih node teratas agar keturunan yang sudah tercakup tidak diekspor ganda, sedangkan <code>containsAnnotations</code> menyaring node tanpa anotasi. Hasil salin ditempatkan ke <code>NSPasteboard</code> sebagai RTF dan string, sedangkan ekspor berkas RTF memakai <code>NSSavePanel</code>.</li>
+<li><strong>Seret ke Finder (<code>AnnotationDragPromiseHandle</code>)</strong>:
+    <code>AnnotationOutlineDataSource</code> membuat <code>AnnotationFilePromiseProvider</code> dan <code>AnnotationExportPromiseDelegate</code> untuk seleksi yang mengandung anotasi. Provider mempertahankan delegate secara kuat, menyediakan jenis <em>pasteboard</em> RTF serta Markdown, dan menulis RTF secara atomik pada <em>operation queue</em> bersama. Hanya baris valid pertama yang membawa <em>file promise</em> dengan payload gabungan; baris lain memakai placeholder agar AppKit menampilkan <em>badge</em> jumlah. Handle seret dibersihkan setelah penulisan selesai, dengan <em>fallback</em> pembersihan bila <em>promise</em> tidak diklaim penerima.</li>
 <li><strong>Menu Palet Warna Cepat (<code>AnnotationColorMenuView</code>)</strong>:
-    Menampilkan deretan titik warna di dalam menu konteks untuk <em>highlight</em> serta tombol <em>underline</em> terdedikasi. Ikon <em>underline</em> dikonfigurasi menggunakan SF Symbol dengan <code>NSImage.SymbolConfiguration(paletteColors:)</code> yang mencerminkan warna terakhir dari <code>recentUnderlineColors</code> (fallback ke <code>.labelColor</code>).</li>
+    Menampilkan deretan titik warna di dalam menu konteks untuk <em>highlight</em> serta tombol <em>underline</em> terdedikasi. Untuk <em>underline</em>, warna kosong, hitam, dan putih dipetakan ke <code>PlatformColor.labelColor</code> agar warna garis bawah tetap terlihat pada latar terang maupun gelap. Ikon <em>underline</em> dikonfigurasi menggunakan SF Symbol dengan <code>NSImage.SymbolConfiguration(paletteColors:)</code> yang mencerminkan warna terakhir dari <code>recentUnderlineColors</code> (fallback ke <code>.labelColor</code>).</li>
 <li><strong>Panel Editor Anotasi (<code>AnnotationEditorVC</code>)</strong>:
     Panel <em>popover</em> untuk mengedit catatan teks lengkap, mengubah tipe (<em>highlight</em> vs. <em>underline</em>), memilih warna dari <code>NSColorWell</code>, serta mengatur tag melalui <code>NSTokenField</code>. Nilai warna disinkronkan secara otomatis: jika tipe <em>underline</em> aktif, warna disimpan dan dipush ke <code>UserDefaults.standard.recentUnderlineColors</code>, sehingga pembuatan <em>underline</em> berikutnya secara konsisten memakai warna tersebut.</li>
 <li><strong>Menu Opsi Tampilan &amp; Batas Baris (<code>AnVC+LineMenu.swift</code>)</strong>:
