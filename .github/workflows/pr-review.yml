@@ -21,6 +21,7 @@ on:
         required: false
         default: "maktabah-review"
 
+# Repo-wide group prevents concurrent AI Studio requests (two in-flight logs deadlock at -1).
 concurrency:
   group: >-
     ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'needs-investigation'
