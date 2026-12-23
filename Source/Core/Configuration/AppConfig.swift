@@ -163,6 +163,19 @@ enum AppConfig {
         return "\(base)/special.sqlite"
     }
 
+    static func nonWritableCoreDatabaseFiles(fileManager: FileManager = .default) -> [String] {
+        LiveConfigurationProvider().nonWritableCoreDatabaseFiles(fileManager: fileManager)
+    }
+
+    static func formattedNonWritableLocations(_ locations: [String], limit: Int = 5) -> String {
+        let effectiveLimit = max(1, limit)
+        guard locations.count > effectiveLimit else {
+            return locations.joined(separator: ", ")
+        }
+        let shown = locations.prefix(effectiveLimit).joined(separator: ", ")
+        return "\(shown) … (+\(locations.count - effectiveLimit))"
+    }
+
     // MARK: - Helper: Get appropriate path untuk archive files (1-20.sqlite)
 
     /// Return path untuk archive files

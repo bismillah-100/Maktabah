@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - uses: bismillah-100/antigravity-pr-reviewer@ed87506f739fab55e7e44f4d1f622484369cb261
+      - uses: bismillah-100/antigravity-pr-reviewer@a47bc37adb19d4cc8b95f35f473b2368534ecd1f
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           review_rules: .github/PR-REVIEW-RULES.md

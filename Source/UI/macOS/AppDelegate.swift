@@ -59,8 +59,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var coreDownloadProgressState: CoreDownloadProgressState?
     var coreDownloadProgressView: CoreDownloadProgressView?
     var coreDownloader: CoreDatabaseDownloader?
-    
-    // BookUpdater Task
+
+    /// BookUpdater Task
     private var updateCheckDebounceTask: Task<Void, Never>?
 
     override init() {
@@ -461,7 +461,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    private func ensureCoreDatabasesWritable() -> Bool {
+        let nonWritableFiles = AppConfig.nonWritableCoreDatabaseFiles()
+        guard !nonWritableFiles.isEmpty else { return true }
+        ReusableFunc.showAlert(
+            title: String(localized: .Library.databaseWritePermissionTitle),
+            message: String(
+                localized: .Library.databaseWritePermissionMessage(
+                    AppConfig.formattedNonWritableLocations(nonWritableFiles)
+                )
+            )
+        )
+        return false
+    }
+
     @IBAction fileprivate func checkBooksUpdates(_ sender: Any?) {
+        guard ensureCoreDatabasesWritable() else { return }
+
         // 1. Inisialisasi SwiftUI View
         let contentView = UpdateView()
 
@@ -508,6 +524,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private weak var offlineImportWindow: NSWindow?
 
     private func showOfflineImportWindow() {
+        guard ensureCoreDatabasesWritable() else { return }
+
         let contentView = OfflineImportFormView { [weak self] result in
             guard let self else { return }
             switch result {

@@ -46,6 +46,25 @@ private final class SpyMutationEngine: BookMutationExecuting, @unchecked Sendabl
     }
 }
 
+private final class StubMutationFileManager: FileManager, @unchecked Sendable {
+    let existingPaths: Set<String>
+    let writablePaths: Set<String>
+
+    init(existingPaths: Set<String>, writablePaths: Set<String>) {
+        self.existingPaths = existingPaths
+        self.writablePaths = writablePaths
+        super.init()
+    }
+
+    override func fileExists(atPath path: String) -> Bool {
+        existingPaths.contains(path)
+    }
+
+    override func isWritableFile(atPath path: String) -> Bool {
+        writablePaths.contains(path)
+    }
+}
+
 @Suite("Book Mutation Anti-Regression Suite")
 struct BookMutationRegressionTests {
     @Test("History migration handles DEL-06 PK collision, preserves zero sync_pending pre-commit, and rolls back losslessly")
@@ -756,5 +775,331 @@ struct BookMutationRegressionTests {
         #expect(try harness.tableExists(inArchive: 2, tableName: "b500") == false)
         #expect(harness.catalogStore.booksById[500] == nil)
         #expect(harness.catalogStore.getAuthorFromCache(id: 901) == nil)
+    }
+
+    @Test("nonWritableCoreDatabaseFiles detects non-writable files, sidecars, and parent directory in all modes")
+    func nonWritableCoreDatabaseFilesChecksSidecarsAndParentDirectory() {
+        let directory = "/tmp/maktabah_core_permission_test/Files"
+        let mainPath = directory + "/main.sqlite"
+        let specialPath = directory + "/special.sqlite"
+        let walPath = mainPath + "-wal"
+
+        func makeConfig(isUsingBundleMode: Bool) -> StorageConfiguration {
+            StorageConfiguration(
+                databaseFilesPath: directory,
+                archiveFilesPath: directory,
+                bookFilesPath: nil,
+                userDataFolderURL: nil,
+                isUsingBundleMode: isUsingBundleMode,
+                bookIndexURL: nil
+            )
+        }
+
+        let customConfig = makeConfig(isUsingBundleMode: false)
+        let bundleConfig = makeConfig(isUsingBundleMode: true)
+
+        let allWritable = StubMutationFileManager(
+            existingPaths: [directory, mainPath, specialPath],
+            writablePaths: [directory, mainPath, specialPath]
+        )
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: allWritable).isEmpty)
+
+        let mainReadOnly = StubMutationFileManager(
+            existingPaths: [directory, mainPath, specialPath],
+            writablePaths: [directory, specialPath]
+        )
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: mainReadOnly) == ["main.sqlite"])
+        #expect(bundleConfig.nonWritableCoreDatabaseFiles(fileManager: mainReadOnly).isEmpty)
+
+        let walReadOnly = StubMutationFileManager(
+            existingPaths: [directory, mainPath, specialPath, walPath],
+            writablePaths: [directory, mainPath, specialPath]
+        )
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: walReadOnly) == ["main.sqlite-wal"])
+
+        let directoryReadOnly = StubMutationFileManager(
+            existingPaths: [directory, mainPath, specialPath],
+            writablePaths: [mainPath, specialPath]
+        )
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: directoryReadOnly) == ["Files/"])
+    }
+
+    @Test("nonWritableCoreDatabaseFiles detects archive files and supporting folders")
+    func nonWritableCoreDatabaseFilesChecksArchiveFilesAndSupportingFolders() {
+        let coreDirectory = "/tmp/maktabah_storage_permission_test/Files"
+        let archiveDirectory = "/tmp/maktabah_storage_permission_test"
+        let mainPath = coreDirectory + "/main.sqlite"
+        let specialPath = coreDirectory + "/special.sqlite"
+        let archivePath = archiveDirectory + "/1.sqlite"
+        let archiveFtsPath = archiveDirectory + "/20_fts.sqlite"
+        let archiveWalPath = archivePath + "-wal"
+
+        let config = StorageConfiguration(
+            databaseFilesPath: coreDirectory,
+            archiveFilesPath: archiveDirectory,
+            bookFilesPath: archiveDirectory + "/Books",
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+
+        let allWritable = StubMutationFileManager(
+            existingPaths: [
+                coreDirectory, archiveDirectory, mainPath, specialPath, archivePath, archiveFtsPath,
+            ],
+            writablePaths: [
+                coreDirectory, archiveDirectory, mainPath, specialPath, archivePath, archiveFtsPath,
+            ]
+        )
+        #expect(config.nonWritableCoreDatabaseFiles(fileManager: allWritable).isEmpty)
+
+        let archiveFtsReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, mainPath, specialPath, archivePath, archiveFtsPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath, archivePath]
+        )
+        #expect(config.nonWritableCoreDatabaseFiles(fileManager: archiveFtsReadOnly) == ["20_fts.sqlite"])
+
+        let archiveWalReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, mainPath, specialPath, archivePath, archiveWalPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath, archivePath]
+        )
+        #expect(config.nonWritableCoreDatabaseFiles(fileManager: archiveWalReadOnly) == ["1.sqlite-wal"])
+    }
+
+    @Test("nonWritableCoreDatabaseFiles detects Books, Updates, and cache folders")
+    func nonWritableCoreDatabaseFilesChecksSupportingFolders() {
+        let coreDirectory = "/tmp/maktabah_storage_permission_test/Files"
+        let archiveDirectory = "/tmp/maktabah_storage_permission_test"
+        let mainPath = coreDirectory + "/main.sqlite"
+        let specialPath = coreDirectory + "/special.sqlite"
+        let booksPath = archiveDirectory + "/Books"
+        let updatesPath = coreDirectory + "/Updates"
+        let cachePath = archiveDirectory + "/integration_cache_v2"
+
+        let config = StorageConfiguration(
+            databaseFilesPath: coreDirectory,
+            archiveFilesPath: archiveDirectory,
+            bookFilesPath: booksPath,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+
+        let booksReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, booksPath, mainPath, specialPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath]
+        )
+        #expect(config.nonWritableCoreDatabaseFiles(fileManager: booksReadOnly) == ["Books/"])
+
+        let supportingFoldersReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, updatesPath, cachePath, mainPath, specialPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath]
+        )
+        #expect(config.nonWritableCoreDatabaseFiles(fileManager: supportingFoldersReadOnly) == [
+            "Updates/",
+            "integration_cache_v2/",
+        ])
+    }
+
+    @Test("nonWritableCoreDatabaseFiles uses explicit bookFilesPath and checks missing folder parent")
+    func nonWritableCoreDatabaseFilesUsesExplicitBookFilesPath() {
+        let coreDirectory = "/tmp/maktabah_storage_permission_test/Files"
+        let archiveDirectory = "/tmp/maktabah_storage_permission_test"
+        let mainPath = coreDirectory + "/main.sqlite"
+        let specialPath = coreDirectory + "/special.sqlite"
+        let explicitBooksPath = "/tmp/maktabah_book_store/CustomBooks"
+        let missingParent = "/tmp/maktabah_missing_parent"
+        let missingBooksPath = missingParent + "/Books"
+
+        let explicitConfig = StorageConfiguration(
+            databaseFilesPath: coreDirectory,
+            archiveFilesPath: archiveDirectory,
+            bookFilesPath: explicitBooksPath,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+
+        let explicitBooksReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, explicitBooksPath, mainPath, specialPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath]
+        )
+        #expect(explicitConfig.nonWritableCoreDatabaseFiles(fileManager: explicitBooksReadOnly) == ["CustomBooks/"])
+
+        let missingBooksConfig = StorageConfiguration(
+            databaseFilesPath: coreDirectory,
+            archiveFilesPath: archiveDirectory,
+            bookFilesPath: missingBooksPath,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let missingBooksParentReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, archiveDirectory, missingParent, mainPath, specialPath],
+            writablePaths: [coreDirectory, archiveDirectory, mainPath, specialPath]
+        )
+        #expect(missingBooksConfig.nonWritableCoreDatabaseFiles(fileManager: missingBooksParentReadOnly) == [
+            "maktabah_missing_parent/",
+        ])
+
+        let provider = StaticConfigurationProvider(current: explicitConfig)
+        #expect(provider.bookFilesPath == explicitBooksPath)
+        #expect(provider.nonWritableCoreDatabaseFiles(fileManager: explicitBooksReadOnly) == ["CustomBooks/"])
+    }
+
+    @Test("nonWritableCoreDatabaseFiles normalizes duplicate directories and handles root or empty paths")
+    func nonWritableCoreDatabaseFilesHandlesPathEdgeCases() {
+        let coreDirectory = "/tmp/maktabah_edge_path_test/Files"
+        let mainPath = coreDirectory + "/main.sqlite"
+
+        let trailingSlashConfig = StorageConfiguration(
+            databaseFilesPath: coreDirectory + "/",
+            archiveFilesPath: coreDirectory,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let directoryReadOnly = StubMutationFileManager(
+            existingPaths: [coreDirectory, mainPath],
+            writablePaths: [mainPath]
+        )
+        #expect(trailingSlashConfig.nonWritableCoreDatabaseFiles(fileManager: directoryReadOnly) == ["Files/"])
+
+        let rootConfig = StorageConfiguration(
+            databaseFilesPath: "/",
+            archiveFilesPath: nil,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let rootReadOnly = StubMutationFileManager(
+            existingPaths: ["/"],
+            writablePaths: []
+        )
+        #expect(rootConfig.nonWritableCoreDatabaseFiles(fileManager: rootReadOnly) == ["/"])
+
+        let emptyPathConfig = StorageConfiguration(
+            databaseFilesPath: "",
+            archiveFilesPath: "",
+            bookFilesPath: "",
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let emptyPathFileManager = StubMutationFileManager(
+            existingPaths: [""],
+            writablePaths: []
+        )
+        #expect(emptyPathConfig.nonWritableCoreDatabaseFiles(fileManager: emptyPathFileManager).isEmpty)
+    }
+
+    @Test("formattedNonWritableLocations truncates long permission lists")
+    func formattedNonWritableLocationsTruncatesLongLists() {
+        #expect(AppConfig.formattedNonWritableLocations(["main.sqlite", "Books/"]) == "main.sqlite, Books/")
+        #expect(
+            AppConfig.formattedNonWritableLocations(
+                ["main.sqlite", "special.sqlite", "1.sqlite", "1_fts.sqlite"],
+                limit: 2
+            ) == "main.sqlite, special.sqlite … (+2)"
+        )
+        #expect(
+            AppConfig.formattedNonWritableLocations(
+                ["main.sqlite", "special.sqlite"],
+                limit: 0
+            ) == "main.sqlite … (+1)"
+        )
+    }
+
+    @Test(
+        "nonWritableCoreDatabaseFiles detects POSIX read-only main/special sqlite",
+        .enabled(if: geteuid() != 0)
+    )
+    func nonWritableCoreDatabaseFilesRespectsPermissions() throws {
+        let fm = FileManager.default
+        let tempDir = fm.temporaryDirectory.appendingPathComponent("core_perm_test_\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempDir) }
+
+        let mainURL = tempDir.appendingPathComponent("main.sqlite")
+        let specialURL = tempDir.appendingPathComponent("special.sqlite")
+        try Data("main".utf8).write(to: mainURL)
+        try Data("special".utf8).write(to: specialURL)
+
+        let customConfig = StorageConfiguration(
+            databaseFilesPath: tempDir.path,
+            archiveFilesPath: tempDir.path,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: false,
+            bookIndexURL: nil
+        )
+        let bundleConfig = StorageConfiguration(
+            databaseFilesPath: tempDir.path,
+            archiveFilesPath: tempDir.path,
+            bookFilesPath: nil,
+            userDataFolderURL: nil,
+            isUsingBundleMode: true,
+            bookIndexURL: nil
+        )
+
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: fm).isEmpty)
+
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: mainURL.path)
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: specialURL.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: mainURL.path)
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: specialURL.path)
+        }
+
+        #expect(customConfig.nonWritableCoreDatabaseFiles(fileManager: fm) == ["main.sqlite", "special.sqlite"])
+        #expect(bundleConfig.nonWritableCoreDatabaseFiles(fileManager: fm).isEmpty)
+    }
+
+    @Test("LibraryViewModel blocks opening update/import sheets and shows alert when core databases are non-writable")
+    @MainActor
+    func libraryViewModelBlocksSheetsWhenCoreDatabasesAreNonWritable() {
+        let blockedVM = LibraryViewModel(nonWritableCoreDatabaseFilesProvider: { ["main.sqlite", "special.sqlite"] })
+        blockedVM.openBookUpdates()
+        #expect(blockedVM.showingUpdateSheet == false)
+        #expect(blockedVM.showWritePermissionAlert == true)
+        #expect(blockedVM.nonWritableCoreDatabaseFiles == ["main.sqlite", "special.sqlite"])
+
+        blockedVM.showWritePermissionAlert = false
+        blockedVM.openBookImport()
+        #expect(blockedVM.showingImportSheet == false)
+        #expect(blockedVM.showWritePermissionAlert == true)
+
+        let allowedVM = LibraryViewModel(nonWritableCoreDatabaseFilesProvider: { [] })
+        allowedVM.openBookUpdates()
+        #expect(allowedVM.showingUpdateSheet == true)
+        #expect(allowedVM.showWritePermissionAlert == false)
+
+        allowedVM.openBookImport()
+        #expect(allowedVM.showingImportSheet == true)
+        #expect(allowedVM.showWritePermissionAlert == false)
+    }
+
+    @Test("LibraryViewModel clears stale non-writable files after permissions are restored on same instance")
+    @MainActor
+    func libraryViewModelClearsStaleNonWritableFilesAfterRecovery() {
+        let files = Mutex<[String]>(["main.sqlite"])
+        let viewModel = LibraryViewModel(nonWritableCoreDatabaseFilesProvider: {
+            files.withLock { $0 }
+        })
+
+        viewModel.openBookUpdates()
+        #expect(viewModel.showingUpdateSheet == false)
+        #expect(viewModel.showWritePermissionAlert == true)
+        #expect(viewModel.nonWritableCoreDatabaseFiles == ["main.sqlite"])
+
+        viewModel.showWritePermissionAlert = false
+        files.withLock { $0 = [] }
+
+        viewModel.openBookUpdates()
+        #expect(viewModel.showingUpdateSheet == true)
+        #expect(viewModel.showWritePermissionAlert == false)
+        #expect(viewModel.nonWritableCoreDatabaseFiles.isEmpty)
     }
 }
