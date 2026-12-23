@@ -642,6 +642,52 @@
         }
       }
     },
+    "databaseWritePermissionMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم منح إذن الكتابة لـ %@. تأكد من أن موقع قاعدة البيانات قابل للكتابة، ثم حاول مرة أخرى قبل تحديث الكتب أو استيرادها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write access to %@ is not granted. Make sure the database location is writable, then try again before updating or importing books."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izin akses tulis untuk %@ belum diberikan. Pastikan lokasi database dapat ditulis, lalu coba lagi sebelum memperbarui atau mengimpor kitab."
+          }
+        }
+      }
+    },
+    "databaseWritePermissionTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذن الكتابة مطلوب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write Permission Required"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izin Akses Tulis Diperlukan"
+          }
+        }
+      }
+    },
     "Delete Download" : {
       "extractionState" : "manual",
       "localizations" : {
