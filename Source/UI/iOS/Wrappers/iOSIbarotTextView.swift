@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// A customized UITextView designed specifically for Arabic text and annotations, mirroring AppKit's IbarotTextView behavior.
 class iOSCustomIbarotTextView: UITextView {
@@ -26,7 +25,7 @@ class iOSCustomIbarotTextView: UITextView {
         isSelectable = true
         textAlignment = .natural
         semanticContentAttribute = .unspecified
-        backgroundColor = .clear
+        backgroundColor = state.backgroundColor.nsColor
 
         // Disable scrolling if we want SwiftUI ScrollView to handle it,
         // or enable it if this textView takes the whole screen.
@@ -278,6 +277,10 @@ class iOSCustomIbarotTextView: UITextView {
 final class IbarotContainerView: UIView {
     weak var scrollView: UIScrollView?
     private weak var registeredHost: UIViewController?
+    private weak var styledHostView: UIView?
+    private var originalHostBackgroundColor: UIColor?
+    private weak var styledTopView: UIView?
+    private var originalTopBackgroundColor: UIColor?
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -291,9 +294,42 @@ final class IbarotContainerView: UIView {
         }
     }
 
+    func syncHostBackgroundColor() {
+        guard window != nil,
+              let color = backgroundColor,
+              let hostingVC = findHostingViewController()
+        else { return }
+
+        if styledHostView !== hostingVC.view {
+            restoreStyledHostBackgroundColor()
+            styledHostView = hostingVC.view
+            originalHostBackgroundColor = hostingVC.view.backgroundColor
+        }
+        if hostingVC.view.backgroundColor != color {
+            hostingVC.view.backgroundColor = color
+        }
+
+        let topView = hostingVC.navigationController?.topViewController
+            .flatMap { topVC in
+                topVC !== hostingVC && isDescendant(of: topVC.view) ? topVC.view : nil
+            }
+
+        if styledTopView !== topView {
+            restoreStyledTopBackgroundColor()
+            styledTopView = topView
+            originalTopBackgroundColor = topView?.backgroundColor
+        }
+        if let topView, topView.backgroundColor != color {
+            topView.backgroundColor = color
+        }
+    }
+
     private func syncContentScrollViewRegistration(active: Bool) {
         if active {
             guard let scrollView, let host = findHostingViewController() else { return }
+            if registeredHost !== host {
+                restoreStyledBackgroundColors()
+            }
             if registeredHost !== host ||
                 host.contentScrollView(for: .top) !== scrollView ||
                 host.contentScrollView(for: .bottom) !== scrollView
@@ -301,15 +337,44 @@ final class IbarotContainerView: UIView {
                 host.setContentScrollView(scrollView, for: [.top, .bottom])
                 registeredHost = host
             }
-        } else if let host = registeredHost {
-            if host.contentScrollView(for: .top) === scrollView {
-                host.setContentScrollView(nil, for: .top)
+            syncHostBackgroundColor()
+        } else {
+            if let host = registeredHost {
+                if host.contentScrollView(for: .top) === scrollView {
+                    host.setContentScrollView(nil, for: .top)
+                }
+                if host.contentScrollView(for: .bottom) === scrollView {
+                    host.setContentScrollView(nil, for: .bottom)
+                }
             }
-            if host.contentScrollView(for: .bottom) === scrollView {
-                host.setContentScrollView(nil, for: .bottom)
-            }
+            restoreStyledBackgroundColors()
             registeredHost = nil
         }
+    }
+
+    private func restoreStyledBackgroundColors() {
+        restoreStyledHostBackgroundColor()
+        restoreStyledTopBackgroundColor()
+    }
+
+    private func restoreStyledHostBackgroundColor() {
+        if let view = styledHostView,
+           view.backgroundColor == backgroundColor
+        {
+            view.backgroundColor = originalHostBackgroundColor
+        }
+        styledHostView = nil
+        originalHostBackgroundColor = nil
+    }
+
+    private func restoreStyledTopBackgroundColor() {
+        if let view = styledTopView,
+           view.backgroundColor == backgroundColor
+        {
+            view.backgroundColor = originalTopBackgroundColor
+        }
+        styledTopView = nil
+        originalTopBackgroundColor = nil
     }
 
     private func findHostingViewController() -> UIViewController? {
@@ -433,10 +498,11 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIView {
         let container = IbarotContainerView()
-        container.clipsToBounds = true
-        container.backgroundColor = UIColor(state.backgroundColor.color)
-
         let textView = iOSCustomIbarotTextView()
+
+        applyBackgroundColor(state.backgroundColor.nsColor,
+                             to: container, textView: textView)
+
         textView.translatesAutoresizingMaskIntoConstraints = false
         textView.delegate = context.coordinator
         textView.alwaysBounceVertical = true
@@ -478,14 +544,12 @@ struct iOSIbarotTextView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        guard let textView = (uiView as? IbarotContainerView)?.scrollView as? iOSCustomIbarotTextView
-                ?? uiView.subviews.first as? iOSCustomIbarotTextView
+        guard let container = uiView as? IbarotContainerView,
+              let textView = container.scrollView as? iOSCustomIbarotTextView
         else { return }
 
-        let targetBg = UIColor(state.backgroundColor.color)
-        if uiView.backgroundColor != targetBg {
-            uiView.backgroundColor = targetBg
-        }
+        applyBackgroundColor(state.backgroundColor.nsColor,
+                             to: container, textView: textView)
 
         context.coordinator.parent = self
         updateTextAlignmentAndSemantics(for: textView)
@@ -677,6 +741,23 @@ struct iOSIbarotTextView: UIViewRepresentable {
             attributedString: attributedString,
             searchRanges: searchRanges
         )
+    }
+
+    private func applyBackgroundColor(
+        _ color: UIColor,
+        to container: IbarotContainerView,
+        textView: iOSCustomIbarotTextView
+    ) {
+        let containerChanged = container.backgroundColor != color
+        if containerChanged {
+            container.backgroundColor = color
+        }
+        if textView.backgroundColor != color {
+            textView.backgroundColor = color
+        }
+        if containerChanged {
+            container.syncHostBackgroundColor()
+        }
     }
 
     private func applyClickableAnnotationLinks(to attributedString: NSMutableAttributedString) {
