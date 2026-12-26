@@ -268,11 +268,11 @@ class iOSNavigationManager {
                 }
                 await Task.yield()
 
-                if !MaktabahApp.isIpad, self?.selectedBook != nil {
-                    // Do not automatically push a new book if there is already an active reader on iPhone
-                } else {
-                    self?.presentReader(book, options: OpenBookOptions(contentId: initialContentId))
-                }
+                self?.presentReader(
+                    book,
+                    options: OpenBookOptions(contentId: initialContentId),
+                    activate: self?.shouldActivateCompletedDownload(for: state) ?? false
+                )
                 self?.activeIntegrationStates.removeAll { $0.id == state.id }
             } catch is CancellationError {
                 await MainActor.run { [weak self] in
@@ -378,20 +378,24 @@ class iOSNavigationManager {
         }
     }
 
-    private func presentReader(_ book: BooksData, options: OpenBookOptions) {
-        switchToMode(.viewer)
-        clearPendingBookIntegration()
+    private func presentReader(_ book: BooksData, options: OpenBookOptions, activate: Bool = true) {
+        if activate {
+            switchToMode(.viewer)
+            clearPendingBookIntegration()
 
-        if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
-            currentTab.viewModel.saveCurrentState()
+            if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
+                currentTab.viewModel.saveCurrentState()
+            }
         }
 
         if let existingTabIndex = openTabs.firstIndex(where: { $0.book.id == book.id }) {
-            activeTabId = openTabs[existingTabIndex].id
-            // Update initialContentId if provided, so the reader can jump to it
             let updatedTab = openTabs[existingTabIndex]
+            if activate {
+                activeTabId = updatedTab.id
+                updatedTab.viewModel.needsScrollRestore = true
+            }
+            // Update initialContentId if provided, so the reader can jump to it
             updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
-            updatedTab.viewModel.needsScrollRestore = true
             if let contentId = options.contentId {
                 let isSameContent = updatedTab.viewModel.currentContentId == contentId
                 updatedTab.viewModel.searchEvent = options.searchEvent
@@ -415,11 +419,21 @@ class iOSNavigationManager {
             viewModel.loadInitialContent(initialContentId: options.contentId)
             let newTab = ReaderTab(id: UUID(), book: book, initialContentId: options.contentId, viewModel: viewModel)
             openTabs.append(newTab)
-            activeTabId = newTab.id
+            if activate {
+                activeTabId = newTab.id
+            }
         }
 
-        selectedContentId = options.contentId
-        selectedBook = book
+        if activate {
+            selectedContentId = options.contentId
+            selectedBook = book
+        }
+    }
+
+    private func shouldActivateCompletedDownload(for state: BundleArchiveDownloadProgressState) -> Bool {
+        guard selectedBook == nil else { return false }
+        guard let index = activeIntegrationStates.firstIndex(where: { $0.id == state.id }) else { return true }
+        return activeIntegrationStates[(index + 1)...].allSatisfy { $0.mode == .confirmation }
     }
 
     private func clearPendingBookIntegration() {

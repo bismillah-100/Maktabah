@@ -6,6 +6,7 @@ struct iOSReaderTabView: View {
     var body: some View {
         Group {
             if bManager.openTabs.count > 0,
+               bManager.activeTabId != nil,
                let activeTab = bManager.openTabs.first(where: { $0.id == bManager.activeTabId }) ?? bManager.openTabs.first
             {
                 iOSReaderView(
