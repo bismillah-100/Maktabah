@@ -251,12 +251,12 @@ struct iOSLibraryView: View {
             Button {
                 viewModel.openBookImport()
             } label: {
-                Label(String(localized: .Library.importBook), systemImage: "plus.viewfinder")
+                Label(.Library.importBook, systemImage: "plus.viewfinder")
             }
         } label: {
-            Image(systemName: "ellipsis")
+            Label(String(localized: .Library.libraryOptions), systemImage: "ellipsis")
+                .labelStyle(.titleAndIcon)
         }
-        .accessibilityLabel(String(localized: .Library.libraryOptions))
         .help(String(localized: .Library.libraryOptions))
     }
 

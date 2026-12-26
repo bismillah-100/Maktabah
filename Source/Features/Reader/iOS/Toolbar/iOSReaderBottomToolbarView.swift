@@ -52,7 +52,7 @@ struct iOSReaderBottomToolbarView: View {
         Button(action: {
             showingAnnotationsList = true
         }) {
-            Image(systemName: "quote.closing")
+            Label("Annotations", systemImage: "quote.closing")
         }
         .accessibilityLabel(String(localized: "Annotations"))
         .help(String(localized: "Annotations"))
@@ -80,9 +80,8 @@ struct iOSReaderBottomToolbarView: View {
         Button(action: {
             showingTOC = true
         }) {
-            Image(systemName: "list.bullet")
+            Label("Table of Contents", systemImage: "list.bullet")
         }
-        .accessibilityLabel(String(localized: "Table of Contents"))
         .help(String(localized: "Table of Contents"))
         .sheet(isPresented: $showingTOC) {
             iOSTOCView(

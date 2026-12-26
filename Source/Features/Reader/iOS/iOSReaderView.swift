@@ -78,34 +78,21 @@ struct iOSReaderView: View {
                 }
             }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button(action: {
-                        DispatchQueue.main.async {
-                            showingOptions = true
-                        }
-                    }) {
-                        Label("View Options", systemImage: "textformat")
-                    }
-                    .accessibilityLabel(String(localized: "Text Options"))
-                    .help(String(localized: "Text Options"))
-
-                    Button(action: {
-                        showingBookInfo = true
-                    }) {
-                        Label(.Library.bookInfo, systemImage: "info.circle")
-                    }
-                    .accessibilityLabel(String(localized: .Library.bookInfo))
-                    .help(String(localized: .Library.bookInfo))
-                } label: {
-                    Image(systemName: "ellipsis")
+            #if compiler(>=6.4)
+            if #available(iOS 27, *) {
+                ToolbarOverflowMenu {
+                    overflowMenuContent
                 }
-                .popover(isPresented: $showingOptions) {
-                    ViewOptionsView()
-                        .frame(width: 300, height: 500)
-                        .presentationCompactAdaptation(.popover)
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        overflowMenuContent
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
                 }
             }
+            #endif
 
             ToolbarItemGroup(placement: .bottomBar) {
                 iOSReaderBottomToolbarView(viewModel: viewModel)
@@ -124,6 +111,11 @@ struct iOSReaderView: View {
         }
         .onDisappear {
             viewModel.saveCurrentState()
+        }
+        .sheet(isPresented: $showingOptions) {
+            ViewOptionsView()
+                .presentationDetents([.height(500)])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingSearch) {
             if let book = viewModel.currentBook {
@@ -167,6 +159,27 @@ struct iOSReaderView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+    }
+
+    @ViewBuilder
+    private var overflowMenuContent: some View {
+        Button(action: {
+            DispatchQueue.main.async {
+                showingOptions = true
+            }
+        }) {
+            Label("View Options", systemImage: "textformat")
+        }
+        .accessibilityLabel(String(localized: "Text Options"))
+        .help(String(localized: "Text Options"))
+
+        Button(action: {
+            showingBookInfo = true
+        }) {
+            Label(.Library.bookInfo, systemImage: "info.circle")
+        }
+        .accessibilityLabel(String(localized: .Library.bookInfo))
+        .help(String(localized: .Library.bookInfo))
     }
 }
 
