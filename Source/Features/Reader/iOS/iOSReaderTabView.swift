@@ -2,16 +2,6 @@ import SwiftUI
 
 struct iOSReaderTabView: View {
     @Environment(iOSNavigationManager.self) var bManager
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    var textViewState = TextViewState.shared
-
-    var isDarkMode: Bool {
-        textViewState.isDarkMode
-    }
-
-    var isRegularLayout: Bool {
-        horizontalSizeClass == .regular
-    }
 
     var body: some View {
         Group {
@@ -21,7 +11,8 @@ struct iOSReaderTabView: View {
                 iOSReaderView(
                     book: activeTab.book,
                     viewModel: activeTab.viewModel,
-                    initialContentId: activeTab.viewModel.currentContentId
+                    initialContentId: activeTab.viewModel.currentContentId,
+                    isReaderTabView: true
                 )
                 .id(activeTab.id)
             } else {
@@ -34,19 +25,6 @@ struct iOSReaderTabView: View {
                             .font(.title3)
                             .foregroundColor(.secondary)
                     }
-                }
-            }
-        }
-        .toolbar {
-            if isRegularLayout, bManager.openTabs.count > 1 {
-                ToolbarItem(placement: .principal) {
-                    ReaderTabsView()
-                }
-            } else if let activeTab = bManager.openTabs.first(where: { $0.id == bManager.activeTabId }) ?? bManager.openTabs.first {
-                ToolbarItem(placement: .principal) {
-                    Text(activeTab.book.book)
-                        .font(ReaderViewModel.kfgqpc)
-                        .foregroundStyle(isDarkMode ? .white : .black)
                 }
             }
         }

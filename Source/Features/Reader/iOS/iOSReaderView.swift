@@ -3,14 +3,10 @@ import SwiftUI
 struct iOSReaderView: View {
     let book: BooksData
     let initialContentId: Int?
+    let isReaderTabView: Bool
     var viewModel: ReaderViewModel
     var textViewState = TextViewState.shared
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(iOSNavigationManager.self) var bManager
-
-    var isRegularLayout: Bool {
-        horizontalSizeClass == .regular
-    }
 
     @State private var showingBookInfo = false
     @State private var showingOptions = false
@@ -20,10 +16,12 @@ struct iOSReaderView: View {
 
     init(book: BooksData,
          viewModel: ReaderViewModel? = nil,
-         initialContentId: Int? = nil)
+         initialContentId: Int? = nil,
+         isReaderTabView: Bool = false)
     {
         self.book = book
         self.initialContentId = initialContentId
+        self.isReaderTabView = isReaderTabView
         self.viewModel = viewModel ?? ReaderViewModel(book: book)
     }
 
@@ -45,10 +43,23 @@ struct iOSReaderView: View {
         )
         .equatable()
         .preferredColorScheme(isDarkMode ? .dark : .light)
-        .navigationTitle(book.book)
+        .navigationTitle(isReaderTabView ? "" : book.book)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
+            if isReaderTabView {
+                ToolbarItem(placement: .principal) {
+                    if bManager.openTabs.count > 1 {
+                        ReaderTabsView()
+                    } else {
+                        Text(book.book)
+                            .font(ReaderViewModel.kfgqpc)
+                            .foregroundStyle(isDarkMode ? .white : .black)
+                            .lineLimit(1)
+                    }
+                }
+            }
+
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: {
                     showingSearch = true
@@ -59,7 +70,7 @@ struct iOSReaderView: View {
                 .help(String(localized: "Search"))
             }
 
-            if !isRegularLayout {
+            if !isReaderTabView {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         bManager.showingTabsList.toggle()
