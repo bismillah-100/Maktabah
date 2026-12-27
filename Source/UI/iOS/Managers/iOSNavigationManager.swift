@@ -381,7 +381,6 @@ class iOSNavigationManager {
     private func presentReader(_ book: BooksData, options: OpenBookOptions, activate: Bool = true) {
         if activate {
             switchToMode(.viewer)
-            clearPendingBookIntegration()
 
             if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
                 currentTab.viewModel.saveCurrentState()
@@ -434,9 +433,5 @@ class iOSNavigationManager {
         guard selectedBook == nil else { return false }
         guard let index = activeIntegrationStates.firstIndex(where: { $0.id == state.id }) else { return true }
         return activeIntegrationStates[(index + 1)...].allSatisfy { $0.mode == .confirmation }
-    }
-
-    private func clearPendingBookIntegration() {
-        activeIntegrationStates.removeAll { $0.mode == .confirmation }
     }
 }
