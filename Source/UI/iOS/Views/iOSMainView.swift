@@ -73,6 +73,9 @@ struct iOSMainView: View {
             }
         }
         .environment(navigationManager)
+        .onChange(of: horizontalSizeClass, initial: true) { _, newValue in
+            navigationManager.isSplitViewActive = newValue == .regular
+        }
         .onOpenURL { url in
             handleOpenURL(url, bManager: bManager)
         }

@@ -24,6 +24,7 @@ class iOSNavigationManager {
     }
 
     var currentMode: AppMode = .viewer
+    var isSplitViewActive: Bool = false
     var selectedBook: BooksData?
     var selectedBookForInfo: BooksData?
     var selectedContentId: Int?
@@ -50,6 +51,7 @@ class iOSNavigationManager {
     private var lifecycleSubscription: LifecycleSubscription?
     private var nextSingleDownloadOrder = 0
     private var singleDownloadOrders: [UUID: Int] = [:]
+    private var pendingAutoOpenDownloadIds: Set<UUID> = []
     private var singleIntegrationTasks: [UUID: Task<Void, Never>] = [:]
     private var backgroundDownloadCandidates: [BackgroundDownloadCandidate] = []
 
@@ -192,8 +194,6 @@ class iOSNavigationManager {
                     selectedBook = nil
                     selectedContentId = nil
                 }
-            } else if selectedBook?.id == tab.book.id {
-                selectedBook = nil
             }
 
             if openTabs.isEmpty {
@@ -222,10 +222,12 @@ class iOSNavigationManager {
         closeAllTabs(persistActiveState: persistActiveState)
         activeIntegrationStates.removeAll()
         singleDownloadOrders.removeAll()
+        pendingAutoOpenDownloadIds.removeAll()
     }
 
     func selectTab(id: UUID) {
         guard activeTabId != id else { return }
+        pendingAutoOpenDownloadIds.removeAll()
         if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
             currentTab.viewModel.saveCurrentState()
         }
@@ -246,6 +248,7 @@ class iOSNavigationManager {
         case .bulk:
             handleBulkIntegration(state: state)
         case let .single(book, initialContentId):
+            pendingAutoOpenDownloadIds.insert(state.id)
             handleSingleIntegration(state: state, book: book, initialContentId: initialContentId)
         }
     }
@@ -342,6 +345,7 @@ class iOSNavigationManager {
             libraryViewModel.exitSelectionMode()
         }
         activeIntegrationStates.removeAll { $0.id == state.id }
+        pendingAutoOpenDownloadIds.remove(state.id)
         singleDownloadOrders.removeValue(forKey: state.id)
         activateLatestBackgroundDownloadIfNeeded()
     }
@@ -433,6 +437,7 @@ class iOSNavigationManager {
         if activate {
             switchToMode(.viewer)
             backgroundDownloadCandidates.removeAll()
+            pendingAutoOpenDownloadIds.removeAll()
 
             if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
                 currentTab.viewModel.saveCurrentState()
@@ -481,7 +486,10 @@ class iOSNavigationManager {
     }
 
     private func shouldActivateCompletedDownload(for state: BundleArchiveDownloadProgressState) -> Bool {
-        guard selectedBook == nil,
+        let hasAutoOpenIntent = isSplitViewActive
+            ? pendingAutoOpenDownloadIds.contains(state.id)
+            : selectedBook == nil
+        guard hasAutoOpenIntent,
               let index = activeIntegrationStates.firstIndex(where: { $0.id == state.id })
         else { return false }
         return !activeIntegrationStates[(index + 1)...].contains { candidate in
@@ -503,6 +511,7 @@ class iOSNavigationManager {
 
     private func removeSingleIntegrationState(_ stateId: UUID) {
         activeIntegrationStates.removeAll { $0.id == stateId }
+        pendingAutoOpenDownloadIds.remove(stateId)
         singleDownloadOrders.removeValue(forKey: stateId)
     }
 
