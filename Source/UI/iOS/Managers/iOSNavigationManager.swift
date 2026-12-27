@@ -50,6 +50,7 @@ class iOSNavigationManager {
     private var lifecycleSubscription: LifecycleSubscription?
     private var nextSingleDownloadOrder = 0
     private var singleDownloadOrders: [UUID: Int] = [:]
+    private var singleIntegrationTasks: [UUID: Task<Void, Never>] = [:]
     private var backgroundDownloadCandidates: [BackgroundDownloadCandidate] = []
 
     init() {
@@ -201,7 +202,7 @@ class iOSNavigationManager {
         }
     }
 
-    func clearAllTabs(persistActiveState: Bool = true) {
+    func closeAllTabs(persistActiveState: Bool = true) {
         if persistActiveState {
             for tab in openTabs where activeTabId == tab.id {
                 tab.viewModel.saveCurrentState()
@@ -212,8 +213,15 @@ class iOSNavigationManager {
         selectedBook = nil
         selectedBookForInfo = nil
         selectedContentId = nil
-        activeIntegrationStates.removeAll()
+        backgroundDownloadCandidates.removeAll()
         showingTabsList = false
+    }
+
+    func clearAllTabs(persistActiveState: Bool = true) {
+        cancelActiveDownloads()
+        closeAllTabs(persistActiveState: persistActiveState)
+        activeIntegrationStates.removeAll()
+        singleDownloadOrders.removeAll()
     }
 
     func selectTab(id: UUID) {
@@ -267,7 +275,8 @@ class iOSNavigationManager {
         state.detail = ""
         state.progress = 0
 
-        Task { [weak self] in
+        let task = Task { [weak self] in
+            defer { self?.singleIntegrationTasks.removeValue(forKey: state.id) }
             do {
                 try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
@@ -325,6 +334,7 @@ class iOSNavigationManager {
                 }
             }
         }
+        singleIntegrationTasks[state.id] = task
     }
 
     func cancelPendingBookIntegration(state: BundleArchiveDownloadProgressState) {
@@ -519,5 +529,17 @@ class iOSNavigationManager {
             options: OpenBookOptions(contentId: candidate.contentId),
             activate: true
         )
+    }
+
+    private func cancelActiveDownloads() {
+        for task in singleIntegrationTasks.values {
+            task.cancel()
+        }
+        singleIntegrationTasks.removeAll()
+        if libraryViewModel.isBulkDownloading || libraryViewModel.bulkDownloadTask != nil {
+            libraryViewModel.cancelBulkDownload()
+        } else {
+            Task { await BookDownloadManager.shared.cancelAllDownloads() }
+        }
     }
 }
