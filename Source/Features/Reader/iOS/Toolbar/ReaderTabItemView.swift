@@ -36,6 +36,7 @@ struct ReaderTabsView: View {
                 .padding(.horizontal, 4)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, isCompactHeight ? 2 : 4)
             .background(Color(.systemBackground).opacity(0.4))
             .clipShape(RoundedRectangle(cornerRadius: 30))
