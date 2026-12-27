@@ -537,14 +537,12 @@ extension BookIntegrateModalCenter {
             book,
             callbacks: .init(
                 onDownloadProgress: { [weak self] written, total in
-                    let writtenStr = written.formattedByteCount
-                    let totalStr = total > 0 ? total.formattedByteCount : ""
-                    let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
+                    let metrics = DownloadProgressMetrics(written: written, total: total)
                     Task { @MainActor [weak self] in
                         guard let state = self?.progressState, state.mode == .downloading else { return }
-                        state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
+                        state.detail = metrics.detail
                         withAnimation(.linear(duration: 0.15)) {
-                            state.progress = progress
+                            state.progress = metrics.progress
                         }
                     }
                 },
