@@ -24,6 +24,7 @@ class iOSNavigationManager {
     }
 
     var currentMode: AppMode = .viewer
+    var isSplitViewActive: Bool = false
     var selectedBook: BooksData?
     var selectedBookForInfo: BooksData?
     var selectedContentId: Int?
@@ -41,7 +42,18 @@ class iOSNavigationManager {
     var activeTabId: UUID?
     var showingTabsList: Bool = false
 
+    private struct BackgroundDownloadCandidate {
+        let order: Int
+        let book: BooksData
+        let contentId: Int?
+    }
+
     private var lifecycleSubscription: LifecycleSubscription?
+    private var nextSingleDownloadOrder = 0
+    private var singleDownloadOrders: [UUID: Int] = [:]
+    private var pendingAutoOpenDownloadIds: Set<UUID> = []
+    private var singleIntegrationTasks: [UUID: Task<Void, Never>] = [:]
+    private var backgroundDownloadCandidates: [BackgroundDownloadCandidate] = []
 
     init() {
         setupObservers()
@@ -55,22 +67,23 @@ class iOSNavigationManager {
 
     private func handleDeletedBooks(_ bookIds: Set<Int>, removedFromCatalog: Set<Int>) {
         let ldm = LibraryCatalogStore.shared
+        let isBookGone: (BooksData) -> Bool = { book in
+            removedFromCatalog.contains(book.id)
+                || (AppConfig.isUsingBundleMode && !IntegrationCache.shared.isBookIntegrated(book))
+                || ldm.booksById[book.id] == nil
+        }
+
         let tabsToClose = openTabs.filter { tab in
-            guard bookIds.contains(tab.book.id) else { return false }
-            return removedFromCatalog.contains(tab.book.id)
-                || (AppConfig.isUsingBundleMode && !IntegrationCache.shared.isBookIntegrated(tab.book))
-                || ldm.booksById[tab.book.id] == nil
+            bookIds.contains(tab.book.id) && isBookGone(tab.book)
         }
         for tab in tabsToClose {
             closeTab(id: tab.id)
         }
-        if let infoBook = selectedBookForInfo, bookIds.contains(infoBook.id) {
-            let infoBookGone = removedFromCatalog.contains(infoBook.id)
-                || (AppConfig.isUsingBundleMode && !IntegrationCache.shared.isBookIntegrated(infoBook))
-                || ldm.booksById[infoBook.id] == nil
-            if infoBookGone {
-                selectedBookForInfo = nil
-            }
+        backgroundDownloadCandidates.removeAll { candidate in
+            bookIds.contains(candidate.book.id) && isBookGone(candidate.book)
+        }
+        if let infoBook = selectedBookForInfo, bookIds.contains(infoBook.id), isBookGone(infoBook) {
+            selectedBookForInfo = nil
         }
     }
 
@@ -98,6 +111,7 @@ class iOSNavigationManager {
                     }
                 }
             }
+            updateBackgroundDownloadCandidates(matching: bookIds) { ldm.booksById[$0] }
 
         case let .idChanged(oldId, newId, _, _):
             handleBookIdMigrated(oldId: oldId, newId: newId)
@@ -121,11 +135,30 @@ class iOSNavigationManager {
             )
         }
 
+        updateBackgroundDownloadCandidates(matching: [oldId]) { _ in newBookData }
+
         if selectedBook?.id == oldId {
             selectedBook = newBookData
         }
         if selectedBookForInfo?.id == oldId {
             selectedBookForInfo = newBookData
+        }
+    }
+
+    private func updateBackgroundDownloadCandidates(
+        matching bookIds: Set<Int>,
+        using resolver: (Int) -> BooksData?
+    ) {
+        for i in backgroundDownloadCandidates.indices {
+            let oldCandidate = backgroundDownloadCandidates[i]
+            guard bookIds.contains(oldCandidate.book.id),
+                  let freshBook = resolver(oldCandidate.book.id)
+            else { continue }
+            backgroundDownloadCandidates[i] = BackgroundDownloadCandidate(
+                order: oldCandidate.order,
+                book: freshBook,
+                contentId: oldCandidate.contentId
+            )
         }
     }
 
@@ -161,8 +194,6 @@ class iOSNavigationManager {
                     selectedBook = nil
                     selectedContentId = nil
                 }
-            } else if selectedBook?.id == tab.book.id {
-                selectedBook = nil
             }
 
             if openTabs.isEmpty {
@@ -171,7 +202,7 @@ class iOSNavigationManager {
         }
     }
 
-    func clearAllTabs(persistActiveState: Bool = true) {
+    func closeAllTabs(persistActiveState: Bool = true) {
         if persistActiveState {
             for tab in openTabs where activeTabId == tab.id {
                 tab.viewModel.saveCurrentState()
@@ -182,12 +213,21 @@ class iOSNavigationManager {
         selectedBook = nil
         selectedBookForInfo = nil
         selectedContentId = nil
-        activeIntegrationStates.removeAll()
+        backgroundDownloadCandidates.removeAll()
         showingTabsList = false
+    }
+
+    func clearAllTabs(persistActiveState: Bool = true) {
+        cancelActiveDownloads()
+        closeAllTabs(persistActiveState: persistActiveState)
+        activeIntegrationStates.removeAll()
+        singleDownloadOrders.removeAll()
+        pendingAutoOpenDownloadIds.removeAll()
     }
 
     func selectTab(id: UUID) {
         guard activeTabId != id else { return }
+        pendingAutoOpenDownloadIds.removeAll()
         if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
             currentTab.viewModel.saveCurrentState()
         }
@@ -208,6 +248,7 @@ class iOSNavigationManager {
         case .bulk:
             handleBulkIntegration(state: state)
         case let .single(book, initialContentId):
+            pendingAutoOpenDownloadIds.insert(state.id)
             handleSingleIntegration(state: state, book: book, initialContentId: initialContentId)
         }
     }
@@ -237,7 +278,8 @@ class iOSNavigationManager {
         state.detail = ""
         state.progress = 0
 
-        Task { [weak self] in
+        let task = Task { [weak self] in
+            defer { self?.singleIntegrationTasks.removeValue(forKey: state.id) }
             do {
                 try await BookMutationEngine.shared.ensureBookIntegrated(
                     book,
@@ -268,26 +310,34 @@ class iOSNavigationManager {
                 }
                 await Task.yield()
 
-                if !MaktabahApp.isIpad, self?.selectedBook != nil {
-                    // Do not automatically push a new book if there is already an active reader on iPhone
-                } else {
-                    self?.presentReader(book, options: OpenBookOptions(contentId: initialContentId))
+                guard let self, activeIntegrationStates.contains(where: { $0.id == state.id }) else { return }
+
+                let activate = shouldActivateCompletedDownload(for: state)
+                if !activate, selectedBook == nil {
+                    recordBackgroundDownload(for: state, book: book, contentId: initialContentId)
                 }
-                self?.activeIntegrationStates.removeAll { $0.id == state.id }
+                presentReader(
+                    book,
+                    options: OpenBookOptions(contentId: initialContentId),
+                    activate: activate
+                )
+                removeSingleIntegrationState(state.id)
             } catch is CancellationError {
                 await MainActor.run { [weak self] in
-                    self?.activeIntegrationStates.removeAll { $0.id == state.id }
+                    self?.failSingleIntegration(stateId: state.id)
                 }
             } catch {
                 await MainActor.run { [weak self] in
-                    self?.activeIntegrationStates.removeAll { $0.id == state.id }
-                    self?.alertMessage = AlertMessage(
+                    guard let self, activeIntegrationStates.contains(where: { $0.id == state.id }) else { return }
+                    failSingleIntegration(stateId: state.id)
+                    alertMessage = AlertMessage(
                         title: String(localized: .Library.downloadFailed),
                         message: error.localizedDescription
                     )
                 }
             }
         }
+        singleIntegrationTasks[state.id] = task
     }
 
     func cancelPendingBookIntegration(state: BundleArchiveDownloadProgressState) {
@@ -295,6 +345,9 @@ class iOSNavigationManager {
             libraryViewModel.exitSelectionMode()
         }
         activeIntegrationStates.removeAll { $0.id == state.id }
+        pendingAutoOpenDownloadIds.remove(state.id)
+        singleDownloadOrders.removeValue(forKey: state.id)
+        activateLatestBackgroundDownloadIfNeeded()
     }
 
     private func openBookAsync(_ book: BooksData, options: OpenBookOptions) async {
@@ -328,6 +381,8 @@ class iOSNavigationManager {
 
         let state = BundleArchiveDownloadProgressState.makeConfirmation(for: book)
         state.pendingData = .single(book: book, contentId: initialContentId)
+        nextSingleDownloadOrder += 1
+        singleDownloadOrders[state.id] = nextSingleDownloadOrder
         activeIntegrationStates.append(state)
     }
 
@@ -378,20 +433,24 @@ class iOSNavigationManager {
         }
     }
 
-    private func presentReader(_ book: BooksData, options: OpenBookOptions) {
-        switchToMode(.viewer)
-        clearPendingBookIntegration()
+    private func presentReader(_ book: BooksData, options: OpenBookOptions, activate: Bool = true) {
+        if activate {
+            switchToMode(.viewer)
+            backgroundDownloadCandidates.removeAll()
+            pendingAutoOpenDownloadIds.removeAll()
 
-        if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
-            currentTab.viewModel.saveCurrentState()
+            if let activeId = activeTabId, let currentTab = openTabs.first(where: { $0.id == activeId }) {
+                currentTab.viewModel.saveCurrentState()
+            }
         }
 
         if let existingTabIndex = openTabs.firstIndex(where: { $0.book.id == book.id }) {
-            activeTabId = openTabs[existingTabIndex].id
-            // Update initialContentId if provided, so the reader can jump to it
+            guard activate else { return }
             let updatedTab = openTabs[existingTabIndex]
-            updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
+            activeTabId = updatedTab.id
             updatedTab.viewModel.needsScrollRestore = true
+            // Update initialContentId if provided, so the reader can jump to it
+            updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
             if let contentId = options.contentId {
                 let isSameContent = updatedTab.viewModel.currentContentId == contentId
                 updatedTab.viewModel.searchEvent = options.searchEvent
@@ -415,14 +474,81 @@ class iOSNavigationManager {
             viewModel.loadInitialContent(initialContentId: options.contentId)
             let newTab = ReaderTab(id: UUID(), book: book, initialContentId: options.contentId, viewModel: viewModel)
             openTabs.append(newTab)
-            activeTabId = newTab.id
+            if activate {
+                activeTabId = newTab.id
+            }
         }
 
-        selectedContentId = options.contentId
-        selectedBook = book
+        if activate {
+            selectedContentId = options.contentId
+            selectedBook = book
+        }
     }
 
-    private func clearPendingBookIntegration() {
-        activeIntegrationStates.removeAll { $0.mode == .confirmation }
+    private func shouldActivateCompletedDownload(for state: BundleArchiveDownloadProgressState) -> Bool {
+        let hasAutoOpenIntent = isSplitViewActive
+            ? pendingAutoOpenDownloadIds.contains(state.id)
+            : selectedBook == nil
+        guard hasAutoOpenIntent,
+              let index = activeIntegrationStates.firstIndex(where: { $0.id == state.id })
+        else { return false }
+        return !activeIntegrationStates[(index + 1)...].contains { candidate in
+            guard case .single = candidate.pendingData else { return false }
+            return candidate.mode != .confirmation
+        }
+    }
+
+    private func recordBackgroundDownload(
+        for state: BundleArchiveDownloadProgressState,
+        book: BooksData,
+        contentId: Int?
+    ) {
+        guard let order = singleDownloadOrders[state.id] else { return }
+        backgroundDownloadCandidates.append(
+            BackgroundDownloadCandidate(order: order, book: book, contentId: contentId)
+        )
+    }
+
+    private func removeSingleIntegrationState(_ stateId: UUID) {
+        activeIntegrationStates.removeAll { $0.id == stateId }
+        pendingAutoOpenDownloadIds.remove(stateId)
+        singleDownloadOrders.removeValue(forKey: stateId)
+    }
+
+    private func failSingleIntegration(stateId: UUID) {
+        guard activeIntegrationStates.contains(where: { $0.id == stateId }) else { return }
+        removeSingleIntegrationState(stateId)
+        activateLatestBackgroundDownloadIfNeeded()
+    }
+
+    private func activateLatestBackgroundDownloadIfNeeded() {
+        guard selectedBook == nil else {
+            backgroundDownloadCandidates.removeAll()
+            return
+        }
+        let hasPendingSingleDownload = activeIntegrationStates.contains { state in
+            guard case .single = state.pendingData else { return false }
+            return state.mode != .confirmation
+        }
+        guard !hasPendingSingleDownload,
+              let candidate = backgroundDownloadCandidates.max(by: { $0.order < $1.order })
+        else { return }
+        presentReader(
+            candidate.book,
+            options: OpenBookOptions(contentId: candidate.contentId),
+            activate: true
+        )
+    }
+
+    private func cancelActiveDownloads() {
+        for task in singleIntegrationTasks.values {
+            task.cancel()
+        }
+        singleIntegrationTasks.removeAll()
+        if libraryViewModel.isBulkDownloading || libraryViewModel.bulkDownloadTask != nil {
+            libraryViewModel.cancelBulkDownload()
+        } else {
+            Task { await BookDownloadManager.shared.cancelAllDownloads() }
+        }
     }
 }
