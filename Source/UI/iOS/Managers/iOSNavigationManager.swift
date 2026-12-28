@@ -39,6 +39,8 @@ class iOSNavigationManager {
 
     var openTabs: [ReaderTab] = []
     var activeTabId: UUID?
+    var tabStripScrollPositionId: UUID?
+    var tabStripScrollAnchor: UnitPoint = .center
     var showingTabsList: Bool = false
 
     private struct BackgroundDownloadCandidate {
