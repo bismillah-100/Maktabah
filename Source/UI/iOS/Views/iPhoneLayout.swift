@@ -53,12 +53,23 @@ struct iPhoneLayout: View {
 
     // MARK: - Tab Contents
 
+    private func readerBinding(for tab: iOSTab) -> Binding<BooksData?> {
+        Binding(
+            get: { selectedTab == tab ? bManager.selectedBook : nil },
+            set: { newValue in
+                if selectedTab == tab {
+                    bManager.selectedBook = newValue
+                }
+            }
+        )
+    }
+
     private var viewerTabContent: some View {
         NavigationStack {
             iOSLibraryView()
                 .navigationTitle(iOSTab.viewer.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .viewer),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -75,7 +86,7 @@ struct iPhoneLayout: View {
             SearchModeView()
                 .navigationTitle(iOSTab.search.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .search),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -92,7 +103,7 @@ struct iPhoneLayout: View {
             AuthorModeView()
                 .navigationTitle(iOSTab.author.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .author),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -109,7 +120,7 @@ struct iPhoneLayout: View {
             AnnotationListView()
                 .navigationTitle(iOSTab.annotations.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .annotations),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -121,7 +132,7 @@ struct iPhoneLayout: View {
             iOSHistoryView()
                 .navigationTitle(iOSTab.history.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .history),
                     manager: bManager
                 )
                 .toolbar {
