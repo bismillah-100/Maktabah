@@ -98,12 +98,29 @@ Tanggung jawab utama `iOSMainView`:
 - **Sentralisasi Lembaran Modal (*Modal Sheet Centralization*)**:
   Memusatkan presentasi modal pada tingkat kontainer tertinggi guna mencegah konflik hierarki tampilan deklaratif SwiftUI:
   * `.sheet(item: $bManager.selectedBookForInfo)`: Menyajikan `iOSBookInfoView` saat pengguna memicu aksi "Informasi Kitab" dari berbagai layar (katalog perpustakaan, lembar filter pencarian, maupun kartu riwayat/favorit).
-  * `.sheet(isPresented: $bManager.showingTabsList)`: Menyajikan `iOSReaderTabsPopoverView` untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari *local state* `iOSReaderView` ke `iOSNavigationManager` terpusat.
+  * `.sheet(isPresented: $bManager.showingTabsList)`: Menyajikan `iOSReaderTabsPopoverView` untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari *local state* `iOSReaderView` ke `iOSNavigationManager` terpusat. Deretan tab `ReaderTabsView` juga membuka daftar tab yang sama melalui tombol chevron.
 - **Deep Linking**: Menangani `.onOpenURL` untuk membuka anotasi tertentu atau riwayat bacaan berdasarkan URL WidgetKit.
 - **Siklus Hidup (*Lifecycle*)**: Memantau perubahan `scenePhase`. Saat bernilai `.active`, sistem memicu sinkronisasi `CloudKitSyncManager` dan mencatat aktivasi aplikasi pada `DonationManager`.
 
 !!! note "Lifecycle"
     `iOSMainView` bereaksi pada fase *scene* `.active` untuk menyerap perubahan sinkronisasi CloudKit dan memperbarui status donasi secara otomatis.
+
+### iOSNavigationManager (Class)
+
+`iOSNavigationManager` adalah `@MainActor @Observable class` yang memegang state navigasi, tab pembaca, dan orkestrasi unduhan iOS. `iOSMainView` menyinkronkan `isSplitViewActive` dari `horizontalSizeClass == .regular` melalui `.onChange(of: horizontalSizeClass, initial: true)`.
+
+- **Model Tab Pembaca (`ReaderTab`)**: Setiap tab menyimpan `id: UUID`, `book`, `initialContentId`, dan `viewModel: ReaderViewModel`. `openTabs` dan `activeTabId` menjadi sumber kebenaran tab aktif; `presentReader(_:options:activate:)` memakai ulang tab dengan `book.id` yang sama atau membuat tab baru.
+- **Navigasi & Penutupan Tab**:
+  - `openBook(_:options:)` menjalankan `openBookAsync`; bila mode bundel belum terintegrasi, sistem menampilkan konfirmasi unduhan.
+  - `selectTab(id:)` menyimpan state tab aktif sebelumnya, membersihkan `pendingAutoOpenDownloadIds`, lalu menandai tab tujuan untuk restorasi gulir.
+  - `closeTab(id:)` menyimpan state tab aktif bila tab tersebut ditutup, memilih tab terakhir yang tersisa atau mengosongkan `selectedBook` dan `selectedContentId`; menutup tab non-aktif tidak menghapus `selectedBook`.
+  - `closeAllTabs()` menutup semua tab dan menghapus kandidat unduhan latar belakang, tetapi mempertahankan `activeIntegrationStates` (progres unduhan). Sebaliknya, `clearAllTabs()` membatalkan *task* integrasi tunggal dan unduhan massal aktif lalu mereset state unduhan; metode ini dipanggil pada event `.libraryFolderChanged` dan `.bundledDataCleaned`.
+- **Orkestrasi Unduhan Tunggal**:
+  - `confirmPendingBookIntegration(state:)` memasukkan `state.id` ke `pendingAutoOpenDownloadIds` dan menjalankan `handleSingleIntegration`, dengan *task* disimpan di `singleIntegrationTasks[state.id]`.
+  - *Callback* `onDownloadProgress`, `onIntegrating`, dan `onProgress` dipisahkan di `makeSingleBookCallbacks(for:manager:)`; progres byte dihitung melalui `DownloadProgressMetrics`.
+  - Konfirmasi unduhan yang belum dikonfirmasi tidak dihapus saat pengguna membuka kitab lain. `shouldActivateCompletedDownload(for:)` membedakan intent pengguna: pada Split View (`isSplitViewActive`) unduhan hanya membuka tab aktif jika id state tercatat di `pendingAutoOpenDownloadIds`; pada iPhone kompak kitab tetap membuka tab aktif selama `selectedBook == nil`.
+  - Penyelesaian unduhan latar belakang dicatat di `backgroundDownloadCandidates` bersama urutannya. Jika tidak ada pembaca aktif, hanya unduhan tunggal terakhir yang dipilih yang diaktifkan; penyelesaian sebelumnya tetap menjadi tab latar belakang non-aktif. Bila unduhan tunggal terakhir gagal atau dibatalkan, kandidat latar belakang terbaru diaktifkan.
+- **Sinkronisasi Lifecycle Katalog**: Event `.updated`, `.integrated`, `.idChanged`, dan `.deleted` memperbarui `ReaderTab`, `selectedBook`, `selectedBookForInfo`, serta `backgroundDownloadCandidates` agar tetap menunjuk metadata kitab terbaru.
 
 ### iOSTab (Enum)
 

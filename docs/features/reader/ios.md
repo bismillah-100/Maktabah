@@ -15,12 +15,11 @@ Arsitektur antarmuka pembaca iOS mengombinasikan orkestrasi modal deklaratif Swi
 ```mermaid
 flowchart TD
     TAB["iOSReaderTabView (Tabs Host Container)"]
-    TOP_BAR["Top Navigation Bar<br/>(ReaderTabsView / Title)"]
+    TOP_BAR["Principal Toolbar<br/>(ReaderTabsView / Judul Kitab)"]
     IRV["iOSReaderView (Active Page Reader)"]
     
-    TAB --> TOP_BAR
     TAB --> IRV
-    
+    IRV --> TOP_BAR
     IRV --> BOT_TB["iOSReaderBottomToolbarView"]
     IRV --> ITVR["iOSIbarotTextView (UIViewRepresentable)"]
     IRV <-->|"State Binding"| RVM["ReaderViewModel (@Observable)"]
@@ -52,7 +51,7 @@ mindmap
       AnnotationListView["showingAnnotationsList (Daftar Anotasi Kitab)"]
       AnnotationEditorSheet["showingAnnotationActionSheet (Editor Catatan)"]
     Preferensi & Informasi
-      AppearanceSheet["showingOptions (ViewOptionsView)"]
+      AppearanceSheet["showingOptions (ViewOptionsView sheet)"]
       BookInfoSheet["showingBookInfo (Informasi Bibliografi Kitab)"]
 ```
 
@@ -104,7 +103,7 @@ flowchart TD
 | Variabel State | Komponen Sheet | Fungsi Utama |
 | :--- | :--- | :--- |
 | `showingTOC` | `iOSTOCView` | Menampilkan struktur hierarki bab (*outline*) kitab. |
-| `showingOptions` | `ViewOptionsView` | Mengonfigurasi ukuran font Arab, famili font, visibilitas harakat, dan tema latar belakang (`BackgroundColor`: Sepia, Dark Sepia, Gray, Black, White). |
+| `showingOptions` | `ViewOptionsView` | Mengonfigurasi ukuran font Arab, famili font, visibilitas harakat, dan tema latar belakang (`BackgroundColor`: Sepia, Dark Sepia, Gray, Black, White). Disajikan sebagai *sheet* berdetent tinggi 500pt (`presentationDetents([.height(500)])`) dengan indikator geser. |
 | `showingSearch` | `iOSBookSearchView` | Pencarian teks cepat khusus di dalam halaman-halaman kitab aktif. |
 | `showingAnnotationsList` | `iOSBookAnnotationsView` | Menampilkan seluruh penanda dan catatan teks yang tersimpan untuk kitab ini. |
 | `showingBookInfo` | `iOSBookInfoView` | Kartu informasi bibliografi, penerbit, nomor cetakan, dan tahun wafat pengarang. |
@@ -112,14 +111,20 @@ flowchart TD
 | `showingNavigation` | `PageJumpSheet` | Bilah geser (*slider*) cepat dan kolom masukan nomor halaman/juz. |
 
 > [!NOTE]
+> **Adaptasi Menu Overflow Toolbar:**
+> Aksi *menu overflow* (`overflowMenuContent`: View Options dan Book Info) dibagikan oleh dua implementasi toolbar. Pada iOS 27+ dengan compiler Swift 6.4+, `iOSReaderView` memakai `ToolbarOverflowMenu`; selain itu (termasuk build pre-Swift 6.4) `overflowToolbarItem` menyediakan *fallback* tombol ellipsis `Menu`.
+
+> [!NOTE]
 > **Sentralisasi Daftar Tab Kompak (`showingTabsList`):**
-> Variabel status `showingTabsList` yang menyajikan `iOSReaderTabsPopoverView` pada tata letak kompak dipindahkan dari `@State` lokal `iOSReaderView` ke `iOSNavigationManager.showingTabsList`. Lembar ini dipusatkan di tingkat root `iOSMainView` guna mencegah tumpang-tindih hierarki modal dan mempertahankan isolasi *view*.
+> Variabel status `showingTabsList` yang menyajikan `iOSReaderTabsPopoverView` pada tata letak kompak dipindahkan dari `@State` lokal `iOSReaderView` ke `iOSNavigationManager.showingTabsList`. Lembar ini dipusatkan di tingkat root `iOSMainView` guna mencegah tumpang-tindih hierarki modal dan mempertahankan isolasi *view*. Deretan tab `ReaderTabsView` juga menyediakan tombol chevron yang membuka daftar tab yang sama melalui *popover* atau *sheet* adaptif.
 
 ### B. Jembatan iOSIbarotTextView (UIViewRepresentable) & Isolasi Layout
 Mengintegrasikan `UITextView` UIKit ke dalam arsitektur deklaratif SwiftUI dengan perlindungan tata letak TextKit 2:
 
 * **`makeUIView`**: Menginisialisasi `UITextView` kustom (`iOSCustomIbarotTextView`) dengan properti *non-editable*, *selectable*, serta mendukung perpindahan per halaman (*paging mode*) maupun pengguliran kontinu (*continuous scrolling*).
 * **`updateUIView`**: Menerima injeksi `NSAttributedString` baru dari `ReaderViewModel`. Pada metode ini, lapisan warna anotasi dan sorotan kata kunci pencarian diterapkan secara dinamis berdasarkan kalkulasi rentang teks. Mutasi `textAlignment` dan atribut semantik teks diproteksi dengan guard nilai saat ini guna mencegah pembatalan hierarki tata letak TextKit 2 yang berat pada halaman panjang.
+* **Sinkronisasi Warna Latar Host (`IbarotContainerView.syncHostBackgroundColor()`)**: `applyBackgroundColor(_:to:textView:)` mengatur warna latar `IbarotContainerView` dan `iOSCustomIbarotTextView` langsung dari `state.backgroundColor.nsColor`. Saat warna kontainer berubah dan tampilan terpasang di jendela, `syncHostBackgroundColor()` meneruskan warna tersebut ke `UIViewController` host beserta `topViewController` milik navigation controller agar area *safe area* dan *chrome* sekitarnya ikut selaras. Warna asli host disimpan dan dikembalikan saat host berubah atau tampilan dilepas dari jendela.
+* **Label Toolbar Berikon dan Berteks**: Tombol daftar anotasi dan daftar isi di `iOSReaderBottomToolbarView` memakai `Label` sehingga ikon dan teks tampil bersama; `accessibilityLabel` dan `help` tetap terlokalisasi.
 * **Isolasi Render Lembar Modal (`ReaderTextContentView: Equatable`)**: Tampilan pembaca dibungkus dalam *struct* terisolasi yang mengadopsi `Equatable`. Hal ini mencegah SwiftUI mengevaluasi ulang *Text View* ketika status *sheet* (seperti TOC atau opsi tampilan) dimutasi oleh kontainer induk.
 * **Stabilisasi Posisi Scroll & Caching Coordinator**:
   - **Offset Dokumen Murni**: Posisi gulir dikalkulasi relatif terhadap dokumen aktual (`liveDocY = max(0, contentOffset.y + effectiveTopInset)`), mengompensasi penyesuaian dinamis `adjustedContentInset.top` saat *safe area* berubah.
@@ -129,18 +134,21 @@ Mengintegrasikan `UITextView` UIKit ke dalam arsitektur deklaratif SwiftUI denga
 * **`Coordinator` (`UITextViewDelegate`)**: Menangani interaksi seleksi teks untuk menu *highlight/underline*, mencegat ketukan anotasi (`onTapAnnotation`), serta mengisolasi status de-duplikasi animasi event pencarian dan anotasi (`lastHandledSearchEventId`, `lastHandledAnnotationEventId`) per *instance* aktif.
 * **Pencegahan Reset Gulir (*Scroll Reset*) pada Halaman Aktif**: Pemuatan konten (`fetchContentById` dan `iOSNavigationManager.openBookInActiveTab`) memverifikasi apakah *tab* aktif telah menampilkan buku dan `contentId` yang dituju. Jika identik, sistem melewati pemuatan ulang dan *layout pass*, mencegah posisi gulir teks pembaca melompat kembali ke atas saat berinteraksi dengan anotasi pada halaman aktif.
 
-### C. Penanganan Ekstensi UI & Mode Membaca Layar Penuh (*Fullscreen*)
+### C. Penanganan Toolbar Host & Geometri Layar
 
-* **Toggle Fullscreen Mode**: Pada tata letak kompak (`!isRegularLayout`), pengguna dapat mengetuk teks untuk menyembunyikan bilah navigasi atas dan *toolbar* bawah (`isReading.toggle()`), memberikan ruang baca penuh yang imersif.
-* **Geometri Layar & Rotasi**: Saat *toolbar* disembunyikan atau orientasi perangkat diputar (*Portrait* $\leftrightarrow$ *Landscape*), tata letak UIKit menyesuaikan *safe area insets* dan melakukan pemulihan posisi gulir (*scroll position restoration*) agar paragraf yang sedang dibaca tidak bergeser.
+* **Mode Toolbar Host (`isReaderTabView`)**: Saat dirender sebagai anak `iOSReaderTabView` (`isReaderTabView == true`), `iOSReaderView` menempatkan `ToolbarItem(placement: .principal)` sendiri: `ReaderTabsView` ditampilkan bila `openTabs.count > 1`, atau judul kitab bila hanya satu tab. Pada mode standalone (`isReaderTabView == false`), tombol jumlah tab di sisi *trailing* membuka `showingTabsList` global, dan `navigationTitle` menampilkan judul kitab.
+* **Geometri Layar & Rotasi**: Saat orientasi perangkat diputar (*Portrait* $\leftrightarrow$ *Landscape*), tata letak UIKit menyesuaikan *safe area insets* dan melakukan pemulihan posisi gulir (*scroll position restoration*) agar paragraf yang sedang dibaca tidak bergeser.
 
 ### D. Arsitektur Navigasi Multi-Tab iOS (`ReaderTabsView`)
 
-Navigasi multi-tab pada `iOSReaderTabView` dirancang untuk mengelola banyak kitab sekaligus dengan efisiensi tata letak tinggi:
+Navigasi multi-tab pada `iOSReaderTabView` dikelola melalui `iOSNavigationManager.openTabs` dan `activeTabId`, lalu dirender oleh `ReaderTabsView` di principal toolbar `iOSReaderView`:
 
 * **Pengguliran Horizontal & Auto-Scroll (`ScrollViewReader`)**: Komponen `ReaderTabsView` menggunakan `ScrollView(.horizontal)` yang dibungkus `ScrollViewReader`. Ketika tab aktif berganti, sistem secara otomatis menganimasikan pengguliran ke tab tersebut (`proxy.scrollTo(id, anchor: .center)`).
-* **Pembatasan Lebar & Truncation**: Setiap item tab (`ReaderTabItemView`) dibatasi lebarnya maksimal 250pt dengan pemotongan teks berekor (*tail truncation*) agar judul kitab yang panjang tidak mendominasi layar. Ketinggian tombol beradaptasi otomatis saat kelas ukuran vertikal kompak (`verticalSizeClass == .compact`).
-* **Responsif Multi-Tasking Berbasis Size Class**: Menggunakan `@Environment(\.horizontalSizeClass)` (`isRegularLayout`) menggantikan deteksi perangkat kaku (`MaktabahApp.isIpad`). Pada layout reguler (iPad layar penuh), deretan tab ditampilkan langsung di bilah atas (`.principal`). Pada layout kompak (iPhone atau iPad dalam Split View / Slide Over), tombol judul kitab aktif disematkan di sisi *trailing* untuk memunculkan lembar `iOSReaderTabsPopoverView`.
-* **Preservasi Scroll Offset Antar-Tab**: Deklarasi `.toolbar` diposisikan di luar modifier `.id(activeTab.id)` pada `iOSReaderTabView`, sehingga pergantian tab tidak menghancurkan struktur toolbar dan menjaga posisi gulir teks pembaca.
+* **Tombol Semua Tab (`allTabsMenu`)**: Tombol chevron turun di samping *tab strip* membuka `iOSReaderTabsPopoverView` (*popover* pada regular width, *sheet* pada compact) agar semua tab dapat dilihat dan ditutup tanpa menggulir *strip*. Pada iOS 27+, *tab strip* memakai `scrollEdgeEffectStyle(.soft, for: .horizontal)` dan `safeAreaBar(edge: .trailing)`; versi iOS sebelumnya memakai `HStack` dengan `allTabsMenu` di sisi kanan.
+* **Ukuran Stabil**: `ReaderTabsView` memakai `frame(minHeight: 44)`, sedangkan `ReaderTabItemView` memakai tinggi minimum 36pt dengan `clipShape(.capsule)`. Variasi tinggi berbasis `verticalSizeClass` pada mode kompak dihapus.
+* **Pembatasan Lebar & Truncation**: Setiap item tab (`ReaderTabItemView`) dibatasi lebarnya maksimal 250pt dengan pemotongan teks berekor (*tail truncation*) agar judul kitab yang panjang tidak mendominasi layar.
+* **Stabilisasi Slot Toolbar**: `iOSReaderTabView` tidak lagi mendeklarasikan principal toolbar atau memeriksa `horizontalSizeClass`; `iOSReaderView` menerima `isReaderTabView: true` dan menempatkan toolbar utama di dalam dirinya. Slot toolbar tetap stabil saat root layout beralih antara compact dan regular, sementara deteksi layout tab memakai `isReaderTabView` alih-alih `horizontalSizeClass`.
+* **Aksi Tutup Semua Tab**: `iOSReaderTabsPopoverView` menambahkan tombol destruktif `Label(.closeAll, systemImage: "rectangle.stack.badge.minus")` di toolbar yang memanggil `closeAllTabs()` lalu menutup *popover*. Aksi ini menutup tab sambil mempertahankan progres unduhan aktif; pembatalan unduhan hanya terjadi melalui `clearAllTabs()`.
+* **Preservasi Scroll Offset Antar-Tab**: `.id(activeTab.id)` pada `iOSReaderTabView` memisahkan identitas halaman per tab, sedangkan toolbar utama tetap berada di `iOSReaderView` sehingga pergantian tab tidak merusak susunan toolbar dan menjaga posisi gulir teks pembaca.
 * **Snapshot State Popover**: `iOSReaderTabsPopoverView` memanfaatkan snapshot lokal (`highlightedTabId`) saat `.onAppear` untuk mengeliminasi kedipan indikator seleksi visual (*selection flicker*) saat pengguna memilih tab baru.
 

@@ -172,6 +172,7 @@ init(_ configuration: ListContentConfiguration) {
   * **Update Sheet (`UpdateView`)**: Memeriksa dan mengunduh pembaruan isi kitab dari GitHub Releases setelah *preflight* kepenulisan basis data inti berhasil.
   * **Bulk Delete Dialog & Penghapusan Kitab**: Dialog konfirmasi penghapusan buku. Untuk kitab katalog inti, tindakan menghapus berkas arsip unduhan; sedangkan untuk kitab kustom (`!isCoreBook`), tindakan menghapus kitab secara menyeluruh dari katalog perpustakaan beserta pembersihan pengarang yatim.
 * Menampilkan `.alert(.Library.databaseWritePermissionTitle, isPresented: $viewModel.showWritePermissionAlert)` saat guard penulisan gagal. Pesan alert memakai `AppConfig.formattedNonWritableLocations(viewModel.nonWritableCoreDatabaseFiles)` untuk menampilkan lokasi yang tidak dapat ditulis.
+* Menu opsi toolbar (`optionsMenu`) memakai `Label` dengan `.labelStyle(.titleAndIcon)` sehingga teks opsi perpustakaan tampil bersama ikon; aksi impor kitab, pemeriksaan pembaruan, dan seleksi massal tetap memakai label terlokalisasi.
 
 ### C. LibraryViewControllerWrapper (Struct)
 
