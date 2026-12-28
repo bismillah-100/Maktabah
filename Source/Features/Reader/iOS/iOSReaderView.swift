@@ -91,18 +91,12 @@ struct iOSReaderView: View {
 
             #if compiler(>=6.4)
             if #available(iOS 27, *) {
-                ToolbarOverflowMenu {
-                    overflowMenuContent
-                }
+                ToolbarOverflowMenu { overflowMenuContent }
             } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        overflowMenuContent
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                }
+                overflowToolbarItem
             }
+            #else
+            overflowToolbarItem
             #endif
 
             ToolbarItemGroup(placement: .bottomBar) {
@@ -191,6 +185,17 @@ struct iOSReaderView: View {
         }
         .accessibilityLabel(String(localized: .Library.bookInfo))
         .help(String(localized: .Library.bookInfo))
+    }
+
+    @ToolbarContentBuilder
+    private var overflowToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                overflowMenuContent
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+        }
     }
 }
 

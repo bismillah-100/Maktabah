@@ -91,6 +91,19 @@ struct iOSReaderTabsPopoverView: View {
                         isPresented = false
                     }
                 }
+
+                ToolbarItem(placement: .destructiveAction) {
+                    Button(role: .destructive) {
+                        withAnimation {
+                            bManager.closeAllTabs()
+                            isPresented = false
+                        }
+                    } label: {
+                        Label(.closeAll, systemImage: "rectangle.stack.badge.minus")
+                    }
+                    .tint(.red)
+                    .disabled(bManager.openTabs.isEmpty)
+                }
             }
         }
     }

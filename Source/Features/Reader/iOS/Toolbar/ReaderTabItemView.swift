@@ -9,13 +9,30 @@ import SwiftUI
 
 struct ReaderTabsView: View {
     @Environment(iOSNavigationManager.self) var bManager
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    private var isCompactHeight: Bool {
-        verticalSizeClass == .compact
-    }
+    @State private var showingAllTabs = false
 
     var body: some View {
+        Group {
+            if #available(iOS 27, *) {
+                tabStrip
+                    .padding(.leading, 4)
+                    .scrollEdgeEffectStyle(.soft, for: .horizontal)
+                    .safeAreaBar(edge: .trailing, spacing: 4) { allTabsMenu }
+            } else {
+                HStack(spacing: 0) {
+                    tabStrip
+                        .padding(.horizontal, 4)
+                    allTabsMenu
+                }
+            }
+        }
+        .frame(minHeight: 44)
+        .background(Color(.systemBackground).opacity(0.4))
+        .clipShape(RoundedRectangle(cornerRadius: 30))
+    }
+
+    private var tabStrip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
@@ -23,7 +40,6 @@ struct ReaderTabsView: View {
                         ReaderTabItemView(
                             tab: tab,
                             isActive: bManager.activeTabId == tab.id,
-                            isCompactHeight: isCompactHeight,
                             onSelect: {
                                 bManager.selectTab(id: tab.id)
                                 scrollToTab(tab.id, proxy: proxy)
@@ -33,13 +49,9 @@ struct ReaderTabsView: View {
                         .id(tab.id)
                     }
                 }
-                .padding(.horizontal, 4)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, isCompactHeight ? 2 : 4)
-            .background(Color(.systemBackground).opacity(0.4))
-            .clipShape(RoundedRectangle(cornerRadius: 30))
             .onAppear {
                 if let activeId = bManager.activeTabId {
                     DispatchQueue.main.async {
@@ -54,6 +66,26 @@ struct ReaderTabsView: View {
         }
     }
 
+    private var allTabsMenu: some View {
+        Button {
+            showingAllTabs = true
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.caption.bold())
+                .frame(width: 22, height: 28)
+                .contentShape(.rect)
+        }
+        .padding(.leading, 4)
+        .padding(.trailing, 8)
+        .accessibilityLabel(String(localized: "Opened Books"))
+        .popover(isPresented: $showingAllTabs) {
+            iOSReaderTabsPopoverView(bManager: bManager, isPresented: $showingAllTabs)
+                .environment(bManager)
+                .frame(minWidth: 320, idealWidth: 400, idealHeight: 420)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
     private func scrollToTab(_ id: UUID, proxy: ScrollViewProxy) {
         withAnimation(.easeInOut(duration: 0.25)) {
             proxy.scrollTo(id, anchor: .center)
@@ -64,7 +96,6 @@ struct ReaderTabsView: View {
 struct ReaderTabItemView: View {
     let tab: iOSNavigationManager.ReaderTab
     let isActive: Bool
-    var isCompactHeight: Bool = false
     let onSelect: () -> Void
     let onClose: () -> Void
 
@@ -73,9 +104,9 @@ struct ReaderTabItemView: View {
             if isActive {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: isCompactHeight ? 9 : 10, weight: .medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.white)
-                        .padding(isCompactHeight ? 2 : 3)
+                        .padding(4)
                         .background(Color.secondary.opacity(0.7))
                         .clipShape(Circle())
                 }
@@ -90,22 +121,18 @@ struct ReaderTabItemView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: 250)
-                    .foregroundColor(
-                        isActive
-                            ? Color.accentColor
-                            : .primary
-                    )
+                    .foregroundColor(isActive ? Color.accentColor : .primary)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, isCompactHeight ? 3 : 6)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
         .background(
             isActive
                 ? Color(uiColor: .tertiarySystemFill)
                 : Color.clear
         )
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .clipShape(.capsule)
     }
 }
 
