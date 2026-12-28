@@ -31,4 +31,22 @@ struct ByteCountFormatTests {
         let smallInt: Int16 = 512
         #expect(!smallInt.formattedByteCount.isEmpty)
     }
+
+    @Test("DownloadProgressMetrics menghitung progres dan detail secara aman")
+    func testDownloadProgressMetrics() {
+        let normal = DownloadProgressMetrics(written: 512, total: 1024)
+        #expect(normal.progress == 0.5)
+        #expect(normal.detail.contains(" / "))
+
+        let unknownTotal = DownloadProgressMetrics(written: 512, total: 0)
+        #expect(unknownTotal.progress == 0)
+        #expect(!unknownTotal.detail.contains(" / "))
+
+        let overflow = DownloadProgressMetrics(written: 2048, total: 1024)
+        #expect(overflow.progress == 1.0)
+
+        let negative = DownloadProgressMetrics(written: -512, total: 1024)
+        #expect(negative.progress == 0)
+        #expect(negative.detail == "0 KB / \(Int64(1024).formattedByteCount)" || !negative.detail.contains("-"))
+    }
 }

@@ -278,32 +278,11 @@ class iOSNavigationManager {
         state.detail = ""
         state.progress = 0
 
+        let callbacks = Self.makeSingleBookCallbacks(for: state, manager: self)
         let task = Task { [weak self] in
             defer { self?.singleIntegrationTasks.removeValue(forKey: state.id) }
             do {
-                try await BookMutationEngine.shared.ensureBookIntegrated(
-                    book,
-                    callbacks: .init(
-                        onDownloadProgress: { written, total in
-                            let writtenStr = written.formattedByteCount
-                            let totalStr = total > 0 ? total.formattedByteCount : ""
-                            let progress = total > 0 ? min(1.0, Double(written) / Double(total)) : 0
-                            Task { @MainActor in
-                                guard state.mode == .downloading else { return }
-                                state.detail = total > 0 ? "\(writtenStr) / \(totalStr)" : writtenStr
-                                withAnimation(.linear(duration: 0.15)) {
-                                    state.progress = progress
-                                }
-                            }
-                        },
-                        onIntegrating: { [weak self] in
-                            await self?.completeDownloadBeforeIntegrating(for: state)
-                        },
-                        onProgress: { [weak self] phase in
-                            await self?.updateProgressPhase(for: state, phase: phase)
-                        }
-                    )
-                )
+                try await BookMutationEngine.shared.ensureBookIntegrated(book, callbacks: callbacks)
 
                 withAnimation(.easeInOut(duration: 0.15)) {
                     state.progress = 1.0
@@ -338,6 +317,32 @@ class iOSNavigationManager {
             }
         }
         singleIntegrationTasks[state.id] = task
+    }
+
+    private static func makeSingleBookCallbacks(
+        for state: BundleArchiveDownloadProgressState,
+        manager: iOSNavigationManager
+    ) -> BundleIntegrationCallbacks {
+        .init(
+            onDownloadProgress: { [weak state] written, total in
+                let metrics = DownloadProgressMetrics(written: written, total: total)
+                Task { @MainActor [weak state] in
+                    guard let state, state.mode == .downloading else { return }
+                    state.detail = metrics.detail
+                    withAnimation(.linear(duration: 0.15)) {
+                        state.progress = metrics.progress
+                    }
+                }
+            },
+            onIntegrating: { [weak manager, weak state] in
+                guard let manager, let state else { return }
+                await manager.completeDownloadBeforeIntegrating(for: state)
+            },
+            onProgress: { [weak manager, weak state] phase in
+                guard let manager, let state else { return }
+                await manager.updateProgressPhase(for: state, phase: phase)
+            }
+        )
     }
 
     func cancelPendingBookIntegration(state: BundleArchiveDownloadProgressState) {

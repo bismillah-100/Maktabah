@@ -103,10 +103,9 @@ extension LibraryViewModel {
     ) {
         progressState.message = String(localized: .Library.downloadingCountOfTotal(report.completed, report.total))
         if report.totalBytes > 0 {
-            let writtenStr = report.downloadedBytes.formattedByteCount
-            let totalStr = report.totalBytes.formattedByteCount
-            progressState.detail = "\(report.completed)/\(report.total) (\(writtenStr) / \(totalStr))"
-            progressState.progress = min(1.0, Double(report.downloadedBytes) / Double(report.totalBytes))
+            let metrics = DownloadProgressMetrics(written: report.downloadedBytes, total: report.totalBytes)
+            progressState.detail = "\(report.completed)/\(report.total) (\(metrics.detail))"
+            progressState.progress = metrics.progress
         } else {
             progressState.detail = "\(report.completed) / \(report.total)"
             progressState.progress = report.total > 0 ? Double(report.completed) / Double(report.total) : 0

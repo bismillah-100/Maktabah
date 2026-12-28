@@ -432,10 +432,9 @@ final class BulkDownloadVC: NSViewController {
         }
 
         if totalBytes > 0, completed < total {
-            let writtenStr = downloadedBytes.formattedByteCount
-            let totalStr = totalBytes.formattedByteCount
-            statusLabel.stringValue = "\(countLabel) (\(writtenStr) / \(totalStr))"
-            progressBar.doubleValue = min(1.0, Double(downloadedBytes) / Double(totalBytes))
+            let metrics = DownloadProgressMetrics(written: downloadedBytes, total: totalBytes)
+            statusLabel.stringValue = "\(countLabel) (\(metrics.detail))"
+            progressBar.doubleValue = metrics.progress
         } else {
             statusLabel.stringValue = countLabel
             progressBar.doubleValue =
