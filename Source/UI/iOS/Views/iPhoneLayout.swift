@@ -42,12 +42,8 @@ struct iPhoneLayout: View {
         .sheet(isPresented: $showingAddFavorites) {
             iOSAddFavoriteSheet(viewModel: HistoryViewModel.shared)
         }
-        .onAppear {
-            selectedTab = savedSelectedTab
-        }
         .onChange(of: selectedTab) { _, newValue in
             savedSelectedTab = newValue
-            bManager.switchToMode(newValue.appMode)
         }
     }
 

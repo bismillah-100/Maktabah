@@ -48,7 +48,10 @@ struct iOSMainView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var navigationManager = iOSNavigationManager()
-    @State private var selectedTab: iOSTab = .viewer
+    @State private var selectedTab: iOSTab = .init(
+        rawValue: UserDefaults.standard.integer(forKey: "lastSelectedTab")
+    ) ?? .viewer
+
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
     @Bindable var donationManager = DonationManager.shared

@@ -23,7 +23,6 @@ class iOSNavigationManager {
         }
     }
 
-    var currentMode: AppMode = .viewer
     var isSplitViewActive: Bool = false
     var selectedBook: BooksData?
     var selectedBookForInfo: BooksData?
@@ -160,10 +159,6 @@ class iOSNavigationManager {
                 contentId: oldCandidate.contentId
             )
         }
-    }
-
-    func switchToMode(_ mode: AppMode) {
-        currentMode = mode
     }
 
     func openBook(_ book: BooksData, options: OpenBookOptions = .init()) {
@@ -438,7 +433,6 @@ class iOSNavigationManager {
 
     private func presentReader(_ book: BooksData, options: OpenBookOptions, activate: Bool = true) {
         if activate {
-            switchToMode(.viewer)
             backgroundDownloadCandidates.removeAll()
             pendingAutoOpenDownloadIds.removeAll()
 

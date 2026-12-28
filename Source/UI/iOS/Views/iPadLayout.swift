@@ -140,7 +140,6 @@ struct iPadLayout: View {
         .onAppear {
             if selectedTab != tab {
                 selectedTab = tab
-                bManager.switchToMode(tab.appMode)
             }
         }
     }
