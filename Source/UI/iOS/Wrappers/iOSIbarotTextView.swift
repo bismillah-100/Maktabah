@@ -653,9 +653,12 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
         coordinator.cancelAnimation()
-        coordinator.flushStateToCurrentViewModel()
-        coordinator.currentViewModel?.fetchScrollPosition = nil
-        coordinator.currentViewModel?.fetchSelectedRange = nil
+        if coordinator.currentViewModel?.stateClosureOwnerId == coordinator.ownerId {
+            coordinator.flushStateToCurrentViewModel()
+            coordinator.currentViewModel?.fetchScrollPosition = nil
+            coordinator.currentViewModel?.fetchSelectedRange = nil
+            coordinator.currentViewModel?.stateClosureOwnerId = nil
+        }
         coordinator.currentViewModel = nil
     }
 
@@ -667,22 +670,29 @@ struct iOSIbarotTextView: UIViewRepresentable {
         applyBackgroundColor(state.backgroundColor.nsColor,
                              to: container, textView: textView)
 
-        context.coordinator.parent = self
-        if context.coordinator.currentViewModelId != viewModel.id {
-            context.coordinator.flushStateToCurrentViewModel()
-            context.coordinator.currentViewModel?.fetchScrollPosition = nil
-            context.coordinator.currentViewModel?.fetchSelectedRange = nil
-            context.coordinator.currentViewModelId = viewModel.id
-            context.coordinator.currentViewModel = viewModel
-            context.coordinator.lastKnownScrollPosition = viewModel.readerState.scrollPosition
-            context.coordinator.lastKnownSelectedRange = viewModel.readerState.selectedRange
-            context.coordinator.cancelAnimation()
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        if coordinator.currentViewModelId != viewModel.id {
+            if let oldViewModel = coordinator.currentViewModel,
+               oldViewModel.stateClosureOwnerId == coordinator.ownerId
+            {
+                coordinator.flushStateToCurrentViewModel()
+                oldViewModel.fetchScrollPosition = nil
+                oldViewModel.fetchSelectedRange = nil
+                oldViewModel.stateClosureOwnerId = nil
+            }
+            coordinator.currentViewModelId = viewModel.id
+            coordinator.currentViewModel = viewModel
+            coordinator.lastKnownScrollPosition = viewModel.readerState.scrollPosition
+            coordinator.lastKnownSelectedRange = viewModel.readerState.selectedRange
+            coordinator.cancelAnimation()
         }
+
         updateTextAlignmentAndSemantics(for: textView)
         setupViewModelClosure(for: textView, context: context)
 
-        if context.coordinator.lastBackgroundColorIndex != state.backgroundColorIndex {
-            context.coordinator.lastBackgroundColorIndex = state.backgroundColorIndex
+        if coordinator.lastBackgroundColorIndex != state.backgroundColorIndex {
+            coordinator.lastBackgroundColorIndex = state.backgroundColorIndex
             if let tlm = textView.textLayoutManager {
                 tlm.invalidateLayout(for: tlm.documentRange)
                 textView.setNeedsDisplay()
@@ -713,6 +723,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
     }
 
     private func setupViewModelClosure(for textView: iOSCustomIbarotTextView, context: Context) {
+        viewModel.stateClosureOwnerId = context.coordinator.ownerId
         viewModel.fetchScrollPosition = { [weak textView, weak coordinator = context.coordinator] in
             guard let textView,
                   textView.window != nil,
@@ -988,6 +999,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
     }
 
     class Coordinator: NSObject, UITextViewDelegate {
+        let ownerId = UUID()
         var parent: iOSIbarotTextView
         var currentRenderResult: ArabicRenderResult?
         var restoredBookId: Int?

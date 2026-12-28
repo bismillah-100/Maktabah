@@ -81,6 +81,7 @@ class ReaderViewModel: ViewModelBase {
 
     #if os(iOS)
     @ObservationIgnored let id = UUID()
+    @ObservationIgnored var stateClosureOwnerId: UUID?
 
     static let kfgqpc = Font.custom(ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 16)
     static let kfgqpcTitle = Font.custom(ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 18)
