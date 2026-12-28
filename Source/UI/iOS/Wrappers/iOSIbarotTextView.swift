@@ -2,9 +2,6 @@ import SwiftUI
 
 /// A customized UITextView designed specifically for Arabic text and annotations, mirroring AppKit's IbarotTextView behavior.
 class iOSCustomIbarotTextView: UITextView {
-    var onHighlight: ((NSRange, String) -> Void)?
-    var onUnderline: ((NSRange, String) -> Void)?
-
     var currentRenderResult: ArabicRenderResult?
 
     let state = TextViewState.shared
@@ -38,29 +35,6 @@ class iOSCustomIbarotTextView: UITextView {
 
         // Font setup defaults
         font = state.currentFont
-    }
-
-    // MARK: - Actions for UIMenuController (Pre-iOS 16)
-
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(highlightSelection) || action == #selector(underlineSelection) {
-            return selectedRange.length > 0
-        }
-        return super.canPerformAction(action, withSender: sender)
-    }
-
-    @objc func highlightSelection() {
-        guard selectedRange.length > 0 else { return }
-        let sourceRange = currentRenderResult?.remapSourceRange(selectedRange) ?? selectedRange
-        let sourceText = currentRenderResult?.sourceText ?? text ?? ""
-        onHighlight?(sourceRange, sourceText)
-    }
-
-    @objc func underlineSelection() {
-        guard selectedRange.length > 0 else { return }
-        let sourceRange = currentRenderResult?.remapSourceRange(selectedRange) ?? selectedRange
-        let sourceText = currentRenderResult?.sourceText ?? text ?? ""
-        onUnderline?(sourceRange, sourceText)
     }
 
     var pendingRestoreOffset: CGFloat?
@@ -262,7 +236,7 @@ class iOSCustomIbarotTextView: UITextView {
                 containerView?.transform = .identity
             }
         ) { [weak self, weak containerView] finished in
-            guard let self, let containerView, finished, self.activePopupOverlay === containerView else {
+            guard let self, let containerView, finished, activePopupOverlay === containerView else {
                 containerView?.removeFromSuperview()
                 return
             }
@@ -616,7 +590,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
         container.scrollView = textView
         context.coordinator.textView = textView
 
-        setupClosure(for: textView, context: context)
+        setupViewModelClosure(for: textView, context: context)
         container.addSubview(textView)
 
         // Pull navigation indicators
@@ -707,19 +681,6 @@ struct iOSIbarotTextView: UIViewRepresentable {
             context: context,
             searchRanges: rendered.searchRanges
         )
-    }
-
-    private func setupClosure(for textView: iOSCustomIbarotTextView, context: Context) {
-        textView.onHighlight = { sourceRange, sourceText in
-            let color = UserDefaults.standard.recentHighlightColors.first ?? .yellow
-            onAddAnnotation?(sourceRange, .highlight, sourceText, color)
-        }
-        textView.onUnderline = { sourceRange, sourceText in
-            let color = UserDefaults.standard.recentUnderlineColors.first ?? .label
-            onAddAnnotation?(sourceRange, .underline, sourceText, color)
-        }
-
-        setupViewModelClosure(for: textView, context: context)
     }
 
     private func setupViewModelClosure(for textView: iOSCustomIbarotTextView, context: Context) {
@@ -1025,10 +986,10 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
         init(_ parent: iOSIbarotTextView) {
             self.parent = parent
-            self.currentViewModelId = parent.viewModel.id
-            self.currentViewModel = parent.viewModel
-            self.lastKnownScrollPosition = parent.viewModel.readerState.scrollPosition
-            self.lastKnownSelectedRange = parent.viewModel.readerState.selectedRange
+            currentViewModelId = parent.viewModel.id
+            currentViewModel = parent.viewModel
+            lastKnownScrollPosition = parent.viewModel.readerState.scrollPosition
+            lastKnownSelectedRange = parent.viewModel.readerState.selectedRange
         }
 
         @MainActor
@@ -1219,6 +1180,14 @@ struct iOSIbarotTextView: UIViewRepresentable {
         func textView(
             _ textView: UITextView,
             editMenuForTextIn range: NSRange,
+            suggestedActions: [UIMenuElement]
+        ) -> UIMenu? {
+            buildEditMenu(for: range, in: textView, suggestedActions: suggestedActions)
+        }
+
+        private func buildEditMenu(
+            for range: NSRange,
+            in textView: UITextView,
             suggestedActions: [UIMenuElement]
         ) -> UIMenu? {
             guard range.length > 0 else { return nil }
