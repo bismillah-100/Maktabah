@@ -65,6 +65,8 @@ class iOSCustomIbarotTextView: UITextView {
 
     var pendingRestoreOffset: CGFloat?
     var isRestoringScroll: Bool = false
+    var pendingRestoreSelectedRange: NSRange?
+    var isRestoringSelection: Bool = false
     private weak var activePopupOverlay: UIView?
 
     @MainActor
@@ -74,11 +76,85 @@ class iOSCustomIbarotTextView: UITextView {
         activePopupOverlay = nil
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil, bounds.height > 0, pendingRestoreSelectedRange != nil {
+            applyPendingSelectionRestore()
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         if pendingRestoreOffset != nil {
             applyPendingScrollRestore()
         }
+        if window != nil, bounds.height > 0, pendingRestoreSelectedRange != nil {
+            applyPendingSelectionRestore()
+        }
+    }
+
+    @MainActor
+    func applyPendingSelectionRestore() {
+        guard let range = pendingRestoreSelectedRange,
+              window != nil,
+              bounds.height > 0,
+              textStorage.length > 0
+        else { return }
+        pendingRestoreSelectedRange = nil
+        guard range.location != NSNotFound,
+              range.location >= 0,
+              range.location + range.length <= textStorage.length
+        else { return }
+
+        isRestoringSelection = true
+        selectedRange = range
+        DispatchQueue.main.async { [weak self] in
+            self?.activateSelectionIfNeeded(for: range)
+        }
+    }
+
+    @MainActor
+    private func activateSelectionIfNeeded(for range: NSRange) {
+        guard range.length > 0, window != nil, selectedRange == range, !isFirstResponder else {
+            isRestoringSelection = false
+            return
+        }
+
+        if let coordinator = activeDismissingTransitionCoordinator() {
+            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                guard let self else { return }
+                if window != nil, selectedRange == range, !isFirstResponder {
+                    becomeFirstResponder()
+                }
+                isRestoringSelection = false
+            }
+        } else {
+            becomeFirstResponder()
+            isRestoringSelection = false
+        }
+    }
+
+    private func activeDismissingTransitionCoordinator() -> UIViewControllerTransitionCoordinator? {
+        var current = window?.rootViewController
+        while let vc = current {
+            if let presented = vc.presentedViewController {
+                if let coordinator = presented.transitionCoordinator {
+                    return coordinator
+                }
+                current = presented
+            } else {
+                break
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    func clearSelection() {
+        let wasRestoring = isRestoringSelection
+        isRestoringSelection = true
+        selectedRange = .init(location: 0, length: 0)
+        isRestoringSelection = wasRestoring
     }
 
     @MainActor
@@ -577,6 +653,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
         coordinator.cancelAnimation()
+        coordinator.flushStateToCurrentViewModel()
         coordinator.currentViewModel?.fetchScrollPosition = nil
         coordinator.currentViewModel?.fetchSelectedRange = nil
         coordinator.currentViewModel = nil
@@ -592,10 +669,13 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
         context.coordinator.parent = self
         if context.coordinator.currentViewModelId != viewModel.id {
+            context.coordinator.flushStateToCurrentViewModel()
             context.coordinator.currentViewModel?.fetchScrollPosition = nil
             context.coordinator.currentViewModel?.fetchSelectedRange = nil
             context.coordinator.currentViewModelId = viewModel.id
             context.coordinator.currentViewModel = viewModel
+            context.coordinator.lastKnownScrollPosition = viewModel.readerState.scrollPosition
+            context.coordinator.lastKnownSelectedRange = viewModel.readerState.selectedRange
             context.coordinator.cancelAnimation()
         }
         updateTextAlignmentAndSemantics(for: textView)
@@ -653,8 +733,22 @@ struct iOSIbarotTextView: UIViewRepresentable {
             coordinator?.lastKnownScrollPosition = pos
             return pos
         }
-        viewModel.fetchSelectedRange = { [weak textView] in
-            textView?.selectedRange
+        viewModel.fetchSelectedRange = { [weak textView, weak coordinator = context.coordinator] in
+            guard let textView,
+                  textView.window != nil,
+                  !textView.isRestoringScroll,
+                  !textView.isRestoringSelection,
+                  textView.bounds.height > 0
+            else {
+                return coordinator?.lastKnownSelectedRange
+            }
+
+            let range = textView.selectedRange
+            if range.location != NSNotFound, range.length > 0 {
+                coordinator?.lastKnownSelectedRange = range
+                return range
+            }
+            return coordinator?.lastKnownSelectedRange
         }
     }
 
@@ -695,7 +789,10 @@ struct iOSIbarotTextView: UIViewRepresentable {
         context.coordinator.lastRenderKey = currentKey
         context.coordinator.lastRenderedContent = newlyRendered
 
+        let wasRestoringSelection = textView.isRestoringSelection
+        textView.isRestoringSelection = true
         textView.attributedText = newlyRendered.attributedString
+        textView.isRestoringSelection = wasRestoringSelection
         textView.invalidateIntrinsicContentSize()
         textView.setNeedsLayout()
         textView.layoutIfNeeded()
@@ -832,10 +929,20 @@ struct iOSIbarotTextView: UIViewRepresentable {
         }
 
         if let range = viewModel.readerState.selectedRange,
+           range.location != NSNotFound,
            range.location >= 0,
+           range.length > 0,
            range.location + range.length <= textView.textStorage.length
         {
-            textView.selectedRange = range
+            context.coordinator.lastKnownSelectedRange = range
+            textView.pendingRestoreSelectedRange = range
+            if textView.window != nil, textView.bounds.height > 0 {
+                textView.applyPendingSelectionRestore()
+            }
+        } else if textView.textStorage.length > 0 {
+            context.coordinator.lastKnownSelectedRange = nil
+            textView.pendingRestoreSelectedRange = nil
+            textView.clearSelection()
         }
         viewModel.needsScrollRestore = false
         context.coordinator.restoredContentId = viewModel.currentContentId
@@ -886,6 +993,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
         var restoredBookId: Int?
         var restoredContentId: Int?
         var lastKnownScrollPosition: CGPoint?
+        var lastKnownSelectedRange: NSRange?
         var lastHandledAnnotationEventId: UUID?
         var currentViewModelId: UUID?
         weak var currentViewModel: ReaderViewModel?
@@ -907,6 +1015,20 @@ struct iOSIbarotTextView: UIViewRepresentable {
             self.parent = parent
             self.currentViewModelId = parent.viewModel.id
             self.currentViewModel = parent.viewModel
+            self.lastKnownScrollPosition = parent.viewModel.readerState.scrollPosition
+            self.lastKnownSelectedRange = parent.viewModel.readerState.selectedRange
+        }
+
+        @MainActor
+        func flushStateToCurrentViewModel() {
+            guard let vm = currentViewModel,
+                  vm.currentBook?.id == restoredBookId,
+                  vm.currentContentId == restoredContentId
+            else { return }
+            if let scroll = lastKnownScrollPosition {
+                vm.readerState.scrollPosition = scroll
+            }
+            vm.readerState.selectedRange = lastKnownSelectedRange
         }
 
         deinit {
@@ -1043,6 +1165,20 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
         func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
             updateLastKnownScrollPosition(from: scrollView)
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard let customTextView = textView as? iOSCustomIbarotTextView,
+                  !customTextView.isRestoringScroll,
+                  !customTextView.isRestoringSelection,
+                  textView.window != nil,
+                  textView.bounds.height > 0
+            else { return }
+
+            let range = textView.selectedRange
+            let normalized: NSRange? = (range.location != NSNotFound && range.length > 0) ? range : nil
+            lastKnownSelectedRange = normalized
+            parent.viewModel.readerState.selectedRange = normalized
         }
 
         func textView(
