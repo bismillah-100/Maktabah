@@ -65,6 +65,14 @@ class iOSCustomIbarotTextView: UITextView {
 
     var pendingRestoreOffset: CGFloat?
     var isRestoringScroll: Bool = false
+    private weak var activePopupOverlay: UIView?
+
+    @MainActor
+    func removeActivePopupOverlay() {
+        activePopupOverlay?.layer.removeAllAnimations()
+        activePopupOverlay?.removeFromSuperview()
+        activePopupOverlay = nil
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -138,6 +146,17 @@ class iOSCustomIbarotTextView: UITextView {
         let totalRect = path.bounds
         guard !totalRect.isNull, totalRect.width > 0, totalRect.height > 0 else { return }
 
+        removeActivePopupOverlay()
+        let containerView = makePopupOverlay(ranges: ranges, path: path, totalRect: totalRect)
+        animatePopupOverlay(containerView)
+    }
+
+    @MainActor
+    private func makePopupOverlay(
+        ranges: [NSRange],
+        path: UIBezierPath,
+        totalRect: CGRect
+    ) -> UIView {
         let containerView = UIView(frame: totalRect)
         containerView.alpha = 0
         containerView.transform = CGAffineTransform(scaleX: 1.35, y: 1.4)
@@ -152,25 +171,37 @@ class iOSCustomIbarotTextView: UITextView {
         let textOverlay = createOverlayTextView(for: ranges, totalRect: totalRect)
         containerView.addSubview(textOverlay)
         addSubview(containerView)
+        activePopupOverlay = containerView
+        return containerView
+    }
 
+    @MainActor
+    private func animatePopupOverlay(_ containerView: UIView) {
         UIView.animate(
             withDuration: 0.25, delay: 0,
             usingSpringWithDamping: 0.45, initialSpringVelocity: 1.2,
             options: [],
-            animations: {
-                containerView.alpha = 1
-                containerView.transform = .identity
+            animations: { [weak containerView] in
+                containerView?.alpha = 1
+                containerView?.transform = .identity
             }
-        ) { _ in
+        ) { [weak self, weak containerView] finished in
+            guard let self, let containerView, finished, self.activePopupOverlay === containerView else {
+                containerView?.removeFromSuperview()
+                return
+            }
             UIView.animate(
                 withDuration: 0.25, delay: 0,
                 options: .curveEaseIn,
-                animations: {
-                    containerView.alpha = 0
-                    containerView.transform = CGAffineTransform(scaleX: 0.95, y: 0.95)
+                animations: { [weak containerView] in
+                    containerView?.alpha = 0
+                    containerView?.transform = CGAffineTransform(scaleX: 0.95, y: 0.95)
                 }
-            ) { _ in
-                containerView.removeFromSuperview()
+            ) { [weak self, weak containerView] _ in
+                containerView?.removeFromSuperview()
+                if self?.activePopupOverlay === containerView {
+                    self?.activePopupOverlay = nil
+                }
             }
         }
     }
@@ -507,6 +538,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
         textView.delegate = context.coordinator
         textView.alwaysBounceVertical = true
         container.scrollView = textView
+        context.coordinator.textView = textView
 
         setupClosure(for: textView, context: context)
         container.addSubview(textView)
@@ -543,6 +575,13 @@ struct iOSIbarotTextView: UIViewRepresentable {
         return container
     }
 
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.cancelAnimation()
+        coordinator.currentViewModel?.fetchScrollPosition = nil
+        coordinator.currentViewModel?.fetchSelectedRange = nil
+        coordinator.currentViewModel = nil
+    }
+
     func updateUIView(_ uiView: UIView, context: Context) {
         guard let container = uiView as? IbarotContainerView,
               let textView = container.scrollView as? iOSCustomIbarotTextView
@@ -552,6 +591,13 @@ struct iOSIbarotTextView: UIViewRepresentable {
                              to: container, textView: textView)
 
         context.coordinator.parent = self
+        if context.coordinator.currentViewModelId != viewModel.id {
+            context.coordinator.currentViewModel?.fetchScrollPosition = nil
+            context.coordinator.currentViewModel?.fetchSelectedRange = nil
+            context.coordinator.currentViewModelId = viewModel.id
+            context.coordinator.currentViewModel = viewModel
+            context.coordinator.cancelAnimation()
+        }
         updateTextAlignmentAndSemantics(for: textView)
         setupViewModelClosure(for: textView, context: context)
 
@@ -842,6 +888,9 @@ struct iOSIbarotTextView: UIViewRepresentable {
         var lastKnownScrollPosition: CGPoint?
         var lastHandledSearchEventId: UUID?
         var lastHandledAnnotationEventId: UUID?
+        var currentViewModelId: UUID?
+        weak var currentViewModel: ReaderViewModel?
+        weak var textView: iOSCustomIbarotTextView?
         var lastRenderKey: RenderCacheKey?
         var lastRenderedContent: RenderedAttributedContent?
         var lastBackgroundColorIndex: Int?
@@ -857,10 +906,21 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
         init(_ parent: iOSIbarotTextView) {
             self.parent = parent
+            self.currentViewModelId = parent.viewModel.id
+            self.currentViewModel = parent.viewModel
         }
 
         deinit {
             animationTask?.cancel()
+        }
+
+        @MainActor
+        func cancelAnimation() {
+            animationTask?.cancel()
+            animationTask = nil
+            lastHandledSearchEventId = nil
+            lastHandledAnnotationEventId = nil
+            textView?.removeActivePopupOverlay()
         }
 
         // MARK: - Pull-to-Navigate Scroll Detection
