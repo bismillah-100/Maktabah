@@ -75,6 +75,7 @@ struct iPadLayout: View {
         } detail: {
             iOSReaderTabView()
         }
+        .themeTint()
         .sheet(isPresented: $showingAddFavorites) {
             iOSAddFavoriteSheet(viewModel: historyViewModel)
         }
