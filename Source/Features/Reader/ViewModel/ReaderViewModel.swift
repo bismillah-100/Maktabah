@@ -102,6 +102,8 @@ class ReaderViewModel: ViewModelBase {
     @ObservationIgnored
     var needsScrollRestore: Bool = false
     @ObservationIgnored
+    var handledSearchEventId: UUID?
+    @ObservationIgnored
     var fetchScrollPosition: (() -> CGPoint?)?
     @ObservationIgnored
     var fetchSelectedRange: (() -> NSRange?)?

@@ -863,9 +863,9 @@ struct iOSIbarotTextView: UIViewRepresentable {
         if let event = searchEvent,
            event.contentId == viewModel.currentContentId,
            !searchRanges.isEmpty || event.isTOC,
-           context.coordinator.lastHandledSearchEventId != event.id
+           viewModel.handledSearchEventId != event.id
         {
-            context.coordinator.lastHandledSearchEventId = event.id
+            viewModel.handledSearchEventId = event.id
             context.coordinator.animationTask?.cancel()
             context.coordinator.animationTask = Task { @MainActor [weak textView] in
                 if let firstRange = searchRanges.first {
@@ -886,7 +886,6 @@ struct iOSIbarotTextView: UIViewRepresentable {
         var restoredBookId: Int?
         var restoredContentId: Int?
         var lastKnownScrollPosition: CGPoint?
-        var lastHandledSearchEventId: UUID?
         var lastHandledAnnotationEventId: UUID?
         var currentViewModelId: UUID?
         weak var currentViewModel: ReaderViewModel?
@@ -918,7 +917,6 @@ struct iOSIbarotTextView: UIViewRepresentable {
         func cancelAnimation() {
             animationTask?.cancel()
             animationTask = nil
-            lastHandledSearchEventId = nil
             lastHandledAnnotationEventId = nil
             textView?.removeActivePopupOverlay()
         }

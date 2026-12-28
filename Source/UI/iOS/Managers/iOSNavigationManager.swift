@@ -184,7 +184,6 @@ class iOSNavigationManager {
                 activeTabId = openTabs.last?.id
                 if let nextTabId = activeTabId, let nextTab = openTabs.first(where: { $0.id == nextTabId }) {
                     nextTab.viewModel.annotationEvent = nil
-                    nextTab.viewModel.searchEvent = nil
                     nextTab.viewModel.needsScrollRestore = true
                     if selectedBook != nil {
                         selectedBook = nextTab.book
@@ -234,7 +233,6 @@ class iOSNavigationManager {
         activeTabId = id
         if let nextTab = openTabs.first(where: { $0.id == id }) {
             nextTab.viewModel.annotationEvent = nil
-            nextTab.viewModel.searchEvent = nil
             nextTab.viewModel.needsScrollRestore = true
             selectedBook = nextTab.book
             selectedContentId = nextTab.viewModel.currentContentId
@@ -456,9 +454,13 @@ class iOSNavigationManager {
             updatedTab.viewModel.needsScrollRestore = true
             // Update initialContentId if provided, so the reader can jump to it
             updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
+            let keepsExistingSearchHighlight = options.searchEvent == nil
+                && (options.contentId == nil || options.contentId == updatedTab.viewModel.currentContentId)
             if let contentId = options.contentId {
                 let isSameContent = updatedTab.viewModel.currentContentId == contentId
-                updatedTab.viewModel.searchEvent = options.searchEvent
+                if !keepsExistingSearchHighlight {
+                    updatedTab.viewModel.searchEvent = options.searchEvent
+                }
                 updatedTab.viewModel.annotationEvent = options.annotationEvent
 
                 if !isSameContent {
@@ -467,7 +469,9 @@ class iOSNavigationManager {
 
                 openTabs[existingTabIndex] = updatedTab
             } else {
-                updatedTab.viewModel.searchEvent = options.searchEvent
+                if !keepsExistingSearchHighlight {
+                    updatedTab.viewModel.searchEvent = options.searchEvent
+                }
                 updatedTab.viewModel.annotationEvent = options.annotationEvent
                 openTabs[existingTabIndex] = updatedTab
             }
