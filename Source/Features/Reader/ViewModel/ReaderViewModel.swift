@@ -80,6 +80,8 @@ class ReaderViewModel: ViewModelBase {
     // MARK: - iOS-Only State
 
     #if os(iOS)
+    @ObservationIgnored let id = UUID()
+
     static let kfgqpc = Font.custom(ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 16)
     static let kfgqpcTitle = Font.custom(ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 18)
     static let kfgqpcList = Font.custom(ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 20)

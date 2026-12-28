@@ -111,6 +111,17 @@ struct iOSReaderView: View {
                 viewModel.loadInitialContent()
             }
         }
+        .onChange(of: viewModel.id) { oldId, _ in
+            if let oldViewModel = bManager.openTabs.first(where: { $0.viewModel.id == oldId })?.viewModel {
+                oldViewModel.isShowingOptionsPopover = false
+                oldViewModel.isShowingNavigationPopover = false
+            }
+            showingBookInfo = false
+            showingOptions = false
+            showingSearch = false
+            showingAnnotationActionSheet = false
+            tappedAnnotationId = nil
+        }
         .onAppear {
             viewModel.needsScrollRestore = true
         }
