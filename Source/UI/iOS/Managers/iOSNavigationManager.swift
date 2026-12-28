@@ -449,31 +449,23 @@ class iOSNavigationManager {
 
         if let existingTabIndex = openTabs.firstIndex(where: { $0.book.id == book.id }) {
             guard activate else { return }
-            let updatedTab = openTabs[existingTabIndex]
-            activeTabId = updatedTab.id
-            updatedTab.viewModel.needsScrollRestore = true
+            let tab = openTabs[existingTabIndex]
+            let viewModel = tab.viewModel
+            activeTabId = tab.id
+            viewModel.needsScrollRestore = true
             // Update initialContentId if provided, so the reader can jump to it
-            updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
+            viewModel.recordHistory = viewModel.recordHistory || options.recordHistory
             let keepsExistingSearchHighlight = options.searchEvent == nil
-                && (options.contentId == nil || options.contentId == updatedTab.viewModel.currentContentId)
-            if let contentId = options.contentId {
-                let isSameContent = updatedTab.viewModel.currentContentId == contentId
-                if !keepsExistingSearchHighlight {
-                    updatedTab.viewModel.searchEvent = options.searchEvent
-                }
-                updatedTab.viewModel.annotationEvent = options.annotationEvent
+                && (options.contentId == nil || options.contentId == viewModel.currentContentId)
+            if !keepsExistingSearchHighlight {
+                viewModel.searchEvent = options.searchEvent
+            }
+            viewModel.annotationEvent = options.annotationEvent
 
-                if !isSameContent {
-                    updatedTab.viewModel.fetchContentById(contentId)
-                }
-
-                openTabs[existingTabIndex] = updatedTab
-            } else {
-                if !keepsExistingSearchHighlight {
-                    updatedTab.viewModel.searchEvent = options.searchEvent
-                }
-                updatedTab.viewModel.annotationEvent = options.annotationEvent
-                openTabs[existingTabIndex] = updatedTab
+            if let contentId = options.contentId,
+               viewModel.currentContentId != contentId
+            {
+                viewModel.fetchContentById(contentId)
             }
         } else {
             let viewModel = ReaderViewModel(book: book)
