@@ -13,10 +13,21 @@ final class HistoryCollectionViewContainer: UICollectionView {
     var isRTL = true
     private var didSetInitialRTLOffset = false
 
+    func markInitialRTLOffsetApplied() {
+        didSetInitialRTLOffset = true
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        let hasPendingUpdate = (collectionViewLayout as? HistoryHorizontalLayout)?.hasPendingUpdate ?? false
         let viewportWidth = bounds.width - contentInset.left - contentInset.right
-        if isRTL, !didSetInitialRTLOffset, bounds.width > 0, contentSize.width > viewportWidth {
+
+        if isRTL,
+           !didSetInitialRTLOffset,
+           !hasPendingUpdate,
+           bounds.width > 0,
+           contentSize.width > viewportWidth
+        {
             didSetInitialRTLOffset = true
             let maxX = contentSize.width - bounds.width + contentInset.right
             setContentOffset(CGPoint(x: maxX, y: -contentInset.top), animated: false)
@@ -25,6 +36,12 @@ final class HistoryCollectionViewContainer: UICollectionView {
 }
 
 // MARK: - History Collection View
+
+private struct BooksState {
+    let ids: [Int]
+    let booksById: [Int: BooksData]
+    let changedTitles: Set<Int>
+}
 
 struct HistoryCollectionView: UIViewRepresentable {
     let books: [BooksData]
@@ -126,6 +143,8 @@ struct HistoryCollectionView: UIViewRepresentable {
         private(set) var orderedBookIds: [Int] = []
         private(set) var booksById: [Int: BooksData] = [:]
         private var lastFavoriteIds: Set<Int> = []
+        private var pendingUpdate: (parent: HistoryCollectionView, animated: Bool)?
+        private var isUpdateScheduled = false
 
         init(parent: HistoryCollectionView) {
             self.parent = parent
@@ -141,106 +160,205 @@ struct HistoryCollectionView: UIViewRepresentable {
         }
 
         func updateData(parent newParent: HistoryCollectionView, animated: Bool) {
+            guard animated else {
+                pendingUpdate = nil
+                applyUpdate(parent: newParent, animated: false)
+                return
+            }
+
+            pendingUpdate = (newParent, true)
+            guard !isUpdateScheduled else { return }
+            isUpdateScheduled = true
+
+            // SwiftUI memanggil updateUIView di dalam transaksi tanpa animasi.
+            // Tunda apply satu tick agar animasi batch UICollectionView tidak ditekan.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                isUpdateScheduled = false
+                guard let update = pendingUpdate else { return }
+                pendingUpdate = nil
+                applyUpdate(parent: update.parent, animated: update.animated)
+            }
+        }
+
+        private func applyUpdate(parent newParent: HistoryCollectionView, animated: Bool) {
             let oldIds = orderedBookIds
             let oldFavorites = lastFavoriteIds
-            let oldBooksById = booksById
-            let newIds = newParent.books.map(\.id)
-            let newFavorites = newParent.favoriteIds
-            let changedTitles = Set(newParent.books.compactMap { book -> Int? in
-                guard let oldBook = oldBooksById[book.id] else { return nil }
-                return oldBook.book != book.book ? book.id : nil
-            })
+            let parsed = extractBooksState(from: newParent.books, previousBooksById: booksById)
 
             parent = newParent
-            booksById = Dictionary(uniqueKeysWithValues: newParent.books.map { ($0.id, $0) })
+            booksById = parsed.booksById
 
-            guard let dataSource, let collectionView, let layout else { return }
+            guard dataSource != nil, collectionView != nil, layout != nil else { return }
 
-            let orderChanged = oldIds != newIds
-            let changedFavorites = oldFavorites.symmetricDifference(newFavorites).filter { booksById[$0] != nil }
-            let idsToReconfigure = changedFavorites.union(changedTitles)
+            let orderChanged = oldIds != parsed.ids
+            let changedFavorites = oldFavorites
+                .symmetricDifference(newParent.favoriteIds)
+                .filter { booksById[$0] != nil }
+            let idsToReconfigure = changedFavorites.union(parsed.changedTitles)
 
-            lastFavoriteIds = newFavorites
+            lastFavoriteIds = newParent.favoriteIds
 
             if orderChanged {
-                let oldViewport = max(
-                    0,
-                    collectionView.bounds.width - collectionView.contentInset.left - collectionView.contentInset.right
+                applyOrderChange(
+                    newParent: newParent,
+                    newIds: parsed.ids,
+                    oldIds: oldIds,
+                    idsToReconfigure: idsToReconfigure,
+                    animated: animated
                 )
-                let oldMaxScroll = max(0, collectionView.contentSize.width - oldViewport)
-                let oldMaxOffsetX = collectionView.contentSize.width - collectionView.bounds.width
-                    + collectionView.contentInset.right
-
-                let oldProgress: CGFloat
-                if oldMaxScroll > 0 {
-                    let raw = newParent.isRTL
-                        ? (oldMaxOffsetX - collectionView.contentOffset.x)
-                        : (collectionView.contentOffset.x + collectionView.contentInset.left)
-                    oldProgress = min(1, max(0, raw / oldMaxScroll))
-                } else {
-                    oldProgress = 0
-                }
-
-                let existingIds = Set(oldIds)
-                orderedBookIds = newIds
-                layout.rowCount = newParent.rowCount
-                layout.markNeedsDataRebuild()
-
-                var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
-                snapshot.appendSections([0])
-                snapshot.appendItems(newIds, toSection: 0)
-                let existingToReconfigure = idsToReconfigure.filter { existingIds.contains($0) }
-                if !existingToReconfigure.isEmpty {
-                    snapshot.reconfigureItems(Array(existingToReconfigure))
-                }
-
-                dataSource.apply(snapshot, animatingDifferences: animated) { [weak collectionView] in
-                    guard let collectionView,
-                          !collectionView.isDragging,
-                          !collectionView.isDecelerating
-                    else { return }
-                    collectionView.layoutIfNeeded()
-
-                    let newViewport = max(
-                        0,
-                        collectionView.bounds.width - collectionView.contentInset.left
-                            - collectionView.contentInset.right
-                    )
-                    let newMaxScroll = max(0, collectionView.contentSize.width - newViewport)
-                    let minX = -collectionView.contentInset.left
-                    let maxX = collectionView.contentSize.width - collectionView.bounds.width
-                        + collectionView.contentInset.right
-
-                    guard newMaxScroll > 0 else {
-                        collectionView.setContentOffset(
-                            CGPoint(x: minX, y: -collectionView.contentInset.top),
-                            animated: false
-                        )
-                        return
-                    }
-
-                    let targetX = newParent.isRTL
-                        ? (maxX - oldProgress * newMaxScroll)
-                        : (minX + oldProgress * newMaxScroll)
-                    let clampedX = min(maxX, max(minX, targetX))
-                    collectionView.setContentOffset(
-                        CGPoint(x: clampedX, y: -collectionView.contentInset.top),
-                        animated: false
-                    )
-                }
             } else {
-                if !changedTitles.isEmpty {
-                    layout.markNeedsDataRebuild()
-                }
+                reconfigureItemsWithoutReordering(
+                    idsToReconfigure: idsToReconfigure,
+                    changedTitles: parsed.changedTitles
+                )
+            }
+        }
 
-                if !idsToReconfigure.isEmpty {
-                    var snapshot = dataSource.snapshot()
-                    let valid = idsToReconfigure.filter { snapshot.indexOfItem($0) != nil }
-                    if !valid.isEmpty {
-                        snapshot.reconfigureItems(Array(valid))
-                        dataSource.apply(snapshot, animatingDifferences: false)
-                    }
-                }
+        private func extractBooksState(
+            from books: [BooksData],
+            previousBooksById: [Int: BooksData]
+        ) -> BooksState {
+            let newIds = books.map(\.id)
+            let changedTitles = Set(books.compactMap { book -> Int? in
+                guard let oldBook = previousBooksById[book.id] else { return nil }
+                return oldBook.book != book.book ? book.id : nil
+            })
+            let booksById = Dictionary(uniqueKeysWithValues: books.map { ($0.id, $0) })
+
+            return BooksState(ids: newIds, booksById: booksById, changedTitles: changedTitles)
+        }
+
+        private func applyOrderChange(
+            newParent: HistoryCollectionView,
+            newIds: [Int],
+            oldIds: [Int],
+            idsToReconfigure: Set<Int>,
+            animated: Bool
+        ) {
+            guard let dataSource, let collectionView, let layout else { return }
+
+            let oldViewport = max(
+                0,
+                collectionView.bounds.width - collectionView.contentInset.left - collectionView.contentInset.right
+            )
+            let oldMaxScroll = max(0, collectionView.contentSize.width - oldViewport)
+            let oldMaxOffsetX = collectionView.contentSize.width - collectionView.bounds.width
+                + collectionView.contentInset.right
+
+            let oldProgress: CGFloat
+            if oldMaxScroll > 0 {
+                let raw = newParent.isRTL
+                    ? (oldMaxOffsetX - collectionView.contentOffset.x)
+                    : (collectionView.contentOffset.x + collectionView.contentInset.left)
+                oldProgress = min(1, max(0, raw / oldMaxScroll))
+            } else {
+                oldProgress = 0
+            }
+
+            let existingIds = Set(oldIds)
+            let shouldAnimate = animated && !oldIds.isEmpty && !UIAccessibility.isReduceMotionEnabled
+
+            orderedBookIds = newIds
+            prepareLayoutForOrderChange(
+                layout: layout,
+                collectionView: collectionView,
+                shouldAnimate: shouldAnimate,
+                oldProgress: oldProgress,
+                rowCount: newParent.rowCount
+            )
+
+            var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
+            snapshot.appendSections([0])
+            snapshot.appendItems(newIds, toSection: 0)
+            let existingToReconfigure = idsToReconfigure.filter { existingIds.contains($0) }
+            if !existingToReconfigure.isEmpty {
+                snapshot.reconfigureItems(Array(existingToReconfigure))
+            }
+
+            dataSource.apply(snapshot, animatingDifferences: shouldAnimate) { [weak self] in
+                self?.handleOrderChangeCompletion(
+                    newParent: newParent,
+                    oldProgress: oldProgress
+                )
+            }
+        }
+
+        private func prepareLayoutForOrderChange(
+            layout: HistoryHorizontalLayout,
+            collectionView: HistoryCollectionViewContainer,
+            shouldAnimate: Bool,
+            oldProgress: CGFloat,
+            rowCount: Int
+        ) {
+            if shouldAnimate {
+                layout.beginBatchUpdate(targetProgress: oldProgress, in: collectionView)
+            } else {
+                layout.markNeedsDataRebuild()
+            }
+            layout.rowCount = rowCount
+        }
+
+        private func handleOrderChangeCompletion(
+            newParent: HistoryCollectionView,
+            oldProgress: CGFloat
+        ) {
+            guard let layout, let collectionView else { return }
+
+            layout.clearBatchUpdateState()
+
+            let newViewport = max(
+                0,
+                collectionView.bounds.width - collectionView.contentInset.left
+                    - collectionView.contentInset.right
+            )
+            if newParent.isRTL, collectionView.contentSize.width > newViewport {
+                collectionView.markInitialRTLOffsetApplied()
+            }
+
+            guard !collectionView.isDragging, !collectionView.isDecelerating else { return }
+
+            let newMaxScroll = max(0, collectionView.contentSize.width - newViewport)
+            let minX = -collectionView.contentInset.left
+            let maxX = collectionView.contentSize.width - collectionView.bounds.width
+                + collectionView.contentInset.right
+            let clampedX = newMaxScroll > 0
+                ? min(
+                    maxX,
+                    max(
+                        minX,
+                        newParent.isRTL
+                            ? (maxX - oldProgress * newMaxScroll)
+                            : (minX + oldProgress * newMaxScroll)
+                    )
+                )
+                : minX
+
+            if abs(collectionView.contentOffset.x - clampedX) > 1 {
+                collectionView.setContentOffset(
+                    CGPoint(x: clampedX, y: -collectionView.contentInset.top),
+                    animated: false
+                )
+            }
+        }
+
+        private func reconfigureItemsWithoutReordering(
+            idsToReconfigure: Set<Int>,
+            changedTitles: Set<Int>
+        ) {
+            guard let dataSource, let layout else { return }
+
+            if !changedTitles.isEmpty {
+                layout.markNeedsDataRebuild()
+            }
+
+            guard !idsToReconfigure.isEmpty else { return }
+
+            var snapshot = dataSource.snapshot()
+            let valid = idsToReconfigure.filter { snapshot.indexOfItem($0) != nil }
+            if !valid.isEmpty {
+                snapshot.reconfigureItems(Array(valid))
+                dataSource.apply(snapshot, animatingDifferences: false)
             }
         }
 

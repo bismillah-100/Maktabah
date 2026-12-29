@@ -58,6 +58,7 @@ struct HistorySection: View {
             )
             .frame(height: totalHeight)
             .padding(.top, 8)
+            .animation(.snappy(duration: 0.3), value: rowCount)
         }
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)

@@ -56,6 +56,16 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
     private var lastViewportWidth: CGFloat = -1
     private var lastItemCount: Int = -1
 
+    private var previousAttributesByIndexPath: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+    private var insertingIndexPaths: Set<IndexPath> = []
+    private var deletingIndexPaths: Set<IndexPath> = []
+    private var movedFromByNewIndexPath: [IndexPath: IndexPath] = [:]
+    private var pendingScrollProgress: CGFloat?
+
+    var hasPendingUpdate: Bool {
+        pendingScrollProgress != nil
+    }
+
     override var flipsHorizontallyInOppositeLayoutDirection: Bool { true }
     override var developmentLayoutDirection: UIUserInterfaceLayoutDirection { .leftToRight }
     override var collectionViewContentSize: CGSize { contentSize }
@@ -63,6 +73,135 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
     func markNeedsDataRebuild() {
         needsBaseRebuild = true
         invalidateLayout()
+    }
+
+    /// Panggil SEBELUM mengubah `rowCount` agar posisi lama tetap tercatat dengan jumlah baris lama.
+    func beginBatchUpdate(targetProgress: CGFloat, in collectionView: UICollectionView) {
+        let oldProgress = scrollProgress(in: collectionView)
+        var snapshot: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+        snapshot.reserveCapacity(baseAttributes.count)
+
+        for base in baseAttributes {
+            snapshot[base.indexPath] = shiftedAttribute(
+                from: base,
+                progress: oldProgress,
+                collectionView: collectionView
+            )
+        }
+
+        previousAttributesByIndexPath = snapshot
+        pendingScrollProgress = targetProgress
+        needsBaseRebuild = true
+    }
+
+    func clearBatchUpdateState() {
+        pendingScrollProgress = nil
+    }
+
+    override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
+        guard let collectionView,
+              let targetProgress = pendingScrollProgress,
+              !collectionView.isDragging,
+              !collectionView.isDecelerating
+        else {
+            return proposedContentOffset
+        }
+
+        let viewport = viewportWidth(for: collectionView)
+        let maxScroll = max(0, contentSize.width - viewport)
+        let minX = -collectionView.contentInset.left
+        let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
+
+        guard maxScroll > 0 else {
+            return CGPoint(x: minX, y: -collectionView.contentInset.top)
+        }
+
+        let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let targetX = isRTL
+            ? (maxX - targetProgress * maxScroll)
+            : (minX + targetProgress * maxScroll)
+        return CGPoint(x: min(maxX, max(minX, targetX)), y: -collectionView.contentInset.top)
+    }
+
+    override func prepare(forCollectionViewUpdates updateItems: [UICollectionViewUpdateItem]) {
+        super.prepare(forCollectionViewUpdates: updateItems)
+        insertingIndexPaths.removeAll(keepingCapacity: true)
+        deletingIndexPaths.removeAll(keepingCapacity: true)
+        movedFromByNewIndexPath.removeAll(keepingCapacity: true)
+
+        for item in updateItems {
+            switch item.updateAction {
+            case .insert:
+                if let after = item.indexPathAfterUpdate {
+                    insertingIndexPaths.insert(after)
+                }
+            case .delete:
+                if let before = item.indexPathBeforeUpdate {
+                    deletingIndexPaths.insert(before)
+                }
+            case .move:
+                if let before = item.indexPathBeforeUpdate,
+                   let after = item.indexPathAfterUpdate
+                {
+                    movedFromByNewIndexPath[after] = before
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    override func initialLayoutAttributesForAppearingItem(
+        at itemIndexPath: IndexPath
+    ) -> UICollectionViewLayoutAttributes? {
+        guard let collectionView else {
+            return super.initialLayoutAttributesForAppearingItem(at: itemIndexPath)
+        }
+
+        if insertingIndexPaths.contains(itemIndexPath), itemIndexPath.item < baseAttributes.count {
+            let targetProgress = pendingScrollProgress ?? scrollProgress(in: collectionView)
+            let attr = shiftedAttribute(
+                from: baseAttributes[itemIndexPath.item],
+                progress: targetProgress,
+                collectionView: collectionView
+            )
+            attr.alpha = 0
+            attr.transform = CGAffineTransform(scaleX: 0.85, y: 0.85)
+            attr.zIndex = -1
+            return attr
+        }
+
+        if let oldIndexPath = movedFromByNewIndexPath[itemIndexPath],
+           let oldAttr = previousAttributesByIndexPath[oldIndexPath]?.copy() as? UICollectionViewLayoutAttributes
+        {
+            oldAttr.indexPath = itemIndexPath
+            oldAttr.zIndex = 10
+            return oldAttr
+        }
+
+        return super.initialLayoutAttributesForAppearingItem(at: itemIndexPath)
+    }
+
+    override func finalLayoutAttributesForDisappearingItem(
+        at itemIndexPath: IndexPath
+    ) -> UICollectionViewLayoutAttributes? {
+        if deletingIndexPaths.contains(itemIndexPath),
+           let oldAttr = previousAttributesByIndexPath[itemIndexPath]?.copy() as? UICollectionViewLayoutAttributes
+        {
+            oldAttr.alpha = 0
+            oldAttr.transform = CGAffineTransform(scaleX: 0.85, y: 0.85)
+            oldAttr.zIndex = -1
+            return oldAttr
+        }
+        return super.finalLayoutAttributesForDisappearingItem(at: itemIndexPath)
+    }
+
+    override func finalizeCollectionViewUpdates() {
+        super.finalizeCollectionViewUpdates()
+        insertingIndexPaths.removeAll(keepingCapacity: true)
+        deletingIndexPaths.removeAll(keepingCapacity: true)
+        movedFromByNewIndexPath.removeAll(keepingCapacity: true)
+        previousAttributesByIndexPath.removeAll(keepingCapacity: true)
     }
 
     override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
