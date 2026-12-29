@@ -96,14 +96,7 @@ struct iPadLayout: View {
             }
 
             if donationManager.shouldShowDonation {
-                Section {
-                    DonationHistoryButton {
-                        donationManager.showDonationSheet = true
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 4, trailing: 16))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+                DonationCardSection(topPad: 16, btmPad: 4)
             }
 
             if !filteredFavorites.isEmpty {

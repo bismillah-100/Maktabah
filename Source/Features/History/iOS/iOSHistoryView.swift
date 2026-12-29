@@ -20,7 +20,7 @@ struct iOSHistoryView: View {
             }
 
             if donationManager.shouldShowDonation {
-                donationCard(topPad: 26, btmPad: 4)
+                DonationCardSection(topPad: 26, btmPad: 4)
             }
 
             if !filteredFavorites.isEmpty {
@@ -37,13 +37,13 @@ struct iOSHistoryView: View {
             }
 
             #if DEBUG
-            donationCard(topPad: 12, btmPad: 24)
+            DonationCardSection(topPad: 12, btmPad: 24)
             #else
             if filteredHistory.count > 10,
                filteredFavorites.count > 5,
                !donationManager.shouldShowDonation
             {
-                donationCard(topPad: 12, btmPad: 24)
+                DonationCardSection(topPad: 12, btmPad: 24)
             }
             #endif
         }
@@ -53,22 +53,6 @@ struct iOSHistoryView: View {
         }
         .withActiveIntegrationStates()
         .navigationTitle(Text(.Library.historyAndFavorites))
-    }
-
-    private func donationCard(
-        topPad: CGFloat,
-        btmPad: CGFloat
-    ) -> some View {
-        Section {
-            DonationHistoryButton {
-                donationManager.showDonationSheet = true
-            }
-        }
-        .listRowInsets(.init(
-            top: topPad, leading: 16, bottom: btmPad, trailing: 16
-        ))
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
     }
 }
 

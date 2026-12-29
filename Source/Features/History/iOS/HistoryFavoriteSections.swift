@@ -72,6 +72,24 @@ struct HistoryEmptyState: View {
     }
 }
 
+// MARK: - DonationCardSection
+
+struct DonationCardSection: View {
+    var topPad: CGFloat
+    var btmPad: CGFloat
+
+    var body: some View {
+        Section {
+            DonationHistoryButton()
+        }
+        .listRowInsets(.init(
+            top: topPad, leading: 16, bottom: btmPad, trailing: 16
+        ))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+}
+
 // MARK: - DonationHistoryButton
 
 struct DonationHistoryButton: View {
