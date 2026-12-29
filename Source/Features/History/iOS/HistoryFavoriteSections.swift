@@ -15,7 +15,6 @@ import SwiftUI
 struct HistorySection: View {
     let books: [BooksData]
     var viewModel: HistoryViewModel
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(iOSNavigationManager.self) private var navigationManager: iOSNavigationManager
 
     private var rowCount: Int {
@@ -32,7 +31,6 @@ struct HistorySection: View {
                 books: books,
                 favoriteIds: Set(viewModel.favoriteBookIds),
                 titleFont: HistoryGridMetrics.titleFont,
-                isRTL: layoutDirection == .rightToLeft,
                 onOpen: { book in
                     let lastId = viewModel.entriesByBookId[book.id]?.lastContentId
                     navigationManager.openBook(book, options: OpenBookOptions(contentId: lastId))
@@ -47,6 +45,7 @@ struct HistorySection: View {
                     viewModel.removeHistory(for: bookId)
                 }
             )
+            .environment(\.layoutDirection, .rightToLeft)
             .frame(height: totalHeight)
             .padding(.top, 8)
             .animation(.snappy(duration: 0.3), value: rowCount)

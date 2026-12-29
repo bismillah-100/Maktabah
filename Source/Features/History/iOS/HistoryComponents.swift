@@ -135,7 +135,6 @@ extension BooksData {
                 books: mockBooks,
                 favoriteIds: [1, 3],
                 titleFont: HistoryGridMetrics.titleFont,
-                isRTL: true,
                 onOpen: { _ in },
                 onToggleFavorite: { _ in },
                 onShowInfo: { _ in },
@@ -147,6 +146,7 @@ extension BooksData {
 
             Spacer()
         }
+        .environment(\.layoutDirection, .rightToLeft)
         .background(Color(.systemGroupedBackground))
         .environment(mockNavManager)
     }

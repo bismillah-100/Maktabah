@@ -45,7 +45,6 @@ struct HistoryCollectionView: UIViewRepresentable {
     let books: [BooksData]
     let favoriteIds: Set<Int>
     let titleFont: UIFont
-    let isRTL: Bool
     let cardHeight = HistoryGridMetrics.cardHeight
     let cardSpacing = HistoryGridMetrics.cardSpacing
     let maxCardWidth = HistoryGridMetrics.maxCardWidth
@@ -63,21 +62,22 @@ struct HistoryCollectionView: UIViewRepresentable {
         Coordinator(parent: self)
     }
 
-    func makeUIView(context: Context) -> HistoryCollectionViewContainer {
+    func makeUIView(context: Context) -> UICollectionView {
         let layout = HistoryHorizontalLayout()
         layout.cardHeight = cardHeight
         layout.cardSpacing = cardSpacing
         layout.rowCount = rowCount
 
-        let cv = HistoryCollectionViewContainer(frame: .zero, collectionViewLayout: layout)
-        cv.isRTL = isRTL
+        let cv = UICollectionView(frame: .zero, collectionViewLayout: layout)
         cv.backgroundColor = .clear
         cv.showsHorizontalScrollIndicator = false
         cv.showsVerticalScrollIndicator = false
         cv.alwaysBounceVertical = false
         cv.contentInsetAdjustmentBehavior = .never
         cv.contentInset = HistoryGridMetrics.contentInset
-        cv.semanticContentAttribute = isRTL ? .forceRightToLeft : .forceLeftToRight
+        cv.contentOffset = CGPoint(x: -cv.contentInset.left, y: -cv.contentInset.top)
+        cv.semanticContentAttribute = .forceRightToLeft
+        cv.traitOverrides.layoutDirection = .rightToLeft
         cv.clipsToBounds = false
         cv.delegate = context.coordinator
 
@@ -119,18 +119,13 @@ struct HistoryCollectionView: UIViewRepresentable {
         return cv
     }
 
-    func updateUIView(_ uiView: HistoryCollectionViewContainer, context: Context) {
-        uiView.isRTL = isRTL
-        let targetSemantics: UISemanticContentAttribute = isRTL ? .forceRightToLeft : .forceLeftToRight
-        if uiView.semanticContentAttribute != targetSemantics {
-            uiView.semanticContentAttribute = targetSemantics
-        }
+    func updateUIView(_ uiView: UICollectionView, context: Context) {
         context.coordinator.updateData(parent: self, animated: true)
     }
 
     final class Coordinator: NSObject, UICollectionViewDelegate {
         var parent: HistoryCollectionView
-        weak var collectionView: HistoryCollectionViewContainer?
+        weak var collectionView: UICollectionView?
         weak var layout: HistoryHorizontalLayout?
         var dataSource: UICollectionViewDiffableDataSource<Int, Int>?
 
@@ -243,10 +238,7 @@ struct HistoryCollectionView: UIViewRepresentable {
         ) {
             guard let dataSource, let collectionView, let layout else { return }
 
-            let isInitialRTL = newParent.isRTL && !collectionView.didSetInitialRTLOffset
-            let oldProgress: CGFloat = isInitialRTL
-                ? 0
-                : layout.scrollProgress(in: collectionView, clamped: true)
+            let oldProgress = layout.scrollProgress(in: collectionView, clamped: true)
 
             latestUpdateToken += 1
             let updateToken = latestUpdateToken
@@ -277,7 +269,6 @@ struct HistoryCollectionView: UIViewRepresentable {
                 self?.handleOrderChangeCompletion(
                     updateToken: updateToken,
                     batchUpdateID: batchUpdateID,
-                    newParent: newParent,
                     oldProgress: oldProgress
                 )
             }
@@ -285,7 +276,7 @@ struct HistoryCollectionView: UIViewRepresentable {
 
         private func prepareLayoutForOrderChange(
             layout: HistoryHorizontalLayout,
-            collectionView: HistoryCollectionViewContainer,
+            collectionView: UICollectionView,
             shouldAnimate: Bool,
             oldProgress: CGFloat,
             rowCount: Int
@@ -305,7 +296,6 @@ struct HistoryCollectionView: UIViewRepresentable {
         private func handleOrderChangeCompletion(
             updateToken: Int,
             batchUpdateID: Int?,
-            newParent: HistoryCollectionView,
             oldProgress: CGFloat
         ) {
             guard let layout, latestUpdateToken == updateToken else { return }
@@ -316,13 +306,11 @@ struct HistoryCollectionView: UIViewRepresentable {
                 layout.clearBatchUpdateState()
             }
 
-            guard let collectionView, collectionView.bounds.width > 0 else { return }
-
-            if newParent.isRTL, layout.maxScrollDistance(in: collectionView) > 0 {
-                collectionView.markInitialRTLOffsetApplied()
-            }
-
-            guard !collectionView.isDragging, !collectionView.isDecelerating else { return }
+            guard let collectionView,
+                  collectionView.bounds.width > 0,
+                  !collectionView.isDragging,
+                  !collectionView.isDecelerating
+            else { return }
 
             let clampedX = layout.contentOffsetX(forProgress: oldProgress, in: collectionView)
             if abs(collectionView.contentOffset.x - clampedX) > 1 {

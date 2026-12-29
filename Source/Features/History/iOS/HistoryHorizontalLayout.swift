@@ -291,8 +291,7 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         guard maxScroll > 0 else { return minX }
 
         let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
-        let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let rawX = isRTL ? (maxX - progress * maxScroll) : (minX + progress * maxScroll)
+        let rawX = minX + progress * maxScroll
         return clamped ? min(maxX, max(minX, rawX)) : rawX
     }
 
@@ -302,14 +301,7 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         let maxScroll = maxScrollDistance(in: collectionView)
         guard maxScroll > 0 else { return 0 }
 
-        let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let raw: CGFloat
-        if isRTL {
-            let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
-            raw = (maxX - collectionView.contentOffset.x) / maxScroll
-        } else {
-            raw = (collectionView.contentOffset.x + collectionView.contentInset.left) / maxScroll
-        }
+        let raw = (collectionView.contentOffset.x + collectionView.contentInset.left) / maxScroll
         return clamped ? min(1, max(0, raw)) : raw
     }
 
