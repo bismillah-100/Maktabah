@@ -11,7 +11,7 @@ import SwiftUI
 
 final class HistoryCollectionViewContainer: UICollectionView {
     var isRTL = true
-    private var didSetInitialRTLOffset = false
+    private(set) var didSetInitialRTLOffset = false
 
     func markInitialRTLOffsetApplied() {
         didSetInitialRTLOffset = true
@@ -95,15 +95,15 @@ struct HistoryCollectionView: UIViewRepresentable {
 
         let dataSource = UICollectionViewDiffableDataSource<Int, Int>(collectionView: cv) {
             [weak coordinator = context.coordinator] collectionView, indexPath, bookId in
-            guard
-                let cell = collectionView.dequeueReusableCell(
-                    withReuseIdentifier: HistoryBookCell.reuseIdentifier,
-                    for: indexPath
-                ) as? HistoryBookCell,
-                let coordinator,
-                let book = coordinator.booksById[bookId]
-            else {
-                return UICollectionViewCell()
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: HistoryBookCell.reuseIdentifier,
+                for: indexPath
+            ) as? HistoryBookCell else {
+                preconditionFailure("HistoryBookCell must be registered")
+            }
+
+            guard let coordinator, let book = coordinator.booksById[bookId] else {
+                return cell
             }
 
             cell.configure(
@@ -145,6 +145,7 @@ struct HistoryCollectionView: UIViewRepresentable {
         private var lastFavoriteIds: Set<Int> = []
         private var pendingUpdate: (parent: HistoryCollectionView, animated: Bool)?
         private var isUpdateScheduled = false
+        private var latestUpdateToken = 0
 
         init(parent: HistoryCollectionView) {
             self.parent = parent
@@ -219,14 +220,24 @@ struct HistoryCollectionView: UIViewRepresentable {
             from books: [BooksData],
             previousBooksById: [Int: BooksData]
         ) -> BooksState {
-            let newIds = books.map(\.id)
-            let changedTitles = Set(books.compactMap { book -> Int? in
-                guard let oldBook = previousBooksById[book.id] else { return nil }
-                return oldBook.book != book.book ? book.id : nil
-            })
-            let booksById = Dictionary(uniqueKeysWithValues: books.map { ($0.id, $0) })
+            var newIds: [Int] = []
+            var newBooksById: [Int: BooksData] = [:]
+            newIds.reserveCapacity(books.count)
+            newBooksById.reserveCapacity(books.count)
 
-            return BooksState(ids: newIds, booksById: booksById, changedTitles: changedTitles)
+            for book in books where newBooksById[book.id] == nil {
+                newIds.append(book.id)
+                newBooksById[book.id] = book
+            }
+
+            let changedTitles = Set(newIds.compactMap { id -> Int? in
+                guard let oldBook = previousBooksById[id], let newBook = newBooksById[id] else {
+                    return nil
+                }
+                return oldBook.book != newBook.book ? id : nil
+            })
+
+            return BooksState(ids: newIds, booksById: newBooksById, changedTitles: changedTitles)
         }
 
         private func applyOrderChange(
@@ -247,7 +258,9 @@ struct HistoryCollectionView: UIViewRepresentable {
                 + collectionView.contentInset.right
 
             let oldProgress: CGFloat
-            if oldMaxScroll > 0 {
+            if newParent.isRTL, !collectionView.didSetInitialRTLOffset {
+                oldProgress = 0
+            } else if oldMaxScroll > 0 {
                 let raw = newParent.isRTL
                     ? (oldMaxOffsetX - collectionView.contentOffset.x)
                     : (collectionView.contentOffset.x + collectionView.contentInset.left)
@@ -256,11 +269,16 @@ struct HistoryCollectionView: UIViewRepresentable {
                 oldProgress = 0
             }
 
+            latestUpdateToken += 1
+            let updateToken = latestUpdateToken
             let existingIds = Set(oldIds)
-            let shouldAnimate = animated && !oldIds.isEmpty && !UIAccessibility.isReduceMotionEnabled
+            let shouldAnimate = animated
+                && !oldIds.isEmpty
+                && collectionView.window != nil
+                && !UIAccessibility.isReduceMotionEnabled
 
             orderedBookIds = newIds
-            prepareLayoutForOrderChange(
+            let batchUpdateID = prepareLayoutForOrderChange(
                 layout: layout,
                 collectionView: collectionView,
                 shouldAnimate: shouldAnimate,
@@ -278,6 +296,8 @@ struct HistoryCollectionView: UIViewRepresentable {
 
             dataSource.apply(snapshot, animatingDifferences: shouldAnimate) { [weak self] in
                 self?.handleOrderChangeCompletion(
+                    updateToken: updateToken,
+                    batchUpdateID: batchUpdateID,
                     newParent: newParent,
                     oldProgress: oldProgress
                 )
@@ -290,22 +310,34 @@ struct HistoryCollectionView: UIViewRepresentable {
             shouldAnimate: Bool,
             oldProgress: CGFloat,
             rowCount: Int
-        ) {
+        ) -> Int? {
+            let batchUpdateID: Int?
             if shouldAnimate {
-                layout.beginBatchUpdate(targetProgress: oldProgress, in: collectionView)
+                batchUpdateID = layout.beginBatchUpdate(targetProgress: oldProgress, in: collectionView)
             } else {
+                layout.clearBatchUpdateState()
                 layout.markNeedsDataRebuild()
+                batchUpdateID = nil
             }
             layout.rowCount = rowCount
+            return batchUpdateID
         }
 
         private func handleOrderChangeCompletion(
+            updateToken: Int,
+            batchUpdateID: Int?,
             newParent: HistoryCollectionView,
             oldProgress: CGFloat
         ) {
-            guard let layout, let collectionView else { return }
+            guard let layout, latestUpdateToken == updateToken else { return }
 
-            layout.clearBatchUpdateState()
+            if let batchUpdateID {
+                layout.clearBatchUpdateState(id: batchUpdateID)
+            } else {
+                layout.clearBatchUpdateState()
+            }
+
+            guard let collectionView, collectionView.bounds.width > 0 else { return }
 
             let newViewport = max(
                 0,
@@ -365,8 +397,8 @@ struct HistoryCollectionView: UIViewRepresentable {
         // MARK: - Selection & Menu
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-            guard indexPath.item < orderedBookIds.count,
-                  let book = booksById[orderedBookIds[indexPath.item]]
+            guard let bookId = dataSource?.itemIdentifier(for: indexPath),
+                  let book = booksById[bookId]
             else { return }
             parent.onOpen(book)
         }
@@ -377,8 +409,8 @@ struct HistoryCollectionView: UIViewRepresentable {
             point: CGPoint
         ) -> UIContextMenuConfiguration? {
             guard let indexPath = indexPaths.first,
-                  indexPath.item < orderedBookIds.count,
-                  let book = booksById[orderedBookIds[indexPath.item]]
+                  let bookId = dataSource?.itemIdentifier(for: indexPath),
+                  let book = booksById[bookId]
             else { return nil }
 
             return UIContextMenuConfiguration(

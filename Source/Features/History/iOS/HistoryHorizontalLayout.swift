@@ -60,7 +60,8 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
     private var insertingIndexPaths: Set<IndexPath> = []
     private var deletingIndexPaths: Set<IndexPath> = []
     private var movedFromByNewIndexPath: [IndexPath: IndexPath] = [:]
-    private var pendingScrollProgress: CGFloat?
+    private var pendingScrollProgress: (id: Int, progress: CGFloat)?
+    private var batchUpdateID = 0
 
     var hasPendingUpdate: Bool {
         pendingScrollProgress != nil
@@ -76,7 +77,8 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
     }
 
     /// Panggil SEBELUM mengubah `rowCount` agar posisi lama tetap tercatat dengan jumlah baris lama.
-    func beginBatchUpdate(targetProgress: CGFloat, in collectionView: UICollectionView) {
+    @discardableResult
+    func beginBatchUpdate(targetProgress: CGFloat, in collectionView: UICollectionView) -> Int {
         let oldProgress = scrollProgress(in: collectionView)
         var snapshot: [IndexPath: UICollectionViewLayoutAttributes] = [:]
         snapshot.reserveCapacity(baseAttributes.count)
@@ -89,9 +91,17 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
             )
         }
 
+        batchUpdateID += 1
         previousAttributesByIndexPath = snapshot
-        pendingScrollProgress = targetProgress
+        pendingScrollProgress = (batchUpdateID, targetProgress)
         needsBaseRebuild = true
+        return batchUpdateID
+    }
+
+    func clearBatchUpdateState(id: Int) {
+        if pendingScrollProgress?.id == id {
+            pendingScrollProgress = nil
+        }
     }
 
     func clearBatchUpdateState() {
@@ -100,7 +110,7 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
 
     override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
         guard let collectionView,
-              let targetProgress = pendingScrollProgress,
+              let targetProgress = pendingScrollProgress?.progress,
               !collectionView.isDragging,
               !collectionView.isDecelerating
         else {
@@ -158,8 +168,11 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
             return super.initialLayoutAttributesForAppearingItem(at: itemIndexPath)
         }
 
-        if insertingIndexPaths.contains(itemIndexPath), itemIndexPath.item < baseAttributes.count {
-            let targetProgress = pendingScrollProgress ?? scrollProgress(in: collectionView)
+        if insertingIndexPaths.contains(itemIndexPath),
+           itemIndexPath.section == 0,
+           itemIndexPath.item < baseAttributes.count
+        {
+            let targetProgress = pendingScrollProgress?.progress ?? scrollProgress(in: collectionView)
             let attr = shiftedAttribute(
                 from: baseAttributes[itemIndexPath.item],
                 progress: targetProgress,
@@ -221,7 +234,9 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         super.prepare()
         guard let collectionView else { return }
 
-        let itemCount = collectionView.numberOfItems(inSection: 0)
+        let itemCount = collectionView.numberOfSections > 0
+            ? collectionView.numberOfItems(inSection: 0)
+            : 0
         let viewport = viewportWidth(for: collectionView)
 
         let shouldRebuild = needsBaseRebuild
