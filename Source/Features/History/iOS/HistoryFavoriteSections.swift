@@ -15,15 +15,53 @@ import SwiftUI
 struct HistorySection: View {
     let books: [BooksData]
     var viewModel: HistoryViewModel
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(iOSNavigationManager.self) private var navigationManager: iOSNavigationManager
+
+    private var rowCount: Int {
+        switch books.count {
+        case 0 ... 4: 1
+        case 5 ... 8: 2
+        default: 3
+        }
+    }
+
+    private var totalHeight: CGFloat {
+        CGFloat(rowCount) * 50 + CGFloat(max(0, rowCount - 1)) * 10 + 8
+    }
+
+    private var titleFont: UIFont {
+        UIFont(name: ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 20)
+            ?? .preferredFont(forTextStyle: .body)
+    }
 
     var body: some View {
         Section(header: Text(.Library.history)) {
-            HistoryHorizontalGrid(books: books, viewModel: viewModel)
-                .padding(.top, 12)
+            HistoryCollectionView(
+                books: books,
+                favoriteIds: Set(viewModel.favoriteBookIds),
+                titleFont: titleFont,
+                isRTL: layoutDirection == .rightToLeft,
+                onOpen: { book in
+                    let lastId = viewModel.entriesByBookId[book.id]?.lastContentId
+                    navigationManager.openBook(book, options: OpenBookOptions(contentId: lastId))
+                },
+                onToggleFavorite: { bookId in
+                    viewModel.toggleFavorite(bookId)
+                },
+                onShowInfo: { book in
+                    navigationManager.selectedBookForInfo = book
+                },
+                onRemoveHistory: { bookId in
+                    viewModel.removeHistory(for: bookId)
+                }
+            )
+            .frame(height: totalHeight)
+            .padding(.top, 8)
         }
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
     }
 }
 

@@ -10,6 +10,19 @@ struct iOSHistoryView: View {
     @Environment(iOSNavigationManager.self) private var navigationManager: iOSNavigationManager
     var donationManager = DonationManager.shared
 
+    private var showsDonationPrompt: Bool {
+        donationManager.shouldShowDonation
+    }
+
+    private var showsExtraDonationCard: Bool {
+        guard !showsDonationPrompt else { return false }
+        #if DEBUG
+        return true
+        #else
+        return viewModel.historyBooks.count > 10 && viewModel.favoriteBooks.count > 5
+        #endif
+    }
+
     var body: some View {
         let filteredFavorites = viewModel.filteredFavorites
         let filteredHistory = viewModel.filteredHistory
@@ -19,7 +32,7 @@ struct iOSHistoryView: View {
                 HistorySection(books: filteredHistory, viewModel: viewModel)
             }
 
-            if donationManager.shouldShowDonation {
+            if showsDonationPrompt {
                 DonationCardSection(topPad: 26, btmPad: 4)
             }
 
@@ -32,76 +45,22 @@ struct iOSHistoryView: View {
                         navigationManager.openBook(book, options: OpenBookOptions(contentId: lastId))
                     }
                 )
-            } else if filteredFavorites.isEmpty {
-                HistoryEmptyState(searchText: viewModel.searchText)
             }
 
-            #if DEBUG
-            DonationCardSection(topPad: 12, btmPad: 24)
-            #else
-            if filteredHistory.count > 10,
-               filteredFavorites.count > 5,
-               !donationManager.shouldShowDonation
-            {
+            if filteredHistory.isEmpty, filteredFavorites.isEmpty {
+                HistoryEmptyState(searchText: viewModel.searchText)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+
+            if showsExtraDonationCard {
                 DonationCardSection(topPad: 12, btmPad: 24)
             }
-            #endif
         }
         .refreshable {
-            CloudKitSyncManager.shared.fetchChanges()
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            await CloudKitSyncManager.shared.fetchChangesAsync()
         }
         .withActiveIntegrationStates()
         .navigationTitle(Text(.Library.historyAndFavorites))
-    }
-}
-
-// MARK: - iOSAddFavoriteSheet
-
-struct iOSAddFavoriteSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    var viewModel: HistoryViewModel
-    @State private var searchText = ""
-    @State private var searchViewModel = SearchViewModel()
-
-    var body: some View {
-        NavigationStack {
-            SearchFilterUIKitView(
-                viewModel: searchViewModel,
-                displayedCategories: searchViewModel.displayedCategories,
-                updateTrigger: searchViewModel.updateTrigger
-            )
-            .ignoresSafeArea(edges: [.vertical])
-            .navigationTitle("Select Favorites")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "Search Books")
-            .onChange(of: searchText) { _, newValue in
-                searchViewModel.filterText = newValue
-                searchViewModel.updateDisplayedCategories()
-            }
-            .onAppear {
-                searchViewModel.setSelectedBooks(Set(viewModel.favoriteBookIds))
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        let newFavs = searchViewModel.selectedBookIds
-                        let currentFavs = Set(viewModel.favoriteBookIds)
-                        for id in newFavs.subtracting(currentFavs) {
-                            viewModel.toggleFavorite(id)
-                        }
-                        for id in currentFavs.subtracting(newFavs) {
-                            viewModel.toggleFavorite(id)
-                        }
-                        dismiss()
-                    }
-                    .fontWeight(.bold)
-                }
-            }
-        }
-        .themeTint()
     }
 }
