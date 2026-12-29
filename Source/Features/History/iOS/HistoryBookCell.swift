@@ -37,12 +37,14 @@ final class HistoryBookCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        let radius = bounds.height / 2
+        contentView.layer.cornerRadius = radius
         layer.shadowPath = UIBezierPath(
             roundedRect: bounds,
-            cornerRadius: contentView.layer.cornerRadius
+            cornerRadius: radius
         ).cgPath
 
-        let effect = UIFocusHaloEffect(roundedRect: bounds, cornerRadius: contentView.layer.cornerRadius, curve: .continuous)
+        let effect = UIFocusHaloEffect(roundedRect: bounds, cornerRadius: radius, curve: .continuous)
         effect.referenceView = self
         focusEffect = effect
     }
@@ -71,7 +73,6 @@ final class HistoryBookCell: UICollectionViewCell {
         layer.masksToBounds = false
 
         contentView.backgroundColor = .appCellBackground
-        contentView.layer.cornerRadius = 25
         contentView.layer.cornerCurve = .continuous
         contentView.layer.borderWidth = 0.3
         contentView.layer.borderColor = UIColor.secondarySystemFill.cgColor

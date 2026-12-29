@@ -270,6 +270,7 @@
 		4BC6FB0430E3A24900094AE6 /* iOSAddFavoriteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6FB0330E3A24900094AE6 /* iOSAddFavoriteSheet.swift */; };
 		4BCCCB622F9C41310027EC18 /* CopyableResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BCCCB612F9C41310027EC18 /* CopyableResult.swift */; };
 		4BCCCB632F9C41310027EC18 /* CopyableResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BCCCB612F9C41310027EC18 /* CopyableResult.swift */; };
+		4BD11B8B30E3D7450085E692 /* HistoryGridMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */; };
 		4BD568C130D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */; };
 		4BD568C230D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */; };
 		4BD568C430D3B6AC00065266 /* AnnotationDragPromiseHandle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C330D3B6AC00065266 /* AnnotationDragPromiseHandle.swift */; };
@@ -1145,6 +1146,7 @@
 		4BC6FB0130E3A1D700094AE6 /* HistoryCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCollectionView.swift; sourceTree = "<group>"; };
 		4BC6FB0330E3A24900094AE6 /* iOSAddFavoriteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSAddFavoriteSheet.swift; sourceTree = "<group>"; };
 		4BCCCB612F9C41310027EC18 /* CopyableResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyableResult.swift; sourceTree = "<group>"; };
+		4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryGridMetrics.swift; sourceTree = "<group>"; };
 		4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationsOutlineDataSource+Dragging.swift"; sourceTree = "<group>"; };
 		4BD568C330D3B6AC00065266 /* AnnotationDragPromiseHandle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationDragPromiseHandle.swift; sourceTree = "<group>"; };
 		4BD6C33B2EE6AA7F008684E3 /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
@@ -2520,6 +2522,7 @@
 		FE6000080000000000000008 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */,
 				4BC6FAFF30E3A1A900094AE6 /* HistoryBookCell.swift */,
 				4BC6FB0130E3A1D700094AE6 /* HistoryCollectionView.swift */,
 				F3D38A912FD47C3200387BA4 /* HistoryComponents.swift */,
@@ -3744,6 +3747,7 @@
 				F305778E2FA463B1005732C6 /* ViewOptionsView.swift in Sources */,
 				F305778F2FA463B1005732C6 /* iOSIbarotTextView.swift in Sources */,
 				F30577902FA463B1005732C6 /* iOSNavigationManager.swift in Sources */,
+				4BD11B8B30E3D7450085E692 /* HistoryGridMetrics.swift in Sources */,
 				F36D684D2FC5C76D0028F298 /* HistoryViewModel.swift in Sources */,
 				F321E02D2FC7059100CB37DD /* CloudKitSyncable.swift in Sources */,
 				F30577922FA463B1005732C6 /* BookListWrapper.swift in Sources */,

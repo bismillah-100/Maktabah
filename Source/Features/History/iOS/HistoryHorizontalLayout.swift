@@ -17,7 +17,7 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         }
     }
 
-    var cardHeight: CGFloat = 50 {
+    var cardHeight: CGFloat = HistoryGridMetrics.cardHeight {
         didSet {
             if oldValue != cardHeight {
                 needsBaseRebuild = true
@@ -26,7 +26,7 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         }
     }
 
-    var cardSpacing: CGFloat = 10 {
+    var cardSpacing: CGFloat = HistoryGridMetrics.cardSpacing {
         didSet {
             if oldValue != cardSpacing {
                 needsBaseRebuild = true
@@ -117,20 +117,8 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
             return proposedContentOffset
         }
 
-        let viewport = viewportWidth(for: collectionView)
-        let maxScroll = max(0, contentSize.width - viewport)
-        let minX = -collectionView.contentInset.left
-        let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
-
-        guard maxScroll > 0 else {
-            return CGPoint(x: minX, y: -collectionView.contentInset.top)
-        }
-
-        let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let targetX = isRTL
-            ? (maxX - targetProgress * maxScroll)
-            : (minX + targetProgress * maxScroll)
-        return CGPoint(x: min(maxX, max(minX, targetX)), y: -collectionView.contentInset.top)
+        let targetX = contentOffsetX(forProgress: targetProgress, in: collectionView)
+        return CGPoint(x: targetX, y: -collectionView.contentInset.top)
     }
 
     override func prepare(forCollectionViewUpdates updateItems: [UICollectionViewUpdateItem]) {
@@ -285,24 +273,44 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
         contentSize = CGSize(width: max(maxRowWidth, viewport), height: totalHeight)
     }
 
-    private func viewportWidth(for collectionView: UICollectionView) -> CGFloat {
+    func viewportWidth(for collectionView: UICollectionView) -> CGFloat {
         max(0, collectionView.bounds.width - collectionView.contentInset.left - collectionView.contentInset.right)
+    }
+
+    func maxScrollDistance(in collectionView: UICollectionView) -> CGFloat {
+        max(0, contentSize.width - viewportWidth(for: collectionView))
+    }
+
+    func contentOffsetX(
+        forProgress progress: CGFloat,
+        in collectionView: UICollectionView,
+        clamped: Bool = true
+    ) -> CGFloat {
+        let minX = -collectionView.contentInset.left
+        let maxScroll = maxScrollDistance(in: collectionView)
+        guard maxScroll > 0 else { return minX }
+
+        let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
+        let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let rawX = isRTL ? (maxX - progress * maxScroll) : (minX + progress * maxScroll)
+        return clamped ? min(maxX, max(minX, rawX)) : rawX
     }
 
     /// Progres gulir dari tepi awal (0.0) ke tepi akhir (1.0).
     /// Boleh < 0 atau > 1 saat bounce.
-    private func scrollProgress(in collectionView: UICollectionView) -> CGFloat {
-        let viewport = viewportWidth(for: collectionView)
-        let maxScroll = max(0, contentSize.width - viewport)
+    func scrollProgress(in collectionView: UICollectionView, clamped: Bool = false) -> CGFloat {
+        let maxScroll = maxScrollDistance(in: collectionView)
         guard maxScroll > 0 else { return 0 }
 
         let isRTL = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let raw: CGFloat
         if isRTL {
-            let maxOffsetX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
-            return (maxOffsetX - collectionView.contentOffset.x) / maxScroll
+            let maxX = contentSize.width - collectionView.bounds.width + collectionView.contentInset.right
+            raw = (maxX - collectionView.contentOffset.x) / maxScroll
         } else {
-            return (collectionView.contentOffset.x + collectionView.contentInset.left) / maxScroll
+            raw = (collectionView.contentOffset.x + collectionView.contentInset.left) / maxScroll
         }
+        return clamped ? min(1, max(0, raw)) : raw
     }
 
     private func shiftX(forRow row: Int, progress: CGFloat, collectionView: UICollectionView) -> CGFloat {
@@ -334,18 +342,20 @@ final class HistoryHorizontalLayout: UICollectionViewLayout {
     }
 
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
-        guard let collectionView, !baseAttributes.isEmpty else { return [] }
+        guard let collectionView, !baseAttributes.isEmpty, rowCount > 0 else { return [] }
         let progress = scrollProgress(in: collectionView)
+        let rowShifts = (0 ..< rowCount).map {
+            shiftX(forRow: $0, progress: progress, collectionView: collectionView)
+        }
 
         var result: [UICollectionViewLayoutAttributes] = []
-        result.reserveCapacity(baseAttributes.count)
-
         for base in baseAttributes {
-            // Uji interseksi setelah origin.x digeser agar cell di tepi tidak hilang
-            let shifted = shiftedAttribute(from: base, progress: progress, collectionView: collectionView)
-            if shifted.frame.intersects(rect) {
-                result.append(shifted)
-            }
+            let dx = rowShifts[base.indexPath.item % max(1, rowCount)]
+            guard base.frame.offsetBy(dx: dx, dy: 0).intersects(rect),
+                  let copy = base.copy() as? UICollectionViewLayoutAttributes
+            else { continue }
+            copy.frame.origin.x += dx
+            result.append(copy)
         }
         return result
     }

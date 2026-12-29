@@ -123,8 +123,6 @@ extension BooksData {
     ]
 
     let mockNavManager = iOSNavigationManager()
-    let titleFont = UIFont(name: ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 20)
-        ?? .preferredFont(forTextStyle: .body)
 
     NavigationStack {
         VStack(alignment: .leading) {
@@ -136,14 +134,16 @@ extension BooksData {
             HistoryCollectionView(
                 books: mockBooks,
                 favoriteIds: [1, 3],
-                titleFont: titleFont,
+                titleFont: HistoryGridMetrics.titleFont,
                 isRTL: true,
                 onOpen: { _ in },
                 onToggleFavorite: { _ in },
                 onShowInfo: { _ in },
                 onRemoveHistory: { _ in }
             )
-            .frame(height: 178)
+            .frame(height: HistoryGridMetrics.totalHeight(
+                for: HistoryGridMetrics.rowCount(for: mockBooks.count)
+            ))
 
             Spacer()
         }

@@ -19,19 +19,17 @@ final class HistoryCollectionViewContainer: UICollectionView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let hasPendingUpdate = (collectionViewLayout as? HistoryHorizontalLayout)?.hasPendingUpdate ?? false
-        let viewportWidth = bounds.width - contentInset.left - contentInset.right
+        guard isRTL,
+              !didSetInitialRTLOffset,
+              let layout = collectionViewLayout as? HistoryHorizontalLayout,
+              !layout.hasPendingUpdate,
+              bounds.width > 0,
+              layout.maxScrollDistance(in: self) > 0
+        else { return }
 
-        if isRTL,
-           !didSetInitialRTLOffset,
-           !hasPendingUpdate,
-           bounds.width > 0,
-           contentSize.width > viewportWidth
-        {
-            didSetInitialRTLOffset = true
-            let maxX = contentSize.width - bounds.width + contentInset.right
-            setContentOffset(CGPoint(x: maxX, y: -contentInset.top), animated: false)
-        }
+        didSetInitialRTLOffset = true
+        let targetX = layout.contentOffsetX(forProgress: 0, in: self)
+        setContentOffset(CGPoint(x: targetX, y: -contentInset.top), animated: false)
     }
 }
 
@@ -48,9 +46,9 @@ struct HistoryCollectionView: UIViewRepresentable {
     let favoriteIds: Set<Int>
     let titleFont: UIFont
     let isRTL: Bool
-    let cardHeight: CGFloat = 50
-    let cardSpacing: CGFloat = 10
-    let maxCardWidth: CGFloat = 250
+    let cardHeight = HistoryGridMetrics.cardHeight
+    let cardSpacing = HistoryGridMetrics.cardSpacing
+    let maxCardWidth = HistoryGridMetrics.maxCardWidth
 
     let onOpen: (BooksData) -> Void
     let onToggleFavorite: (Int) -> Void
@@ -58,11 +56,7 @@ struct HistoryCollectionView: UIViewRepresentable {
     let onRemoveHistory: (Int) -> Void
 
     private var rowCount: Int {
-        switch books.count {
-        case 0 ... 4: 1
-        case 5 ... 8: 2
-        default: 3
-        }
+        HistoryGridMetrics.rowCount(for: books.count)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -82,7 +76,7 @@ struct HistoryCollectionView: UIViewRepresentable {
         cv.showsVerticalScrollIndicator = false
         cv.alwaysBounceVertical = false
         cv.contentInsetAdjustmentBehavior = .never
-        cv.contentInset = UIEdgeInsets(top: 4, left: 16, bottom: 4, right: 16)
+        cv.contentInset = HistoryGridMetrics.contentInset
         cv.semanticContentAttribute = isRTL ? .forceRightToLeft : .forceLeftToRight
         cv.clipsToBounds = false
         cv.delegate = context.coordinator
@@ -157,7 +151,7 @@ struct HistoryCollectionView: UIViewRepresentable {
             else { return 120 }
 
             let computed = HistoryBookCell.fittingWidth(for: book.book, font: parent.titleFont)
-            return min(parent.maxCardWidth, max(84, computed))
+            return min(HistoryGridMetrics.maxCardWidth, max(HistoryGridMetrics.minCardWidth, computed))
         }
 
         func updateData(parent newParent: HistoryCollectionView, animated: Bool) {
@@ -249,25 +243,10 @@ struct HistoryCollectionView: UIViewRepresentable {
         ) {
             guard let dataSource, let collectionView, let layout else { return }
 
-            let oldViewport = max(
-                0,
-                collectionView.bounds.width - collectionView.contentInset.left - collectionView.contentInset.right
-            )
-            let oldMaxScroll = max(0, collectionView.contentSize.width - oldViewport)
-            let oldMaxOffsetX = collectionView.contentSize.width - collectionView.bounds.width
-                + collectionView.contentInset.right
-
-            let oldProgress: CGFloat
-            if newParent.isRTL, !collectionView.didSetInitialRTLOffset {
-                oldProgress = 0
-            } else if oldMaxScroll > 0 {
-                let raw = newParent.isRTL
-                    ? (oldMaxOffsetX - collectionView.contentOffset.x)
-                    : (collectionView.contentOffset.x + collectionView.contentInset.left)
-                oldProgress = min(1, max(0, raw / oldMaxScroll))
-            } else {
-                oldProgress = 0
-            }
+            let isInitialRTL = newParent.isRTL && !collectionView.didSetInitialRTLOffset
+            let oldProgress: CGFloat = isInitialRTL
+                ? 0
+                : layout.scrollProgress(in: collectionView, clamped: true)
 
             latestUpdateToken += 1
             let updateToken = latestUpdateToken
@@ -339,33 +318,13 @@ struct HistoryCollectionView: UIViewRepresentable {
 
             guard let collectionView, collectionView.bounds.width > 0 else { return }
 
-            let newViewport = max(
-                0,
-                collectionView.bounds.width - collectionView.contentInset.left
-                    - collectionView.contentInset.right
-            )
-            if newParent.isRTL, collectionView.contentSize.width > newViewport {
+            if newParent.isRTL, layout.maxScrollDistance(in: collectionView) > 0 {
                 collectionView.markInitialRTLOffsetApplied()
             }
 
             guard !collectionView.isDragging, !collectionView.isDecelerating else { return }
 
-            let newMaxScroll = max(0, collectionView.contentSize.width - newViewport)
-            let minX = -collectionView.contentInset.left
-            let maxX = collectionView.contentSize.width - collectionView.bounds.width
-                + collectionView.contentInset.right
-            let clampedX = newMaxScroll > 0
-                ? min(
-                    maxX,
-                    max(
-                        minX,
-                        newParent.isRTL
-                            ? (maxX - oldProgress * newMaxScroll)
-                            : (minX + oldProgress * newMaxScroll)
-                    )
-                )
-                : minX
-
+            let clampedX = layout.contentOffsetX(forProgress: oldProgress, in: collectionView)
             if abs(collectionView.contentOffset.x - clampedX) > 1 {
                 collectionView.setContentOffset(
                     CGPoint(x: clampedX, y: -collectionView.contentInset.top),

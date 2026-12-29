@@ -19,20 +19,11 @@ struct HistorySection: View {
     @Environment(iOSNavigationManager.self) private var navigationManager: iOSNavigationManager
 
     private var rowCount: Int {
-        switch books.count {
-        case 0 ... 4: 1
-        case 5 ... 8: 2
-        default: 3
-        }
+        HistoryGridMetrics.rowCount(for: books.count)
     }
 
     private var totalHeight: CGFloat {
-        CGFloat(rowCount) * 50 + CGFloat(max(0, rowCount - 1)) * 10 + 8
-    }
-
-    private var titleFont: UIFont {
-        UIFont(name: ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 20)
-            ?? .preferredFont(forTextStyle: .body)
+        HistoryGridMetrics.totalHeight(for: rowCount)
     }
 
     var body: some View {
@@ -40,7 +31,7 @@ struct HistorySection: View {
             HistoryCollectionView(
                 books: books,
                 favoriteIds: Set(viewModel.favoriteBookIds),
-                titleFont: titleFont,
+                titleFont: HistoryGridMetrics.titleFont,
                 isRTL: layoutDirection == .rightToLeft,
                 onOpen: { book in
                     let lastId = viewModel.entriesByBookId[book.id]?.lastContentId
