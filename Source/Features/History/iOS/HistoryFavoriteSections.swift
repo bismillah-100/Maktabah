@@ -49,10 +49,10 @@ struct HistorySection: View {
             .frame(height: totalHeight)
             .padding(.top, 8)
             .animation(.snappy(duration: 0.3), value: rowCount)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         }
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
     }
 }
 
