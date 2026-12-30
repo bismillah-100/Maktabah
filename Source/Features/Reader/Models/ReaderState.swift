@@ -18,10 +18,6 @@ struct CleanedTextResult {
     let coloredRanges: [NSRange] // Range dalam string 'text'
 }
 
-enum PullDirection {
-    case prev, next
-}
-
 /// State untuk satu instance viewer (bisa untuk mode berbeda)
 struct ReaderState: Codable {
     var currentBook: BooksData?
