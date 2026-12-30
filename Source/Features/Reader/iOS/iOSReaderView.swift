@@ -14,6 +14,12 @@ struct iOSReaderView: View {
     @State private var showingSearch = false
     @State private var tappedAnnotationId: Int64?
 
+    /// Workaround: UINavigationBar can keep a stale `.principal` width after
+    /// `.compact -> .regular` transitions or sidebar dismissal until identity resets.
+    @State private var detailWidth: Int = 0
+    @State private var principalRevision = 0
+    @State private var lastResetDetailWidth = 0
+
     init(book: BooksData,
          viewModel: ReaderViewModel? = nil,
          initialContentId: Int? = nil,
@@ -42,6 +48,26 @@ struct iOSReaderView: View {
             showingAnnotationActionSheet: $showingAnnotationActionSheet
         )
         .equatable()
+        .onGeometryChange(for: Int.self, of: { proxy in
+            Int(proxy.size.width.rounded())
+        }, action: { newWidth in
+            guard !MaktabahApp.isIpad,
+                  isReaderTabView
+            else { return }
+            detailWidth = newWidth
+        })
+        .task(id: detailWidth) {
+            guard !MaktabahApp.isIpad,
+                  isReaderTabView,
+                  bManager.openTabs.count > 1,
+                  detailWidth > 0,
+                  lastResetDetailWidth != detailWidth
+            else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            lastResetDetailWidth = detailWidth
+            principalRevision &+= 1
+        }
         .preferredColorScheme(isDarkMode ? .dark : .light)
         .navigationTitle(isReaderTabView ? "" : book.book)
         .navigationBarTitleDisplayMode(.inline)
@@ -51,6 +77,7 @@ struct iOSReaderView: View {
                 ToolbarItem(placement: .principal) {
                     if bManager.openTabs.count > 1 {
                         ReaderTabsView()
+                            .id(principalRevision)
                     } else {
                         Text(book.book)
                             .font(ReaderViewModel.kfgqpc)
