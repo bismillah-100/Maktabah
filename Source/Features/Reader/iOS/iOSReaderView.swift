@@ -285,16 +285,16 @@ extension _ReaderTextContentView: @MainActor Equatable {
             lhs.viewModel === rhs.viewModel &&
             !rhs.viewModel.needsScrollRestore &&
             lhs.viewModel.currentContentId == rhs.viewModel.currentContentId &&
-            lhs.viewModel.contentText == rhs.viewModel.contentText &&
-            lhs.viewModel.currentAnnotations == rhs.viewModel.currentAnnotations &&
-            lhs.viewModel.searchEvent == rhs.viewModel.searchEvent &&
             lhs.viewModel.annotationEvent == rhs.viewModel.annotationEvent &&
+            lhs.viewModel.searchEvent == rhs.viewModel.searchEvent &&
             lhs.textViewState.showHarakat == rhs.textViewState.showHarakat &&
             lhs.textViewState.enhancedUnderline == rhs.textViewState.enhancedUnderline &&
-            lhs.textViewState.fontName == rhs.textViewState.fontName &&
             lhs.textViewState.fontSize == rhs.textViewState.fontSize &&
             lhs.textViewState.lineHeight == rhs.textViewState.lineHeight &&
-            lhs.textViewState.backgroundColorIndex == rhs.textViewState.backgroundColorIndex
+            lhs.textViewState.backgroundColorIndex == rhs.textViewState.backgroundColorIndex &&
+            lhs.textViewState.fontName == rhs.textViewState.fontName &&
+            lhs.viewModel.currentAnnotations == rhs.viewModel.currentAnnotations &&
+            lhs.viewModel.contentText == rhs.viewModel.contentText
     }
 }
 
