@@ -217,11 +217,11 @@ func makeUIView(context: Context) -> UICollectionView {
 `HistoryHorizontalLayout` adalah `UICollectionViewLayout` kustom untuk *carousel* multi-baris:
 
 * Item dibagi ke baris secara interleaved dengan `row = item % rowCount`. Setiap baris mengalir horizontal; lebar item berasal dari `widthProvider` (`HistoryBookCell.fittingWidth` dibatasi `minCardWidth`–`maxCardWidth`).
-* `HistoryGridMetrics` mengatur tinggi kartu, jarak antar-kartu, jumlah baris (1–3), dan lazimnya *content inset*.
+* `HistoryGridMetrics` mengatur tinggi kartu, jarak antar-kartu, jumlah baris (1–3), serta *content inset*.
 * `pinShortRowsToLeading` menentukan perilaku baris pendek: `true` menempelkan baris pada tepi awal, sedangkan `false` ikut menggeser baris agar ujung akhirnya sejajar dengan baris terpanjang.
 * Arah RTL ditangani oleh `flipsHorizontallyInOppositeLayoutDirection = true` dengan `developmentLayoutDirection = .leftToRight`; kode tidak lagi melakukan inversi offset/progres manual agar tidak terjadi pembalikan ganda.
 * Metode bantu `viewportWidth(for:)`, `maxScrollDistance(in:)`, `contentOffsetX(forProgress:in:clamped:)`, dan `scrollProgress(in:clamped:)` menyatukan matematika gulir. `contentSize` memakai lebar baris terpanjang atau lebar viewport minimum.
-* `shiftX(forRow:progress:collectionView:)` menghitung pergeseran tiap baris secara proporsional; `layoutAttributesForElements(in:)` memprakuantum pergeseran baris sekali per *pass* agar pemanggilan atribut tidak mengulang kalkulasi.
+* `shiftX(forRow:progress:collectionView:)` menghitung pergeseran tiap baris secara proporsional; `layoutAttributesForElements(in:)` melakukan *precompute* pergeseran baris sekali per *pass* agar pemanggilan atribut tidak mengulang kalkulasi.
 * Saat update batch, `beginBatchUpdate` menyimpan salinan atribut yang sudah digeser, `prepare(forCollectionViewUpdates:)` mencatat item insert/delete/move untuk atribut transisi (termasuk `initialLayoutAttributesForAppearingItem` dan `finalLayoutAttributesForDisappearingItem`), dan `targetContentOffset(forProposedContentOffset:)` mengembalikan offset yang mempertahankan progres gulir lama.
 
 ### HistoryGridMetrics (Enum)
@@ -257,8 +257,6 @@ enum HistoryGridMetrics {
 ### BookCard (Struct)
 
 `BookCard` adalah kartu kitab favorit di daftar vertikal `FavoritesSection`:
-
-#### Popover Tekan-Lama (*Long-Press Context Popover*)
 
 * **Aksi Ketuk Utama**: Membuka kitab melalui `navigationManager.openBook(book, options: ...)`.
 * **Tombol Favorit**: Memanggil `viewModel.toggleFavorite(book.id)` dengan ikon bintang penuh/kosong.
