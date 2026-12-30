@@ -42,23 +42,30 @@ struct iPhoneLayout: View {
         .sheet(isPresented: $showingAddFavorites) {
             iOSAddFavoriteSheet(viewModel: HistoryViewModel.shared)
         }
-        .onAppear {
-            selectedTab = savedSelectedTab
-        }
         .onChange(of: selectedTab) { _, newValue in
             savedSelectedTab = newValue
-            bManager.switchToMode(newValue.appMode)
         }
     }
 
     // MARK: - Tab Contents
+
+    private func readerBinding(for tab: iOSTab) -> Binding<BooksData?> {
+        Binding(
+            get: { selectedTab == tab ? bManager.selectedBook : nil },
+            set: { newValue in
+                if selectedTab == tab {
+                    bManager.selectedBook = newValue
+                }
+            }
+        )
+    }
 
     private var viewerTabContent: some View {
         NavigationStack {
             iOSLibraryView()
                 .navigationTitle(iOSTab.viewer.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .viewer),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -75,7 +82,7 @@ struct iPhoneLayout: View {
             SearchModeView()
                 .navigationTitle(iOSTab.search.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .search),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -92,7 +99,7 @@ struct iPhoneLayout: View {
             AuthorModeView()
                 .navigationTitle(iOSTab.author.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .author),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -109,7 +116,7 @@ struct iPhoneLayout: View {
             AnnotationListView()
                 .navigationTitle(iOSTab.annotations.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .annotations),
                     manager: bManager
                 )
                 .toolbarGeneral(showSettings: $showSettings)
@@ -121,7 +128,7 @@ struct iPhoneLayout: View {
             iOSHistoryView()
                 .navigationTitle(iOSTab.history.title)
                 .adaptiveReaderPush(
-                    item: $bManager.selectedBook,
+                    item: readerBinding(for: .history),
                     manager: bManager
                 )
                 .toolbar {

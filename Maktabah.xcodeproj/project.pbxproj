@@ -118,6 +118,10 @@
 		4B73BF452EF0799E001ED591 /* AnnotationCellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73BF442EF0799E001ED591 /* AnnotationCellView.swift */; };
 		4B73BF472EF09D67001ED591 /* AnnotationDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73BF462EF09D67001ED591 /* AnnotationDelegate.swift */; };
 		4B77E25330D5531900E9C0E9 /* PlatformColor+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA400010000000000000001 /* PlatformColor+Hex.swift */; };
+		4B7A8C1130E37F13005AF4EE /* TabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B7A8C0E30E37F13005AF4EE /* TabsView.swift */; };
+		4B7A8C1230E37F13005AF4EE /* TabTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B7A8C0F30E37F13005AF4EE /* TabTitle.swift */; };
+		4B7A8C1330E37F13005AF4EE /* TabContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B7A8C0D30E37F13005AF4EE /* TabContainer.swift */; };
+		4B7A8C1430E37F13005AF4EE /* TabCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B7A8C0C30E37F13005AF4EE /* TabCapsule.swift */; };
 		4B7C90A62F83494200454BE1 /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD6C33B2EE6AA7F008684E3 /* MainWindow.swift */; };
 		4B7C90A72F83494200454BE1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDAB98B2F69E860007D0945 /* SettingsView.swift */; };
 		4B7C90A82F83494200454BE1 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01CA2F2EFD366E002A66FA /* AppConfig.swift */; };
@@ -1098,6 +1102,10 @@
 		4B738E8630C44B59001994CB /* SearchTableModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTableModel.swift; sourceTree = "<group>"; };
 		4B73BF442EF0799E001ED591 /* AnnotationCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationCellView.swift; sourceTree = "<group>"; };
 		4B73BF462EF09D67001ED591 /* AnnotationDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationDelegate.swift; sourceTree = "<group>"; };
+		4B7A8C0C30E37F13005AF4EE /* TabCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabCapsule.swift; sourceTree = "<group>"; };
+		4B7A8C0D30E37F13005AF4EE /* TabContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabContainer.swift; sourceTree = "<group>"; };
+		4B7A8C0E30E37F13005AF4EE /* TabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabsView.swift; sourceTree = "<group>"; };
+		4B7A8C0F30E37F13005AF4EE /* TabTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabTitle.swift; sourceTree = "<group>"; };
 		4B7C912E2F83494200454BE1 /* Maktabah Debug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Maktabah Debug.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B7C912F2F834AE300454BE1 /* Direct-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Direct-Info.plist"; sourceTree = "<group>"; };
 		4B8C9DCE2F6984120049E4EF /* ArchiveDatabaseTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveDatabaseTools.swift; sourceTree = "<group>"; };
@@ -1682,6 +1690,17 @@
 				F3D330012FA4987B005732C1 /* WidgetUpdateCoordinator.swift */,
 			);
 			path = AppCoordinator;
+			sourceTree = "<group>";
+		};
+		4B7A8C1030E37F13005AF4EE /* TabsView */ = {
+			isa = PBXGroup;
+			children = (
+				4B7A8C0C30E37F13005AF4EE /* TabCapsule.swift */,
+				4B7A8C0D30E37F13005AF4EE /* TabContainer.swift */,
+				4B7A8C0E30E37F13005AF4EE /* TabsView.swift */,
+				4B7A8C0F30E37F13005AF4EE /* TabTitle.swift */,
+			);
+			path = TabsView;
 			sourceTree = "<group>";
 		};
 		4B9A0AE32EEC51980049202E /* OutlineView */ = {
@@ -2673,6 +2692,7 @@
 		FE8000080000000000000008 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				4B7A8C1030E37F13005AF4EE /* TabsView */,
 				FE8000090000000000000009 /* Toolbar */,
 				F36382682FA7BFB40006636C /* iOSAnnotationEditorSheet.swift */,
 				F38FF42D2FA817D9003E7B71 /* iOSBookInfoView.swift */,
@@ -3859,6 +3879,10 @@
 				F3A77FC12FFFE6D70092EB4F /* NetworkMonitor.swift in Sources */,
 				F32D4420303CFBF900429664 /* SQLValue.swift in Sources */,
 				F305773F2FA46222005732C6 /* BookPageCache.swift in Sources */,
+				4B7A8C1130E37F13005AF4EE /* TabsView.swift in Sources */,
+				4B7A8C1230E37F13005AF4EE /* TabTitle.swift in Sources */,
+				4B7A8C1330E37F13005AF4EE /* TabContainer.swift in Sources */,
+				4B7A8C1430E37F13005AF4EE /* TabCapsule.swift in Sources */,
 				F30577402FA46222005732C6 /* StringInterner.swift in Sources */,
 				F3B60E1E2FC7CC1600A9EF58 /* TOCNodeRow.swift in Sources */,
 				F30577432FA46222005732C6 /* ArabicFont.swift in Sources */,

@@ -34,6 +34,11 @@ struct iOSReaderBottomToolbarView: View {
         .onChange(of: showingNavigation) { _, newValue in
             viewModel.isShowingNavigationPopover = newValue
         }
+        .onChange(of: viewModel.id) { _, _ in
+            showingNavigation = false
+            showingTOC = false
+            showingAnnotationsList = false
+        }
 
         Spacer()
 

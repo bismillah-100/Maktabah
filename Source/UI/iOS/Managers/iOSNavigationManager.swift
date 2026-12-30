@@ -23,7 +23,6 @@ class iOSNavigationManager {
         }
     }
 
-    var currentMode: AppMode = .viewer
     var isSplitViewActive: Bool = false
     var selectedBook: BooksData?
     var selectedBookForInfo: BooksData?
@@ -40,6 +39,8 @@ class iOSNavigationManager {
 
     var openTabs: [ReaderTab] = []
     var activeTabId: UUID?
+    var tabStripScrollPositionId: UUID?
+    var tabStripScrollAnchor: UnitPoint = .center
     var showingTabsList: Bool = false
 
     private struct BackgroundDownloadCandidate {
@@ -162,10 +163,6 @@ class iOSNavigationManager {
         }
     }
 
-    func switchToMode(_ mode: AppMode) {
-        currentMode = mode
-    }
-
     func openBook(_ book: BooksData, options: OpenBookOptions = .init()) {
         Task {
             await openBookAsync(book, options: options)
@@ -184,7 +181,6 @@ class iOSNavigationManager {
                 activeTabId = openTabs.last?.id
                 if let nextTabId = activeTabId, let nextTab = openTabs.first(where: { $0.id == nextTabId }) {
                     nextTab.viewModel.annotationEvent = nil
-                    nextTab.viewModel.searchEvent = nil
                     nextTab.viewModel.needsScrollRestore = true
                     if selectedBook != nil {
                         selectedBook = nextTab.book
@@ -234,7 +230,6 @@ class iOSNavigationManager {
         activeTabId = id
         if let nextTab = openTabs.first(where: { $0.id == id }) {
             nextTab.viewModel.annotationEvent = nil
-            nextTab.viewModel.searchEvent = nil
             nextTab.viewModel.needsScrollRestore = true
             selectedBook = nextTab.book
             selectedContentId = nextTab.viewModel.currentContentId
@@ -440,7 +435,6 @@ class iOSNavigationManager {
 
     private func presentReader(_ book: BooksData, options: OpenBookOptions, activate: Bool = true) {
         if activate {
-            switchToMode(.viewer)
             backgroundDownloadCandidates.removeAll()
             pendingAutoOpenDownloadIds.removeAll()
 
@@ -451,25 +445,23 @@ class iOSNavigationManager {
 
         if let existingTabIndex = openTabs.firstIndex(where: { $0.book.id == book.id }) {
             guard activate else { return }
-            let updatedTab = openTabs[existingTabIndex]
-            activeTabId = updatedTab.id
-            updatedTab.viewModel.needsScrollRestore = true
+            let tab = openTabs[existingTabIndex]
+            let viewModel = tab.viewModel
+            activeTabId = tab.id
+            viewModel.needsScrollRestore = true
             // Update initialContentId if provided, so the reader can jump to it
-            updatedTab.viewModel.recordHistory = updatedTab.viewModel.recordHistory || options.recordHistory
-            if let contentId = options.contentId {
-                let isSameContent = updatedTab.viewModel.currentContentId == contentId
-                updatedTab.viewModel.searchEvent = options.searchEvent
-                updatedTab.viewModel.annotationEvent = options.annotationEvent
+            viewModel.recordHistory = viewModel.recordHistory || options.recordHistory
+            let keepsExistingSearchHighlight = options.searchEvent == nil
+                && (options.contentId == nil || options.contentId == viewModel.currentContentId)
+            if !keepsExistingSearchHighlight {
+                viewModel.searchEvent = options.searchEvent
+            }
+            viewModel.annotationEvent = options.annotationEvent
 
-                if !isSameContent {
-                    updatedTab.viewModel.fetchContentById(contentId)
-                }
-
-                openTabs[existingTabIndex] = updatedTab
-            } else {
-                updatedTab.viewModel.searchEvent = options.searchEvent
-                updatedTab.viewModel.annotationEvent = options.annotationEvent
-                openTabs[existingTabIndex] = updatedTab
+            if let contentId = options.contentId,
+               viewModel.currentContentId != contentId
+            {
+                viewModel.fetchContentById(contentId)
             }
         } else {
             let viewModel = ReaderViewModel(book: book)

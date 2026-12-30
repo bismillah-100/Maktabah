@@ -48,7 +48,10 @@ struct iOSMainView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var navigationManager = iOSNavigationManager()
-    @State private var selectedTab: iOSTab = .viewer
+    @State private var selectedTab: iOSTab = .init(
+        rawValue: UserDefaults.standard.integer(forKey: "lastSelectedTab")
+    ) ?? .viewer
+
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
     @Bindable var donationManager = DonationManager.shared
@@ -163,7 +166,6 @@ extension View {
             let tab = manager.openTabs.first(where: { $0.book.id == book.id && $0.id == manager.activeTabId })
                 ?? manager.openTabs.first(where: { $0.book.id == book.id })
             iOSReaderView(book: book, viewModel: tab?.viewModel, initialContentId: manager.selectedContentId)
-                .id(tab?.id)
         }
     }
 

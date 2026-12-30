@@ -14,6 +14,12 @@ struct iOSReaderView: View {
     @State private var showingSearch = false
     @State private var tappedAnnotationId: Int64?
 
+    /// Workaround: UINavigationBar can keep a stale `.principal` width after
+    /// `.compact -> .regular` transitions or sidebar dismissal until identity resets.
+    @State private var detailWidth: Int = 0
+    @State private var principalRevision = 0
+    @State private var lastResetDetailWidth = 0
+
     init(book: BooksData,
          viewModel: ReaderViewModel? = nil,
          initialContentId: Int? = nil,
@@ -42,6 +48,26 @@ struct iOSReaderView: View {
             showingAnnotationActionSheet: $showingAnnotationActionSheet
         )
         .equatable()
+        .onGeometryChange(for: Int.self, of: { proxy in
+            Int(proxy.size.width.rounded())
+        }, action: { newWidth in
+            guard !MaktabahApp.isIpad,
+                  isReaderTabView
+            else { return }
+            detailWidth = newWidth
+        })
+        .task(id: detailWidth) {
+            guard !MaktabahApp.isIpad,
+                  isReaderTabView,
+                  bManager.openTabs.count > 1,
+                  detailWidth > 0,
+                  lastResetDetailWidth != detailWidth
+            else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            lastResetDetailWidth = detailWidth
+            principalRevision &+= 1
+        }
         .preferredColorScheme(isDarkMode ? .dark : .light)
         .navigationTitle(isReaderTabView ? "" : book.book)
         .navigationBarTitleDisplayMode(.inline)
@@ -51,6 +77,7 @@ struct iOSReaderView: View {
                 ToolbarItem(placement: .principal) {
                     if bManager.openTabs.count > 1 {
                         ReaderTabsView()
+                            .id(principalRevision)
                     } else {
                         Text(book.book)
                             .font(ReaderViewModel.kfgqpc)
@@ -110,6 +137,17 @@ struct iOSReaderView: View {
             if viewModel.contentText.isEmpty {
                 viewModel.loadInitialContent()
             }
+        }
+        .onChange(of: viewModel.id) { oldId, _ in
+            if let oldViewModel = bManager.openTabs.first(where: { $0.viewModel.id == oldId })?.viewModel {
+                oldViewModel.isShowingOptionsPopover = false
+                oldViewModel.isShowingNavigationPopover = false
+            }
+            showingBookInfo = false
+            showingOptions = false
+            showingSearch = false
+            showingAnnotationActionSheet = false
+            tappedAnnotationId = nil
         }
         .onAppear {
             viewModel.needsScrollRestore = true
@@ -247,16 +285,16 @@ extension _ReaderTextContentView: @MainActor Equatable {
             lhs.viewModel === rhs.viewModel &&
             !rhs.viewModel.needsScrollRestore &&
             lhs.viewModel.currentContentId == rhs.viewModel.currentContentId &&
-            lhs.viewModel.contentText == rhs.viewModel.contentText &&
-            lhs.viewModel.currentAnnotations == rhs.viewModel.currentAnnotations &&
-            lhs.viewModel.searchEvent == rhs.viewModel.searchEvent &&
             lhs.viewModel.annotationEvent == rhs.viewModel.annotationEvent &&
+            lhs.viewModel.searchEvent == rhs.viewModel.searchEvent &&
             lhs.textViewState.showHarakat == rhs.textViewState.showHarakat &&
             lhs.textViewState.enhancedUnderline == rhs.textViewState.enhancedUnderline &&
-            lhs.textViewState.fontName == rhs.textViewState.fontName &&
             lhs.textViewState.fontSize == rhs.textViewState.fontSize &&
             lhs.textViewState.lineHeight == rhs.textViewState.lineHeight &&
-            lhs.textViewState.backgroundColorIndex == rhs.textViewState.backgroundColorIndex
+            lhs.textViewState.backgroundColorIndex == rhs.textViewState.backgroundColorIndex &&
+            lhs.textViewState.fontName == rhs.textViewState.fontName &&
+            lhs.viewModel.currentAnnotations == rhs.viewModel.currentAnnotations &&
+            lhs.viewModel.contentText == rhs.viewModel.contentText
     }
 }
 

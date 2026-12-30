@@ -14,7 +14,6 @@ struct iOSReaderTabView: View {
                     initialContentId: activeTab.viewModel.currentContentId,
                     isReaderTabView: true
                 )
-                .id(activeTab.id)
             } else {
                 ThemeView {
                     VStack(spacing: 16) {

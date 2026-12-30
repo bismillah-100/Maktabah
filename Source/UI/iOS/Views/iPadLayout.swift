@@ -75,6 +75,7 @@ struct iPadLayout: View {
         } detail: {
             iOSReaderTabView()
         }
+        .themeTint()
         .sheet(isPresented: $showingAddFavorites) {
             iOSAddFavoriteSheet(viewModel: historyViewModel)
         }
@@ -139,7 +140,6 @@ struct iPadLayout: View {
         .onAppear {
             if selectedTab != tab {
                 selectedTab = tab
-                bManager.switchToMode(tab.appMode)
             }
         }
     }
