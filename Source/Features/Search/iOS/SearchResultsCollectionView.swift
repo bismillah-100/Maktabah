@@ -83,6 +83,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
         collectionView.contentInsetAdjustmentBehavior = .automatic
         collectionView.prefetchDataSource = self
         collectionView.semanticContentAttribute = .forceRightToLeft
+        collectionView.traitOverrides.layoutDirection = .rightToLeft
         configureDataSource()
     }
 
@@ -335,6 +336,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
                     autoResolve: false,
                     cachedHit: cached
                 )
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(rowBg)
         }
@@ -353,6 +355,7 @@ final class SearchResultsViewController: UICollectionViewController, UICollectio
                 .preferredFont(forTextStyle: .body)
             content.textProperties.color = .label
             content.textProperties.alignment = .natural
+            content.textProperties.numberOfLines = 1
 
             if #unavailable(iOS 26) {
                 var bg = UIBackgroundConfiguration.listHeader()

@@ -21,7 +21,7 @@ struct SearchResultsListView: View {
             onSelect: onSelect,
             onDelete: onDelete
         )
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container, edges: .vertical)
     }
 }
 
