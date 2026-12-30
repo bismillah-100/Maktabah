@@ -129,7 +129,7 @@ flowchart TD
   2. Fallback ke `expectedSize` pemanggil (`BooksData.compressedDownloadSize`).
   3. Fallback ke `entry.sizeZst` dari `BookDownloadIndexCache`.
 * **BulkDownloadProgressTracker**: Aktor pengelola agregat akumulasi byte dan jumlah kitab secara *thread-safe* saat unduhan berlangsung paralel melalui `withTaskGroup`.
-* **Metrik Progres Terpusat (`DownloadProgressMetrics`)**: Struct di `Source/Extensions/ByteCountFormat.swift` menerima `written` dan `total` bertipe `Int64`, menormalisasi `safeWritten = max(0, written)`, lalu menghasilkan `detail` (`"4.2 MB / 12.5 MB"` atau hanya ukuran `written` saat total 0) serta `progress` (`min(1.0, safeWritten / total)`). Struct ini dipakai bersama oleh UI unduhan tunggal dan massal iOS/macOS (`ProgressBooksDownload`, `BulkDownloadVC`, `BulkActionLibrary`, `iOSNavigationManager`) dan diuji di `MaktabahTests/ByteCountFormatTests.swift`.
+* **Metrik Progres Terpusat (`DownloadProgressMetrics`)**: Struct di `Source/Extensions/ByteCountFormat.swift` menerima `written` dan `total` bertipe `Int64`, menormalisasi `safeWritten = max(0, written)`, lalu menghasilkan `detail` (`"4.2 MB / 12.5 MB"` atau hanya ukuran `written` saat `total <= 0`) serta `progress` (`total > 0 ? min(1.0, Double(safeWritten) / Double(total)) : 0`). Struct ini dipakai bersama oleh UI unduhan tunggal dan massal iOS/macOS (`ProgressBooksDownload`, `BulkDownloadVC`, `BulkActionLibrary`, `iOSNavigationManager`) dan diuji di `MaktabahTests/ByteCountFormatTests.swift`.
 
 ---
 

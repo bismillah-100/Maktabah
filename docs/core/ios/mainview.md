@@ -98,7 +98,7 @@ Tanggung jawab utama `iOSMainView`:
 - **Sentralisasi Lembaran Modal (*Modal Sheet Centralization*)**:
   Memusatkan presentasi modal pada tingkat kontainer tertinggi guna mencegah konflik hierarki tampilan deklaratif SwiftUI:
   * `.sheet(item: $bManager.selectedBookForInfo)`: Menyajikan `iOSBookInfoView` saat pengguna memicu aksi "Informasi Kitab" dari berbagai layar (katalog perpustakaan, lembar filter pencarian, maupun kartu riwayat/favorit).
-  * `.sheet(isPresented: $bManager.showingTabsList)`: Menyajikan `iOSReaderTabsPopoverView` untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari *local state* `iOSReaderView` ke `iOSNavigationManager` terpusat. Deretan tab `ReaderTabsView` juga membuka daftar tab yang sama melalui tombol chevron.
+  * `.sheet(isPresented: $bManager.showingTabsList)`: Menyajikan `iOSReaderTabsPopoverView` untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari *local state* `iOSReaderView` ke `iOSNavigationManager` terpusat. Deretan tab `ReaderTabsView` juga menyajikan *view* daftar tab yang sama melalui tombol chevron menggunakan state lokal `showingAllTabs` (`.popover`).
 - **Deep Linking**: Menangani `.onOpenURL` untuk membuka anotasi tertentu atau riwayat bacaan berdasarkan URL WidgetKit.
 - **Siklus Hidup (*Lifecycle*)**: Memantau perubahan `scenePhase`. Saat bernilai `.active`, sistem memicu sinkronisasi `CloudKitSyncManager` dan mencatat aktivasi aplikasi pada `DonationManager`.
 

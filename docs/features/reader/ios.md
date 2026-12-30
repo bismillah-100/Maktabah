@@ -116,7 +116,7 @@ flowchart TD
 
 > [!NOTE]
 > **Sentralisasi Daftar Tab Kompak (`showingTabsList`):**
-> Variabel status `showingTabsList` yang menyajikan `iOSReaderTabsPopoverView` pada tata letak kompak dipindahkan dari `@State` lokal `iOSReaderView` ke `iOSNavigationManager.showingTabsList`. Lembar ini dipusatkan di tingkat root `iOSMainView` guna mencegah tumpang-tindih hierarki modal dan mempertahankan isolasi *view*. Deretan tab `ReaderTabsView` juga menyediakan tombol chevron yang membuka daftar tab yang sama melalui *popover* atau *sheet* adaptif.
+> Variabel status `showingTabsList` yang menyajikan `iOSReaderTabsPopoverView` pada tata letak kompak dipindahkan dari `@State` lokal `iOSReaderView` ke `iOSNavigationManager.showingTabsList`. Lembar ini dipusatkan di tingkat root `iOSMainView` guna mencegah tumpang-tindih hierarki modal dan mempertahankan isolasi *view*. Deretan tab `ReaderTabsView` juga menyediakan tombol chevron yang menyajikan *view* daftar tab yang sama melalui state lokal `showingAllTabs` (`.popover` adaptif).
 
 ### B. Jembatan iOSIbarotTextView (UIViewRepresentable) & Isolasi Layout
 Mengintegrasikan `UITextView` UIKit ke dalam arsitektur deklaratif SwiftUI dengan perlindungan tata letak TextKit 2:
