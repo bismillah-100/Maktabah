@@ -7,6 +7,10 @@ Sumber kode:
 * `Source/Core/Storage/`
     * `ArchiveSQLiteEngine.swift`
     * `CatalogSQLiteWriter.swift`
+* `Source/Extensions/`
+    * `ByteCountFormat.swift`
+* `Source/UI/iOS/Managers/`
+    * `iOSNavigationManager.swift`
 * `Source/Features/Library/Database/`
     * `BookDownloadManager.swift`
     * `ArchiveWriteCoordinator.swift`
@@ -110,11 +114,11 @@ flowchart TD
     subgraph SingleFlow ["3. Single Book Flow (On-Demand)"]
         BME["BookMutationEngine\n.ensureBookIntegrated"] --> BDM
         STREAM -->|onDownloadProgress| BME
-        BME -->|Update State| PBD["ProgressBooksDownload\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
+        BME -->|"Update State via DownloadProgressMetrics"| PBD["ProgressBooksDownload / iOSNavigationManager\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
     end
 
     subgraph BulkFlow ["4. Bulk Download Flow (Concurrent)"]
-        BDMC["BulkDownloadModalCenter / BulkActionLibrary\n(BulkDownloadProgressTracker)"] --> BDM
+        BDMC["BulkDownloadModalCenter / BulkActionLibrary\n(BulkDownloadProgressTracker + DownloadProgressMetrics)"] --> BDM
         STREAM -->|Update Book Progress| BDMC
         BDMC -->|Update Agregat Ukuran| BVC["BulkDownloadVC / iOS State\n('Mengunduh 3 dari 10 kitab (15 MB / 60 MB)')\nprogressBar = bytesDownloaded / totalBytes"]
     end
@@ -125,6 +129,7 @@ flowchart TD
   2. Fallback ke `expectedSize` pemanggil (`BooksData.compressedDownloadSize`).
   3. Fallback ke `entry.sizeZst` dari `BookDownloadIndexCache`.
 * **BulkDownloadProgressTracker**: Aktor pengelola agregat akumulasi byte dan jumlah kitab secara *thread-safe* saat unduhan berlangsung paralel melalui `withTaskGroup`.
+* **Metrik Progres Terpusat (`DownloadProgressMetrics`)**: Struct di `Source/Extensions/ByteCountFormat.swift` menerima `written` dan `total` bertipe `Int64`, menormalisasi `safeWritten = max(0, written)`, lalu menghasilkan `detail` (`"4.2 MB / 12.5 MB"` atau hanya ukuran `written` saat `total <= 0`) serta `progress` (`total > 0 ? min(1.0, Double(safeWritten) / Double(total)) : 0`). Struct ini dipakai bersama oleh UI unduhan tunggal dan massal iOS/macOS (`ProgressBooksDownload`, `BulkDownloadVC`, `BulkActionLibrary`, `iOSNavigationManager`) dan diuji di `MaktabahTests/ByteCountFormatTests.swift`.
 
 ---
 
@@ -171,8 +176,10 @@ Operasi integrasi dibagi menjadi dua fase independen yang dipantau kemajuannya s
 
 * **Transisi Halus & Efek Animasi**:
   Antarmuka modal unduhan (`ProgressBooksDownload` di macOS dan `iOSNavigationManager` di iOS) menyematkan jeda penyelesaian bertahap (*completion pause*) dan efek simbol berdenyut (*pulsing symbol effect*) untuk mencegah kedipan atau reset mendadak saat status berpindah dari unduhan jaringan ke integrasi basis data.
-* **Sentralisasi Format Ukuran (`ByteCountFormat.swift`)**:
-  Konversi ukuran byte di seluruh modul perpustakaan, jendela pembaruan, dan bilah progres disentralisasi menggunakan ekstensi `BinaryInteger.formattedByteCount` berbasis `ByteCountFormatter` native.
+* **Ekstraksi Alur Integrasi Kitab Tunggal iOS**:
+  *Callback* `onDownloadProgress`, `onIntegrating`, dan `onProgress` dari `BookMutationEngine.ensureBookIntegrated` dipisahkan ke `iOSNavigationManager.makeSingleBookCallbacks(for:manager:)`. `handleSingleIntegration` menyimpan *task* per state di `singleIntegrationTasks[state.id]` agar dapat dibatalkan saat data perpustakaan direset (`clearAllTabs()`), sementara konfirmasi unduhan yang tertunda tetap dipertahankan saat pengguna membuka kitab lain.
+* **Sentralisasi Format Ukuran & Metrik Progres (`ByteCountFormat.swift`)**:
+  Konversi ukuran byte di seluruh modul perpustakaan, jendela pembaruan, dan bilah progres disentralisasi menggunakan ekstensi `BinaryInteger.formattedByteCount` berbasis `ByteCountFormatter` native. Perhitungan `detail` dan `progress` unduhan dipusatkan pada `DownloadProgressMetrics` agar unduhan tunggal dan massal di iOS maupun macOS memakai rumus yang sama.
 
 ### C. IntegrationCache (Class) & Status Persistence (v2)
 
@@ -248,5 +255,7 @@ struct StagedBookUpdate: Sendable {
 | :--- | :--- |
 | **Aplikasi dimatikan paksa saat proses unduh** | `SingleFlight` membersihkan berkas sementara; basis data utama tidak terpengaruh sebelum tahap *commit*. |
 | **Dua buku dalam arsip yang sama selesai diunduh bersamaan** | `ArchiveWriteCoordinator` memastikan buku kedua mengantre melalui `ArchiveWriteLease` hingga buku pertama selesai menulis ke berkas arsip. |
+| **Pengguna membuka kitab lain saat unduhan tunggal selesai** | Bila pembaca sedang aktif, penyelesaian dicatat di `backgroundDownloadCandidates` dan ditambahkan sebagai tab non-aktif; intent auto-open dibatalkan saat membuka kitab lain atau berpindah tab. |
+| **Pengguna menutup semua tab saat unduhan berjalan** | `closeAllTabs()` mempertahankan `activeIntegrationStates`; hanya `clearAllTabs()` yang membatalkan unduhan aktif dan mereset state unduhan. |
 | **Pembaruan buku saat pengguna sedang membaca kitab terkait** | Mode `WAL` (*Write-Ahead Logging*) di SQLite memungkinkan pembaca mengakses *snapshot* lama hingga koneksi disegarkan oleh *event* `.booksChanged`. |
 | **Fragmentasi ruang kosong akibat pembaruan berulang** | `ArchiveSQLiteEngine` mencatat ID arsip ke `PendingVacuumArchiveIds` (`UserDefaults`) untuk menjadwalkan operasi `VACUUM` melalui `BookMutationEngine.vacuumPendingArchives()`. |
