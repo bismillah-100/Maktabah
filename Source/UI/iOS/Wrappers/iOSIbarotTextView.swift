@@ -472,10 +472,6 @@ final class IbarotContainerView: UIView {
 
 // MARK: - Pull Navigation Indicator
 
-enum PullDirection {
-    case prev, next
-}
-
 class PullNavigationIndicatorView: UIView {
     private let chevronView = UIImageView()
     private let label = UILabel()

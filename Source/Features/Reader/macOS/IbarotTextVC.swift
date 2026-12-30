@@ -73,6 +73,7 @@ class IbarotTextVC: NSViewController {
         bindContentPayload()
         bindViewModelCallbacks()
         bindTextViewAnnotationCallbacks()
+        bindTextViewNavigationCallbacks()
         bindTOCViewModelEvents()
     }
 
@@ -143,6 +144,16 @@ class IbarotTextVC: NSViewController {
             } catch {
                 Logger.annotations.error("Failed to delete annotation: \(error.localizedDescription, privacy: .public)")
             }
+        }
+    }
+
+    private func bindTextViewNavigationCallbacks() {
+        textView.onNavigatePrev = { [weak self] in
+            self?.viewModel.goToPrevPage()
+        }
+
+        textView.onNavigateNext = { [weak self] in
+            self?.viewModel.goToNextPage()
         }
     }
 

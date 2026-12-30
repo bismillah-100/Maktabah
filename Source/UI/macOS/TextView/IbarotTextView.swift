@@ -8,6 +8,7 @@
 @preconcurrency import Cocoa
 @preconcurrency import Combine
 import OSLog
+import QuartzCore
 
 class IbarotTextView: NSTextView {
     let state = TextViewState.shared
@@ -17,6 +18,15 @@ class IbarotTextView: NSTextView {
     var onAddAnnotation: ((NSRange, NSColor, AnnotationMode, String) -> Void)?
     var onUpdateAnnotation: ((Annotation) -> Void)?
     var onDeleteAnnotation: ((Int64) -> Void)?
+
+    // Pull-to-navigate callbacks
+    var onNavigateNext: (() -> Void)? {
+        didSet { updatePullToNavigateSetup() }
+    }
+
+    var onNavigatePrev: (() -> Void)? {
+        didSet { updatePullToNavigateSetup() }
+    }
 
     var annotations: [Annotation] {
         viewModel?.currentAnnotations ?? []
@@ -33,6 +43,26 @@ class IbarotTextView: NSTextView {
     private let taskQueue = SerialTaskQueue()
     private var loadGeneration = 0
     private var progressOverlayTask: Task<Void, Never>?
+
+    // Pull-to-navigate state
+    private weak var observedScrollView: NSScrollView?
+    private weak var observedClipView: NSClipView?
+    private var boundsDidChangeObserver: NSObjectProtocol?
+    private var originalVerticalScrollElasticity: NSScrollView.Elasticity?
+    private weak var topPullIndicator: PullNavigationIndicatorView?
+    private weak var bottomPullIndicator: PullNavigationIndicatorView?
+    private weak var pullIndicatorContainer: NSView?
+    private let pullThreshold: CGFloat = 150
+    private let pullDeadZone: CGFloat = 16
+    private let maxPullDeltaPerEvent: CGFloat = 10
+    private let thresholdHoldDuration: Duration = .milliseconds(180)
+    private var thresholdHoldTask: Task<Void, Never>?
+    private var isTrackingScroll = false
+    private var accumulatedPullDelta: CGFloat = 0
+    private var hasReachedPullThreshold = false
+    private var gestureStartedAtTop = false
+    private var gestureStartedAtBottom = false
+    private var activePullDirection: PullDirection?
 
     override var string: String {
         didSet {
@@ -146,12 +176,69 @@ class IbarotTextView: NSTextView {
         op.cleanUp()
     }
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        updatePullToNavigateSetup()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updatePullToNavigateSetup()
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let pullEnabled = onNavigatePrev != nil || onNavigateNext != nil
+
+        if pullEnabled, event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty {
+            let phase = event.phase
+            if phase.contains(.ended) {
+                let pendingDirection = consumePendingPullNavigation()
+                super.scrollWheel(with: event)
+                if let pendingDirection {
+                    triggerPullNavigation(pendingDirection)
+                }
+                return
+            } else if phase.contains(.cancelled) {
+                resetPullStateAndIndicators()
+                super.scrollWheel(with: event)
+                return
+            } else if phase.contains(.began) || (phase.contains(.changed) && !isTrackingScroll) {
+                beginPullTracking()
+            }
+        } else if pullEnabled, !event.momentumPhase.isEmpty, event.phase.isEmpty {
+            if isTrackingScroll {
+                let pendingDirection = consumePendingPullNavigation()
+                super.scrollWheel(with: event)
+                if let pendingDirection {
+                    triggerPullNavigation(pendingDirection)
+                }
+                return
+            }
+        }
+
+        super.scrollWheel(with: event)
+
+        if pullEnabled,
+           isTrackingScroll,
+           event.hasPreciseScrollingDeltas,
+           event.momentumPhase.isEmpty,
+           !event.phase.isEmpty
+        {
+            accumulatePullScrollDelta(event)
+        }
+    }
+
     deinit {
         Logger.reader.debug("deinit IbarotTextView")
+        thresholdHoldTask?.cancel()
         if let annotationClickSetting {
             NotificationCenter.default.removeObserver(annotationClickSetting)
         }
         annotationClickSetting = nil
+        if let boundsDidChangeObserver {
+            NotificationCenter.default.removeObserver(boundsDidChangeObserver)
+        }
+        boundsDidChangeObserver = nil
     }
 
     private func initialize() {
@@ -1208,6 +1295,283 @@ extension IbarotTextView {
                 break
             }
             current = superview
+        }
+    }
+}
+
+private extension IbarotTextView {
+    func updatePullToNavigateSetup() {
+        let isEnabled = onNavigatePrev != nil || onNavigateNext != nil
+
+        guard isEnabled else {
+            tearDownPullToNavigate()
+            return
+        }
+
+        guard let scrollView = enclosingScrollView else {
+            tearDownPullToNavigate()
+            return
+        }
+
+        if observedScrollView !== scrollView {
+            cleanUpObservedScrollView()
+            observedScrollView = scrollView
+            originalVerticalScrollElasticity = scrollView.verticalScrollElasticity
+        }
+        if scrollView.verticalScrollElasticity != .allowed {
+            scrollView.verticalScrollElasticity = .allowed
+        }
+
+        let clipView = scrollView.contentView
+        if observedClipView !== clipView {
+            if let boundsDidChangeObserver {
+                NotificationCenter.default.removeObserver(boundsDidChangeObserver)
+                self.boundsDidChangeObserver = nil
+            }
+            clipView.postsBoundsChangedNotifications = true
+            observedClipView = clipView
+            boundsDidChangeObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: clipView,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.handleClipViewBoundsDidChange()
+                }
+            }
+        }
+
+        installPullIndicatorsIfNeeded(for: scrollView)
+    }
+
+    func installPullIndicatorsIfNeeded(for scrollView: NSScrollView) {
+        guard let container = scrollView.superview else {
+            removePullIndicators()
+            return
+        }
+
+        if pullIndicatorContainer !== container {
+            removePullIndicators()
+            pullIndicatorContainer = container
+        }
+
+        if onNavigatePrev != nil, topPullIndicator == nil {
+            let topIndicator = PullNavigationIndicatorView(direction: .prev)
+            topIndicator.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(topIndicator, positioned: .above, relativeTo: scrollView)
+            NSLayoutConstraint.activate([
+                topIndicator.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+                topIndicator.topAnchor.constraint(equalTo: scrollView.safeAreaLayoutGuide.topAnchor, constant: 8),
+                topIndicator.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            ])
+            topPullIndicator = topIndicator
+        } else if onNavigatePrev == nil {
+            topPullIndicator?.removeFromSuperview()
+            topPullIndicator = nil
+        }
+
+        if onNavigateNext != nil, bottomPullIndicator == nil {
+            let bottomIndicator = PullNavigationIndicatorView(direction: .next)
+            bottomIndicator.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(bottomIndicator, positioned: .above, relativeTo: scrollView)
+            NSLayoutConstraint.activate([
+                bottomIndicator.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+                bottomIndicator.bottomAnchor.constraint(equalTo: scrollView.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+                bottomIndicator.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            ])
+            bottomPullIndicator = bottomIndicator
+        } else if onNavigateNext == nil {
+            bottomPullIndicator?.removeFromSuperview()
+            bottomPullIndicator = nil
+        }
+    }
+
+    func tearDownPullToNavigate() {
+        resetPullStateAndIndicators()
+        cleanUpObservedScrollView()
+        removePullIndicators()
+    }
+
+    func cleanUpObservedScrollView() {
+        if let boundsDidChangeObserver {
+            NotificationCenter.default.removeObserver(boundsDidChangeObserver)
+            self.boundsDidChangeObserver = nil
+        }
+        observedClipView = nil
+        if let original = originalVerticalScrollElasticity, let scrollView = observedScrollView {
+            scrollView.verticalScrollElasticity = original
+        }
+        originalVerticalScrollElasticity = nil
+        observedScrollView = nil
+    }
+
+    func removePullIndicators() {
+        topPullIndicator?.removeFromSuperview()
+        bottomPullIndicator?.removeFromSuperview()
+        topPullIndicator = nil
+        bottomPullIndicator = nil
+        pullIndicatorContainer = nil
+    }
+
+    func handleClipViewBoundsDidChange() {
+        guard isTrackingScroll, let scrollView = enclosingScrollView else { return }
+        let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
+        if !isAtTop {
+            gestureStartedAtTop = false
+        }
+        if !isAtBottom {
+            gestureStartedAtBottom = false
+        }
+        if !isAtTop, !isAtBottom {
+            resetPullProgressOnly()
+        }
+    }
+
+    func beginPullTracking() {
+        isTrackingScroll = true
+        resetPullProgressOnly()
+        if let scrollView = enclosingScrollView {
+            let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
+            gestureStartedAtTop = isAtTop
+            gestureStartedAtBottom = isAtBottom
+        } else {
+            gestureStartedAtTop = false
+            gestureStartedAtBottom = false
+        }
+    }
+
+    func pullBoundaryState(for scrollView: NSScrollView) -> (
+        isAtTop: Bool,
+        isAtBottom: Bool
+    ) {
+        let clipView = scrollView.contentView
+        let offsetY = clipView.bounds.origin.y
+        let contentHeight = scrollView.documentView?.frame.height ?? bounds.height
+        let boundsHeight = clipView.bounds.height
+        let topInset = clipView.contentInsets.top
+        let bottomInset = clipView.contentInsets.bottom
+
+        let minOffsetY = -topInset
+        let maxOffsetY = max(contentHeight + bottomInset - boundsHeight, minOffsetY)
+        let edgeTolerance: CGFloat = 1.0
+
+        return (
+            offsetY <= minOffsetY + edgeTolerance,
+            offsetY >= maxOffsetY - edgeTolerance
+        )
+    }
+
+    func accumulatePullScrollDelta(_ event: NSEvent) {
+        guard let scrollView = enclosingScrollView else { return }
+        let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
+
+        if !isAtTop {
+            gestureStartedAtTop = false
+        }
+        if !isAtBottom {
+            gestureStartedAtBottom = false
+        }
+
+        let canPullPrev = isAtTop && gestureStartedAtTop && onNavigatePrev != nil
+        let canPullNext = isAtBottom && gestureStartedAtBottom && onNavigateNext != nil
+
+        guard canPullPrev || canPullNext else {
+            resetPullProgressOnly()
+            return
+        }
+
+        let rawDeltaY = event.scrollingDeltaY
+        if accumulatedPullDelta == 0, abs(event.scrollingDeltaX) > abs(rawDeltaY) {
+            return
+        }
+
+        let deltaY = min(max(rawDeltaY, -maxPullDeltaPerEvent), maxPullDeltaPerEvent)
+
+        var nextDelta = accumulatedPullDelta + deltaY
+        if !canPullPrev {
+            nextDelta = min(nextDelta, 0)
+        }
+        if !canPullNext {
+            nextDelta = max(nextDelta, 0)
+        }
+
+        accumulatedPullDelta = nextDelta
+        updatePullIndicatorsForAccumulatedDelta()
+    }
+
+    func updatePullIndicatorsForAccumulatedDelta() {
+        let effectiveRange = max(pullThreshold - pullDeadZone, 1.0)
+        let absDelta = abs(accumulatedPullDelta)
+        let rawProgress = min(max((absDelta - pullDeadZone) / effectiveRange, 0), 1)
+        let easedProgress = pow(rawProgress, 1.6)
+
+        if accumulatedPullDelta > pullDeadZone, onNavigatePrev != nil {
+            bottomPullIndicator?.reset()
+            topPullIndicator?.updateProgress(easedProgress)
+            activePullDirection = .prev
+            updateThresholdReachedState(easedProgress >= 1.0)
+        } else if accumulatedPullDelta < -pullDeadZone, onNavigateNext != nil {
+            topPullIndicator?.reset()
+            bottomPullIndicator?.updateProgress(easedProgress)
+            activePullDirection = .next
+            updateThresholdReachedState(easedProgress >= 1.0)
+        } else {
+            topPullIndicator?.reset()
+            bottomPullIndicator?.reset()
+            activePullDirection = nil
+            resetThresholdState()
+        }
+    }
+
+    func updateThresholdReachedState(_ reached: Bool) {
+        if reached {
+            guard !hasReachedPullThreshold, thresholdHoldTask == nil else { return }
+            let holdDuration = thresholdHoldDuration
+            thresholdHoldTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: holdDuration)
+                guard !Task.isCancelled, let self else { return }
+                self.thresholdHoldTask = nil
+                self.hasReachedPullThreshold = true
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            }
+        } else {
+            resetThresholdState()
+        }
+    }
+
+    func resetThresholdState() {
+        thresholdHoldTask?.cancel()
+        thresholdHoldTask = nil
+        hasReachedPullThreshold = false
+    }
+
+    func consumePendingPullNavigation() -> PullDirection? {
+        let direction = hasReachedPullThreshold ? activePullDirection : nil
+        resetPullStateAndIndicators()
+        return direction
+    }
+
+    func resetPullProgressOnly() {
+        accumulatedPullDelta = 0
+        activePullDirection = nil
+        resetThresholdState()
+        topPullIndicator?.reset()
+        bottomPullIndicator?.reset()
+    }
+
+    func resetPullStateAndIndicators() {
+        isTrackingScroll = false
+        gestureStartedAtTop = false
+        gestureStartedAtBottom = false
+        resetPullProgressOnly()
+    }
+
+    func triggerPullNavigation(_ direction: PullDirection) {
+        switch direction {
+        case .prev:
+            onNavigatePrev?()
+        case .next:
+            onNavigateNext?()
         }
     }
 }
