@@ -15,15 +15,44 @@ import SwiftUI
 struct HistorySection: View {
     let books: [BooksData]
     var viewModel: HistoryViewModel
+    @Environment(iOSNavigationManager.self) private var navigationManager: iOSNavigationManager
+
+    private var rowCount: Int {
+        HistoryGridMetrics.rowCount(for: books.count)
+    }
+
+    private var totalHeight: CGFloat {
+        HistoryGridMetrics.totalHeight(for: rowCount)
+    }
 
     var body: some View {
         Section(header: Text(.Library.history)) {
-            HistoryHorizontalGrid(books: books, viewModel: viewModel)
-                .padding(.top, 12)
+            HistoryCollectionView(
+                books: books,
+                favoriteIds: Set(viewModel.favoriteBookIds),
+                titleFont: HistoryGridMetrics.titleFont,
+                onOpen: { book in
+                    let lastId = viewModel.entriesByBookId[book.id]?.lastContentId
+                    navigationManager.openBook(book, options: OpenBookOptions(contentId: lastId))
+                },
+                onToggleFavorite: { bookId in
+                    viewModel.toggleFavorite(bookId)
+                },
+                onShowInfo: { book in
+                    navigationManager.selectedBookForInfo = book
+                },
+                onRemoveHistory: { bookId in
+                    viewModel.removeHistory(for: bookId)
+                }
+            )
+            .environment(\.layoutDirection, .rightToLeft)
+            .frame(height: totalHeight)
+            .padding(.top, 8)
+            .animation(.snappy(duration: 0.3), value: rowCount)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         }
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
 }
 
@@ -69,6 +98,24 @@ struct HistoryEmptyState: View {
             Text("No recent history")
                 .foregroundColor(.secondary)
         }
+    }
+}
+
+// MARK: - DonationCardSection
+
+struct DonationCardSection: View {
+    var topPad: CGFloat
+    var btmPad: CGFloat
+
+    var body: some View {
+        Section {
+            DonationHistoryButton()
+        }
+        .listRowInsets(.init(
+            top: topPad, leading: 16, bottom: btmPad, trailing: 16
+        ))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 }
 

@@ -268,8 +268,13 @@
 		4BAB8A4C2F286C8A00732FC9 /* AnnotationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BAB8A4B2F286C8A00732FC9 /* AnnotationCoordinator.swift */; };
 		4BB174422F1AFAFF00BF1A2F /* ScreenTimeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB174412F1AFAFF00BF1A2F /* ScreenTimeManager.swift */; };
 		4BBCC9962F72C8870020D3CA /* SplitVCAccessoryItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BBCC9952F72C8870020D3CA /* SplitVCAccessoryItem.swift */; };
+		4BC6FAFE30E3A19500094AE6 /* HistoryHorizontalLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6FAFD30E3A19500094AE6 /* HistoryHorizontalLayout.swift */; };
+		4BC6FB0030E3A1A900094AE6 /* HistoryBookCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6FAFF30E3A1A900094AE6 /* HistoryBookCell.swift */; };
+		4BC6FB0230E3A1D700094AE6 /* HistoryCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6FB0130E3A1D700094AE6 /* HistoryCollectionView.swift */; };
+		4BC6FB0430E3A24900094AE6 /* iOSAddFavoriteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6FB0330E3A24900094AE6 /* iOSAddFavoriteSheet.swift */; };
 		4BCCCB622F9C41310027EC18 /* CopyableResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BCCCB612F9C41310027EC18 /* CopyableResult.swift */; };
 		4BCCCB632F9C41310027EC18 /* CopyableResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BCCCB612F9C41310027EC18 /* CopyableResult.swift */; };
+		4BD11B8B30E3D7450085E692 /* HistoryGridMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */; };
 		4BD568C130D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */; };
 		4BD568C230D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */; };
 		4BD568C430D3B6AC00065266 /* AnnotationDragPromiseHandle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD568C330D3B6AC00065266 /* AnnotationDragPromiseHandle.swift */; };
@@ -1144,7 +1149,12 @@
 		4BAB8A4B2F286C8A00732FC9 /* AnnotationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationCoordinator.swift; sourceTree = "<group>"; };
 		4BB174412F1AFAFF00BF1A2F /* ScreenTimeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenTimeManager.swift; sourceTree = "<group>"; };
 		4BBCC9952F72C8870020D3CA /* SplitVCAccessoryItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitVCAccessoryItem.swift; sourceTree = "<group>"; };
+		4BC6FAFD30E3A19500094AE6 /* HistoryHorizontalLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryHorizontalLayout.swift; sourceTree = "<group>"; };
+		4BC6FAFF30E3A1A900094AE6 /* HistoryBookCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryBookCell.swift; sourceTree = "<group>"; };
+		4BC6FB0130E3A1D700094AE6 /* HistoryCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCollectionView.swift; sourceTree = "<group>"; };
+		4BC6FB0330E3A24900094AE6 /* iOSAddFavoriteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSAddFavoriteSheet.swift; sourceTree = "<group>"; };
 		4BCCCB612F9C41310027EC18 /* CopyableResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyableResult.swift; sourceTree = "<group>"; };
+		4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryGridMetrics.swift; sourceTree = "<group>"; };
 		4BD568C030D3B63800065266 /* AnnotationsOutlineDataSource+Dragging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationsOutlineDataSource+Dragging.swift"; sourceTree = "<group>"; };
 		4BD568C330D3B6AC00065266 /* AnnotationDragPromiseHandle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationDragPromiseHandle.swift; sourceTree = "<group>"; };
 		4BD6C33B2EE6AA7F008684E3 /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
@@ -2531,8 +2541,13 @@
 		FE6000080000000000000008 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				4BD11B8A30E3D7450085E692 /* HistoryGridMetrics.swift */,
+				4BC6FAFF30E3A1A900094AE6 /* HistoryBookCell.swift */,
+				4BC6FB0130E3A1D700094AE6 /* HistoryCollectionView.swift */,
 				F3D38A912FD47C3200387BA4 /* HistoryComponents.swift */,
 				F3D38A932FD4B2F200387BA4 /* HistoryFavoriteSections.swift */,
+				4BC6FAFD30E3A19500094AE6 /* HistoryHorizontalLayout.swift */,
+				4BC6FB0330E3A24900094AE6 /* iOSAddFavoriteSheet.swift */,
 				9CCE06036EE212C652A4D740 /* iOSHistoryView.swift */,
 			);
 			path = iOS;
@@ -3752,6 +3767,7 @@
 				F305778E2FA463B1005732C6 /* ViewOptionsView.swift in Sources */,
 				F305778F2FA463B1005732C6 /* iOSIbarotTextView.swift in Sources */,
 				F30577902FA463B1005732C6 /* iOSNavigationManager.swift in Sources */,
+				4BD11B8B30E3D7450085E692 /* HistoryGridMetrics.swift in Sources */,
 				F36D684D2FC5C76D0028F298 /* HistoryViewModel.swift in Sources */,
 				F321E02D2FC7059100CB37DD /* CloudKitSyncable.swift in Sources */,
 				F30577922FA463B1005732C6 /* BookListWrapper.swift in Sources */,
@@ -3797,6 +3813,7 @@
 				F365E714304F65CD009FF69C /* AnnotationEvent.swift in Sources */,
 				F365E70F304F6513009FF69C /* AnnotationTreeBuilder.swift in Sources */,
 				F365E710304F6513009FF69C /* AnnotationRepository.swift in Sources */,
+				4BC6FB0030E3A1A900094AE6 /* HistoryBookCell.swift in Sources */,
 				F365E711304F6513009FF69C /* AnnotationStore.swift in Sources */,
 				F3E900042FC0000100000001 /* AnnotationJsonSerializer.swift in Sources */,
 				006F20CC814442B69245E15B /* AnnotationJsonDocument.swift in Sources */,
@@ -3828,6 +3845,7 @@
 				F30577252FA46222005732C6 /* SearchEngine.swift in Sources */,
 				F30577952FA4987B005732C6 /* NotificationName.swift in Sources */,
 				A10000012FA4990000000011 /* BookLifecycleEvent.swift in Sources */,
+				4BC6FB0230E3A1D700094AE6 /* HistoryCollectionView.swift in Sources */,
 				A10000022FA4990000000021 /* BookCacheCoordinator.swift in Sources */,
 				A10000032FA4990000000031 /* BookLifecycleBus.swift in Sources */,
 				A10000042FA4990000000041 /* StorageConfiguration.swift in Sources */,
@@ -3855,6 +3873,7 @@
 				F3AE62BF304C5760002569BB /* BulkActionLibrary.swift in Sources */,
 				F305772D2FA46222005732C6 /* DatabaseManager.swift in Sources */,
 				F35A7BD42FE304E800355E70 /* BookAnnotationsViewModel.swift in Sources */,
+				4BC6FB0430E3A24900094AE6 /* iOSAddFavoriteSheet.swift in Sources */,
 				F35A7AC82FE304E800355E70 /* BookTOCViewModel.swift in Sources */,
 				F32D441B303CFB9A00429664 /* SQLiteConnection.swift in Sources */,
 				F321672D2FBB2C0D00601DB3 /* SQLiteDatabase.swift in Sources */,
@@ -3903,6 +3922,7 @@
 				3D81E55799D30EEFA6FA3567 /* FtsMigrationManager.swift in Sources */,
 				17475414BB0B621BFDC173ED /* FtsMigrationProgressView.swift in Sources */,
 				8D89CB51C34020356482F955 /* HistorySnapshot.swift in Sources */,
+				4BC6FAFE30E3A19500094AE6 /* HistoryHorizontalLayout.swift in Sources */,
 				41A8C21F07AC8789C560C8C7 /* AnnotationSnapshot.swift in Sources */,
 				F3BDCE24305195FD0086A502 /* PendingSyncCoordinator.swift in Sources */,
 				F3AE62CF304C5838002569BB /* LibraryFilterMode.swift in Sources */,
