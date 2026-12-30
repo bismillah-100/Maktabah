@@ -126,12 +126,12 @@ sequenceDiagram
 
 ## 3. Bedah Komponen Antarmuka Utama
 
-### 1. SearchModeView (Struct) - Root View
+### SearchModeView (Struct)
 
 * Menjadi kontainer utama antarmuka pencarian yang mengelola lapisan `ZStack` dan `Overlay`.
 * Mengatur *toolbar* pengurutan dinamis, penyajian lembar modal (*sheets*) menuju histori pencarian tersimpan (*Saved Results*), dan pemberitahuan migrasi basis data FTS bila diperlukan.
 
-### 2. Sub-Komponen Modular (SearchComponents)
+### Sub-Komponen Modular (SearchComponents)
 
 * **`SearchInputBar`**: Kolom input pencarian utama dengan integrasi `@FocusState` untuk manajemen *keyboard*, tombol pembersih teks instan, dan indikator status aktif.
 * **`SearchHistoryOverlay`**: Hamparan mengambang yang menampilkan daftar 20 kueri pencarian terakhir saat kolom teks aktif, memudahkan pencarian berulang tanpa mengetik ulang.
@@ -142,12 +142,14 @@ sequenceDiagram
 
 * Menjadi wrapper SwiftUI untuk `SearchResultsCollectionView`, yaitu `UICollectionViewController` berbasis diffable data source.
 * Mengelompokkan hasil berdasarkan `tableName` dan mempertahankan urutan kemunculan kitab.
-* Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman.
+* Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman. Arah RTL dipaksakan konsisten pada `collectionView` melalui `semanticContentAttribute = .forceRightToLeft` dan `traitOverrides.layoutDirection = .rightToLeft`, termasuk pada header seksi.
+* **Stabilisasi Lebar Sel di Landscape**: Konten baris dibungkus `UIHostingConfiguration` dengan `.frame(maxWidth: .infinity, alignment: .leading)`, sedangkan teks header memakai `numberOfLines = 1`, mencegah sel menyusut atau melebar tidak konsisten saat orientasi berubah.
 * **Kompatibilitas AttributedString**: Mengonversi `NSAttributedString` (*Foundation*) dari hasil pencarian FTS menjadi tipe nilai SwiftUI `AttributedString`, memungkinkan *rendering* sorotan warna kuning pada suku kata yang cocok secara *native* tanpa hambatan performa tata letak.
 * `UICollectionViewDataSourcePrefetching` menjalankan resolusi snippet sebelum sel terlihat. Hasil resolusi menyimpan snippet, judul bab, dan `remainingCount`.
 * Aksi geser pada sisi trailing menghapus hasil dari daftar aktif dan menyinkronkan `SearchViewModel`.
+* `SearchResultsListView` memakai `.ignoresSafeArea(.container, edges: .vertical)` agar aman terhadap *safe area* vertikal tanpa mengabaikan batas horizontal kontainer.
 
-### 4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope
+### iOSSearchFilterViewController (Class)
 
 * Menggunakan `UIViewControllerRepresentable` (`SearchFilterUIKitView`) untuk memuat struktur hierarki pustaka UIKit (*hierarchical outline*).
 * Menangani seleksi multi-pilihan kategori atau kitab dengan performa tinggi saat menyaring ratusan kategori secara bersamaan.

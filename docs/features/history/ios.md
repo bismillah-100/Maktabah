@@ -1,43 +1,41 @@
-# History & Favorites iOS Implementation (SwiftUI)
+# History & Favorites iOS Implementation (SwiftUI & UIKit)
 
-Berbeda dengan macOS yang menyisipkan data riwayat ke dalam tampilan *Library* yang sudah ada, ekosistem iOS/iPadOS Maktabah menggunakan pendekatan deklaratif menggunakan komponen SwiftUI yang didedikasikan secara khusus untuk History di dalam folder `Source/Features/History/iOS/`.
+Berbeda dengan macOS yang menyisipkan data riwayat ke dalam tampilan *Library* yang sudah ada, ekosistem iOS/iPadOS Maktabah memakai komponen SwiftUI yang didedikasikan untuk History di dalam folder `Source/Features/History/iOS/`. Daftar riwayat horizontal menyajikan *carousel* berbasis UIKit (`UICollectionView`) melalui `HistoryCollectionView` (`UIViewRepresentable`), sedangkan daftar favorit dan pembungkus seksi tetap deklaratif dengan SwiftUI.
+
+Sumber kode: `Source/Features/History/iOS/`
 
 ---
 
 ## 1. Arsitektur Komponen Visual
 
-Struktur tata letak riwayat bacaan dan buku favorit pada platform iOS dirancang secara reaktif menggunakan SwiftUI:
+Struktur tata letak riwayat bacaan dan buku favorit pada platform iOS dirancang reaktif dengan SwiftUI dan *bridge* UIKit.
 
 ### A. Hierarki Kontainer Riwayat
 
 ```mermaid
 flowchart TD
     HV["iOSHistoryView (SwiftUI Root)"]
-    TL["ThemeList (Themed Container)"]
+    TL["ThemeList"]
     HVM["HistoryViewModel.shared"]
-    
+
     HV --> TL
     HV <-->|"Data Bindings"| HVM
-    
-    TL ~~~ HG
-    
-    HG["HistoryHorizontalGrid (Carousel)"]
-    HSEC["HistorySection & FavoritesSection"]
-    
-    TL --> HG
-    TL --> HSEC
-    
-    HG ~~~ NM
-    HSEC ~~~ NM
-    
-    NM["iOSNavigationManager"]
-    RV["iOSReaderView (Reader Engine)"]
-    ITV["iOSIbarotTextView (UITextView)"]
-    
-    HG -->|"onOpen(book)"| NM
-    HSEC -->|"onOpen(book)"| NM
-    NM --> RV
-    RV --> ITV
+
+    TL --> HSEC["HistorySection"]
+    TL --> FAV["FavoritesSection"]
+    TL --> DON["DonationCardSection"]
+    TL --> EMPTY["HistoryEmptyState"]
+
+    HSEC --> HCV["HistoryCollectionView (UIViewRepresentable)"]
+    HCV --> LAY["HistoryHorizontalLayout"]
+    HCV --> DS["UICollectionViewDiffableDataSource"]
+    HCV --> CELL["HistoryBookCell"]
+    FAV --> CARD["BookCard"]
+
+    HCV -->|"onOpen(book)"| NM["iOSNavigationManager"]
+    CARD -->|"action / onOpen(book)"| NM
+    NM --> RV["iOSReaderView"]
+    RV --> ITV["iOSIbarotTextView"]
 
     classDef ui fill:#e040fb26,stroke:#c026d3,stroke-width:2px;
     classDef vm fill:#3b82f626,stroke:#2563eb,stroke-width:2px;
@@ -45,7 +43,7 @@ flowchart TD
     classDef db fill:#f9731626,stroke:#ea580c,stroke-width:2px;
     classDef event fill:#be185d26,stroke:#9d174d,stroke-width:2px,color:#9d174d;
 
-    class HV,TL,HG,HSEC,RV,ITV ui;
+    class HV,TL,HSEC,FAV,DON,EMPTY,HCV,CELL,CARD,RV,ITV ui;
     class HVM vm;
     class NM store;
 ```
@@ -56,39 +54,45 @@ flowchart TD
 mindmap
   root((iOSHistoryView))
     Carousel Horizontal
-      HistoryHorizontalGrid["Grid horizontal pengguliran lancar"]
-      ScrollState["Pengamat offset dan dimensi kartu"]
-      BookHistoryCard["Matriks kartu dinamis 1-3 baris"]
+      HistoryCollectionView["UIViewRepresentable + UICollectionView"]
+      HistoryHorizontalLayout["Layout multi-baris proporsional"]
+      HistoryGridMetrics["Metrik kartu, jarak, dan inset"]
+      HistoryBookCell["Kartu judul dinamis + tombol favorit"]
     Daftar Vertikal
-      FavoritesSection["Daftar kitab favorit bertanda bintang"]
-      HistorySection["Linimasa bacaan kronologis"]
-      HistoryRowView["Baris buku dengan jilid dan halaman"]
+      HistorySection["Pembungkus carousel riwayat"]
+      FavoritesSection["Daftar kitab favorit"]
+      HistoryEmptyState["Status kosong"]
+      DonationCardSection["Bagian kartu donasi"]
+      BookCard["Kartu favorit dengan popover tekan-lama"]
     Jembatan Pembaca
-      iOSNavigationManager["Injeksi @Environment navigasi"]
-      openBookMethod["Membuka kitab langsung pada riwayat terakhir"]
+      iOSNavigationManager["Navigasi & lembar informasi kitab"]
+      openBook["Membuka kitab pada riwayat terakhir"]
 ```
 
 ---
 
 ## 2. Alur Interaksi: Dari Aksi Klik Kartu Riwayat ke TextView
 
-Ketika pengguna mengetuk salah satu kartu riwayat atau baris buku favorit pada `iOSHistoryView`:
+Ketika pengguna mengetuk salah satu kartu riwayat di `HistoryCollectionView` atau kartu favorit di `BookCard`:
 
 ```mermaid
 sequenceDiagram
     autonumber
 
     actor User as Pengguna
-    participant Hist as iOSHistoryView
+    participant Hist as HistoryCollectionView
+    participant Coord as Coordinator
     participant Nav as iOSNavigationManager
     participant Rdr as iOSReaderView
 
-    User->>+Hist: Ketuk kartu riwayat / baris favorit
-    Hist->>+Nav: onOpen(book, initialContentId:)
-    Nav->>Nav: openBook(book, initialContentId:)
+    User->>+Hist: Ketuk kartu riwayat
+    Hist->>+Coord: didSelectItemAt(indexPath)
+    Coord->>+Nav: parent.onOpen(book)
+    Nav->>Nav: openBook(book, options: contentId: lastContentId)
     Nav->>+Rdr: Tampilkan lembar pembaca (SwiftUI)
     deactivate Rdr
     deactivate Nav
+    deactivate Coord
     deactivate Hist
 ```
 
@@ -117,8 +121,9 @@ sequenceDiagram
 
 ## 3. Bedah Komponen & Logika Antarmuka
 
-### A. iOSHistoryView (Struct)
-Sebagai kontainer beranda (*Root View*) ketika pengguna memilih menu "History & Favorites" di `iPhoneLayout` atau bilah samping `iPadLayout`, `iOSHistoryView` mengombinasikan koleksi favorit dan linimasa buku terakhir yang dibuka secara vertikal:
+### iOSHistoryView (Struct)
+
+Sebagai kontainer beranda (*root view*) ketika pengguna memilih menu "History & Favorites" di `iPhoneLayout` atau bilah samping `iPadLayout`, `iOSHistoryView` mengombinasikan carousel riwayat, kartu donasi, daftar favorit, dan status kosong di dalam `ThemeList`:
 
 ```swift
 struct iOSHistoryView: View {
@@ -134,7 +139,9 @@ struct iOSHistoryView: View {
             if !filteredHistory.isEmpty {
                 HistorySection(books: filteredHistory, viewModel: viewModel)
             }
-            
+            if showsDonationPrompt {
+                DonationCardSection(topPad: 26, btmPad: 4)
+            }
             if !filteredFavorites.isEmpty {
                 FavoritesSection(
                     books: filteredFavorites,
@@ -142,59 +149,140 @@ struct iOSHistoryView: View {
                     onOpen: { book in ... }
                 )
             }
+            if filteredHistory.isEmpty, filteredFavorites.isEmpty {
+                HistoryEmptyState(searchText: viewModel.searchText)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            if showsExtraDonationCard {
+                DonationCardSection(topPad: 12, btmPad: 24)
+            }
+        }
+        .refreshable {
+            await CloudKitSyncManager.shared.fetchChangesAsync()
         }
     }
 }
 ```
 
-Fitur ini memanfaatkan makro `@Observable` (dari properti `viewModel.filteredFavorites` dan `filteredHistory`) untuk *rendering* secara reaktif. Seluruh penyaringan data dikelola pada lapisan logika `HistoryViewModel` (misalnya saat kolom pencarian diisi teks).
+* `showsDonationPrompt` mengikuti `donationManager.shouldShowDonation`.
+* `showsExtraDonationCard` bernilai `true` pada build `DEBUG`; pada rilis hanya tampil bila `historyBooks.count > 10`, `favoriteBooks.count > 5`, dan kartu donasi utama tidak sedang tampil.
+* Refresh memakai `CloudKitSyncManager.shared.fetchChangesAsync()` sehingga tidak ada `Task.sleep` artifisial di dalam handler `.refreshable`.
+* Seluruh penyaringan data tetap dikelola lapisan logika `HistoryViewModel` melalui properti `@Observable`.
 
-### B. HistoryFavoriteSections (Struct)
-Berkas ini bertugas sebagai pembungkus (*wrapper*) bagian tampilan. Komponen statis seperti `Section(header: Text("History"))` dibungkus dalam modul terisolasi agar iPad dapat me-*render* bagian ini secara independen di *sidebar* tanpa perlu me-*render* ulang `ThemeList` secara penuh.
+### HistorySection (Struct)
 
-### C. HistoryHorizontalGrid (Struct)
-Karena riwayat yang baru dibaca disajikan di posisi teratas dalam tampilan *carousel* geser menyamping (*horizontal grid*), Maktabah menyediakan komponen `HistoryHorizontalGrid`:
+`HistorySection` membungkus `HistoryCollectionView` di dalam `Section(header: Text(.Library.history))`:
+
+* Tinggi frame dihitung dengan `HistoryGridMetrics.totalHeight(for: rowCount)` dan berubah dengan animasi `.snappy(duration: 0.3)` saat `rowCount` berubah.
+* Lingkungan SwiftUI menerapkan `.environment(\.layoutDirection, .rightToLeft)` agar arah *carousel* konsisten.
+* Callback diteruskan ke kolektor: `onOpen` mengambil `lastContentId` dari `viewModel.entriesByBookId`, `onToggleFavorite` memanggil `viewModel.toggleFavorite`, `onShowInfo` mengisi `navigationManager.selectedBookForInfo`, dan `onRemoveHistory` memanggil `viewModel.removeHistory(for:)`.
+* Modifier baris daftar (`listRowSeparator`, `listRowBackground`, `listRowInsets`) diletakkan di dalam `Section` setelah `HistoryCollectionView`, bukan pada `Section` itu sendiri. Dengan begitu header seksi tetap memakai padding bawaan sistem.
+
+### FavoritesSection (Struct)
+
+`FavoritesSection` menyajikan daftar favorit vertikal dengan `BookCard`. Setiap kartu meneruskan aksi buka buku ke `iOSNavigationManager` dengan `lastContentId` dari `viewModel.entriesByBookId`. Bagian ini tidak memakai `HistoryCollectionView` karena daftar favorit tetap berupa baris vertikal.
+
+### HistoryCollectionView (Struct)
+
+`HistoryCollectionView` adalah `UIViewRepresentable` yang menggantikan pendekatan lama `HistoryHorizontalGrid`/`SyncedScrollRow`/`ScrollState`. Satu `UICollectionView` kini menangani seluruh baris horizontal sekaligus:
 
 ```swift
-// Di dalam HistoryComponents.swift
-@State private var scrollState = ScrollState()
-
-private var actualRowCount: Int {
-    switch books.count {
-    case 0...4: return 1
-    case 5...8: return 2
-    default: return 3
-    }
+func makeUIView(context: Context) -> UICollectionView {
+    let layout = HistoryHorizontalLayout()
+    layout.cardHeight = HistoryGridMetrics.cardHeight
+    layout.cardSpacing = HistoryGridMetrics.cardSpacing
+    layout.rowCount = rowCount
+    ...
 }
 ```
 
-**Optimasi Baris Dinamis:**
-Blok kode di atas merupakan adaptasi tata letak layar sentuh (*layout adaptation*). Alih-alih menyajikan 1 baris yang terlalu panjang ke samping, grid ini menyesuaikan jumlah baris berdasarkan jumlah buku yang dimuat:
+**Konfigurasi dasar:**
 
-- Jika $\le 4$ buku: Menampilkan 1 baris horizontal.
-- Jika 5–8 buku: Menampilkan matriks 2 baris.
-- Jika $\ge 9$ buku: Menampilkan maksimal 3 baris kartu (*cards*).
+* `UICollectionView` memakai `HistoryHorizontalLayout` dan `UICollectionViewDiffableDataSource<Int, Int>` dengan item key berupa `book.id`.
+* RTL dipaksakan dengan `semanticContentAttribute = .forceRightToLeft`, `traitOverrides.layoutDirection = .rightToLeft`, serta lingkungan SwiftUI `.rightToLeft`.
+* `contentInset` berasal dari `HistoryGridMetrics.contentInset`; `contentOffset` awal diletakkan di leading inset.
+* `Delegate` menangani `didSelectItemAt` (membuka kitab) dan menu konteks melalui API kolektor iOS 16+: `contextMenuConfigurationForItemsAt:point:` dengan `highlightPreviewForItemAt`/`dismissalPreviewForItemAt` yang membentuk *targeted preview* berbentuk kapsul mengikuti `cornerRadius` sel.
 
-### D. Manajemen *Scroll State*
+**Sinkronisasi data (`Coordinator`):**
 
-Berkas `HistoryComponents.swift` juga memuat objek deklaratif pelacak parameter posisi *scroll*:
+* `extractBooksState(from:previousBooksById:)` membuang duplikat ID, menyimpan `[Int: BooksData]`, dan mendeteksi perubahan judul.
+* `updateData(parent:animated:)` menggabungkan beberapa panggilan SwiftUI menjadi satu *apply*; untuk perubahan beranimasi, *apply* ditunda satu tick via `DispatchQueue.main.async` agar tidak ditekan transaksi tanpa animasi milik SwiftUI.
+* Perubahan favorit dan judul tanpa perubahan urutan hanya memanggil `snapshot.reconfigureItems` tanpa *reload* seluruh data.
+* Perubahan urutan mencatat `latestUpdateToken`, memanggil `layout.beginBatchUpdate(targetProgress: oldProgress, in:)`, lalu menerapkan snapshot diffable. Animasi dimatikan saat daftar lama kosong, jendela belum terpasang, atau `UIAccessibility.isReduceMotionEnabled` aktif.
+* `handleOrderChangeCompletion` memeriksa token terbaru dan referensi layout yang masih hidup, membersihkan state batch, serta memulihkan offset ke progres lama hanya bila kolektor tidak sedang di-*drag* atau menurun (*decelerate*).
+
+### HistoryHorizontalLayout (Class)
+
+`HistoryHorizontalLayout` adalah `UICollectionViewLayout` kustom untuk *carousel* multi-baris:
+
+* Item dibagi ke baris secara interleaved dengan `row = item % rowCount`. Setiap baris mengalir horizontal; lebar item berasal dari `widthProvider` (`HistoryBookCell.fittingWidth` dibatasi `minCardWidth`–`maxCardWidth`).
+* `HistoryGridMetrics` mengatur tinggi kartu, jarak antar-kartu, jumlah baris (1–3), dan lazimnya *content inset*.
+* `pinShortRowsToLeading` menentukan perilaku baris pendek: `true` menempelkan baris pada tepi awal, sedangkan `false` ikut menggeser baris agar ujung akhirnya sejajar dengan baris terpanjang.
+* Arah RTL ditangani oleh `flipsHorizontallyInOppositeLayoutDirection = true` dengan `developmentLayoutDirection = .leftToRight`; kode tidak lagi melakukan inversi offset/progres manual agar tidak terjadi pembalikan ganda.
+* Metode bantu `viewportWidth(for:)`, `maxScrollDistance(in:)`, `contentOffsetX(forProgress:in:clamped:)`, dan `scrollProgress(in:clamped:)` menyatukan matematika gulir. `contentSize` memakai lebar baris terpanjang atau lebar viewport minimum.
+* `shiftX(forRow:progress:collectionView:)` menghitung pergeseran tiap baris secara proporsional; `layoutAttributesForElements(in:)` memprakuantum pergeseran baris sekali per *pass* agar pemanggilan atribut tidak mengulang kalkulasi.
+* Saat update batch, `beginBatchUpdate` menyimpan salinan atribut yang sudah digeser, `prepare(forCollectionViewUpdates:)` mencatat item insert/delete/move untuk atribut transisi (termasuk `initialLayoutAttributesForAppearingItem` dan `finalLayoutAttributesForDisappearingItem`), dan `targetContentOffset(forProposedContentOffset:)` mengembalikan offset yang mempertahankan progres gulir lama.
+
+### HistoryGridMetrics (Enum)
+
+`HistoryGridMetrics` memusatkan seluruh angka tata letak agar tidak terduplikasi antar-komponen:
 
 ```swift
-@Observable
-final class ScrollState {
-    var normalizedOffset: CGFloat = 0  // 0.0 to 1.0
-    var lastScrollingRow: Int? = nil
+enum HistoryGridMetrics {
+    static let cardHeight: CGFloat = 50
+    static let cardSpacing: CGFloat = 10
+    static let maxCardWidth: CGFloat = 250
+    static let minCardWidth: CGFloat = 84
+    static let contentInset = UIEdgeInsets(top: 4, left: 16, bottom: 4, right: 16)
+    static let titleFont = UIFont(name: ArabicFont.kfgqpcUthmanTahaNaskh.rawValue, size: 20)
+
+    static func rowCount(for bookCount: Int) -> Int
+    static func totalHeight(for rowCount: Int) -> CGFloat
 }
 ```
 
-`ScrollState` bertugas mempertahankan rasio posisi kompartemen *grid*. Jika pengguna kembali ke `iOSHistoryView` dari halaman membaca buku, *Scroll View* SwiftUI menyelaraskan *offset* `normalizedOffset` (0.0 hingga 1.0) ke lokasi semula (*last visual retention*) sehingga elemen kartu antarmuka tidak melompat (*flicker*) atau bergeser.
+* Jumlah baris: 1 baris untuk 0–4 kitab, 2 baris untuk 5–8 kitab, dan 3 baris untuk 9 kitab atau lebih.
+* `totalHeight(for:)` menghitung tinggi total dari `cardHeight`, `cardSpacing`, dan `rowCount`.
 
-### E. BookCard (Struct) & Popover Tekan-Lama
+### HistoryBookCell (Class)
 
-Komponen visual kartu buku individual di dalam kisi (*grid*) riwayat dan daftar favorit:
+`HistoryBookCell` adalah `UICollectionViewCell` dengan judul kitab dan tombol favorit:
 
-* **Aksi Ketuk Utama**: Membuka buku pada posisi terakhir atau halaman pertama melalui `navigationManager.openBook(book)`.
+* Lebar dihitung melalui `fittingWidth(for:font:)` yang memperhitungkan padding horizontal, jarak item, ukuran tombol bintang, dan toleransi *fitting* teks.
+* `layoutSubviews()` menghitung `layer.cornerRadius = bounds.height / 2` secara dinamis dan memperbarui *shadow path* kapsul.
+* `starHitInset` memperluas area sentuh tombol bintang (`hitTest(_:with:)`) tanpa memperbesar tampilan visual.
+* `configure(title:font:isFavorite:)` mengisi judul, status favorit, dan meneruskan aksi `onToggleFavorite`.
+
+### BookCard (Struct)
+
+`BookCard` adalah kartu kitab favorit di daftar vertikal `FavoritesSection`:
+
+#### Popover Tekan-Lama (*Long-Press Context Popover*)
+
+* **Aksi Ketuk Utama**: Membuka kitab melalui `navigationManager.openBook(book, options: ...)`.
+* **Tombol Favorit**: Memanggil `viewModel.toggleFavorite(book.id)` dengan ikon bintang penuh/kosong.
 * **Popover Tekan-Lama (*Long-Press Context Popover*)**:
-  * Menggunakan gestur `.onLongPressGesture` untuk menampilkan menu popover interaktif:
-    - **Informasi Kitab (`BookInfoLabel`)**: Menyetel `navigationManager.selectedBookForInfo = book` yang memunculkan lembar informasi bibliografi di tingkat root `iOSMainView`.
-    - **Hapus dari Riwayat (Destruktif)**: Menghapus entri buku dari catatan riwayat lokal (`historySection`).
+  * Menggunakan `.onLongPressGesture(minimumDuration: 0.5)` untuk menampilkan *popover*.
+  * **Informasi Kitab (`BookInfoLabel`)**: Menyetel `navigationManager.selectedBookForInfo = book` yang memunculkan lembar informasi bibliografi di tingkat root `iOSMainView`.
+  * **Hapus dari Riwayat (Destruktif)**: Menandai `isDeleted`, menutup *popover*, lalu menghapus entri melalui `viewModel.removeHistory(for:)` pada `.onDisappear`.
+
+### iOSAddFavoriteSheet (Struct)
+
+`iOSAddFavoriteSheet` dipindahkan ke berkas terpisah `iOSAddFavoriteSheet.swift`. Lembar ini memakai `SearchFilterUIKitView` di dalam `NavigationStack` untuk memilih kitab favorit:
+
+* `onAppear` mengisi pilihan awal dari `Set(viewModel.favoriteBookIds)`.
+* Perubahan pilihan dihitung sebagai selisih himpunan lalu dipetakan ke `viewModel.toggleFavorite` saat tombol *Done* ditekan.
+* Tombol *Cancel* menutup lembar tanpa perubahan; lembar menerapkan `.themeTint()`.
+
+### DonationCardSection (Struct)
+
+`DonationCardSection` diekstrak dari `iOSHistoryView` dan dipakai bersama oleh `iOSHistoryView` serta `iPadLayout`:
+
+* Membungkus `DonationHistoryButton` di dalam `Section` dengan `listRowInsets(top:leading:bottom:trailing:)`, `listRowSeparator(.hidden)`, dan latar bersih.
+* Tombol menyalakan `donationManager.showDonationSheet`.
+* Parameter `topPad`/`btmPad` menjaga perbedaan jarak pada posisi kartu donasi utama dan tambahan.
+
+### HistoryEmptyState (Struct)
+
+`HistoryEmptyState` tampil hanya ketika `filteredHistory` dan `filteredFavorites` sama-sama kosong. Penerapannya di `iOSHistoryView` menambahkan `.listRowSeparator(.hidden)` dan latar bersih agar status kosong menyatu dengan latar `ThemeList`; kondisi ini tidak lagi bergantung pada `else if` yang sebelumnya tertaut ke seksi favorit.

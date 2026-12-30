@@ -91,14 +91,20 @@ stateDiagram-v2
 | `currentPage` | `Int` | Mengatur logika navigasi pembaca (ditautkan langsung ke Slider di iOS). |
 | `contentText` | `String` | Teks mentah/konten halaman dari basis data yang akan dirender melalui `ArabicTextRenderer`. |
 | `currentAnnotations` | `[Annotation]` | Array *highlight* dan *underline* murni dari `AnnotationStore` yang disuntikkan ke teks. |
-| `searchEvent` | `ReaderHighlightEvent?` | Event pemicu sorotan kata kunci hasil pencarian berbasis UUID unik di iOS. |
+| `searchEvent` | `ReaderHighlightEvent?` | Event pemicu sorotan kata kunci hasil pencarian berbasis UUID unik di iOS; dipertahankan saat pindah tab dan saat konten yang sama dibuka tanpa event baru. |
 | `annotationEvent` | `ReaderAnnotationEvent?` | Event pemicu *scroll-to-target* otomatis dan animasi sorotan pada anotasi yang dipilih di iOS. |
 | `bookAnnotationsViewModel` | `BookAnnotationsViewModel?` | Menyimpan *instance* status pencarian dan navigasi lembar anotasi buku di iOS. |
 | `needsScrollRestore` | `Bool` | Penanda kebutuhan restorasi posisi gulir saat layar pembaca muncul kembali. |
+| `id` | `UUID` | Identitas ViewModel untuk mendeteksi pergantian tab/ViewModel pada `iOSIbarotTextView` dan `iOSReaderView`. |
+| `handledSearchEventId` | `UUID?` | ID event pencarian terakhir yang sudah dianimasikan; de-duplikasi berada di level ViewModel agar tidak ditelan *background tab*. |
+| `stateClosureOwnerId` | `UUID?` | Menandai `Coordinator` yang saat ini memiliki closure `fetchScrollPosition` dan `fetchSelectedRange` pada ViewModel. |
 
 > [!NOTE]
 > **Siklus Hidup Event & Perpindahan Halaman:**
-> Pada metode `updateContentState(with:)`, jika halaman berpindah ke `content.id` yang berbeda dari `searchEvent?.contentId` atau `annotationEvent?.annotation.contentId`, kedua event tersebut otomatis dinetralkan (`nil`). Hal ini menjamin halaman berikutnya tetap bersih dari residu sorotan pencarian. De-duplikasi eksekusi event dikelola pada level *instance* `Coordinator` di `iOSIbarotTextView` agar tidak ditelan oleh *view* di *background tab*.
+> Pada metode `updateContentState(with:)`, jika halaman berpindah ke `content.id` yang berbeda dari `searchEvent?.contentId` atau `annotationEvent?.annotation.contentId`, kedua event tersebut otomatis dinetralkan (`nil`). Hal ini menjamin halaman berikutnya tetap bersih dari residu sorotan pencarian. `selectTab(id:)`, `openBook`, dan `didSelectAnnotation` tidak lagi mengosongkan `searchEvent`; sorotan dipertahankan selama pengguna berada pada konten yang sama. De-duplikasi event pencarian disimpan pada `viewModel.handledSearchEventId`, sedangkan event anotasi dikelola pada *instance* `Coordinator` di `iOSIbarotTextView` dengan verifikasi jendela aktif.
+>
+> **Kepemilikan Closure State:**
+> `Coordinator` mencatat `ownerId` ke `viewModel.stateClosureOwnerId` saat memasang closure `fetchScrollPosition`/`fetchSelectedRange`. Saat `dismantleUIView` atau `viewModel.id` berubah, `flushStateToCurrentViewModel()` mengalirkan posisi gulir dan rentang seleksi lalu closure hanya dikosongkan bila `stateClosureOwnerId == ownerId` aktif, sehingga view pembaca lama tidak menghapus closure milik view baru pada transisi tab.
 
 ---
 

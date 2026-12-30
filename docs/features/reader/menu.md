@@ -115,8 +115,12 @@ Jika rentang seleksi bersinggungan dengan anotasi lama, modal editor dibuka untu
 
 Pada iOS, menu seleksi teks menggunakan API `UIEditMenuInteraction` melalui delegasi `UITextViewDelegate`.
 
+> [!NOTE]
+> **Penghapusan Aksi Warisan `UIMenuController`:**
+> Closure `onHighlight`/`onUnderline`, override `canPerformAction(_:withSender:)`, serta aksi `highlightSelection` dan `underlineSelection` telah dihapus. Helper `setupClosure` juga dihapus dan `setupViewModelClosure` dipanggil langsung dari `makeUIView`. Seluruh aksi anotasi kini bersumber hanya dari `editMenuForTextIn` (target minimum iOS 18).
+
 ### Pembentukan Menu Adaptif
-Saat pengguna memilih teks, sistem memanggil delegasi `textView(_:editMenuForTextIn:suggestedActions:)`:
+Saat pengguna memilih teks, sistem memanggil delegasi `textView(_:editMenuForTextIn:suggestedActions:)` (diteruskan ke helper `buildEditMenu(for:in:suggestedActions:)`):
 
 ```swift
 func textView(

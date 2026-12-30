@@ -149,11 +149,12 @@ Menu interaksi dikustomisasi untuk membatasi opsi bawaan yang tidak relevan deng
     - Menyediakan fitur salin rujukan (*Copy with Reference*) khusus.
 
 === "iOS"
-    Di UIKit (iOS 16+), pembuatan menu berpusat di delegasi `editMenuForTextIn` dari `UITextViewDelegate`.
+    Di UIKit (iOS 18+), pembuatan menu berpusat di delegasi `editMenuForTextIn` dari `UITextViewDelegate` (diteruskan ke helper `buildEditMenu(for:in:suggestedActions:)`).
 
     - Menu menerima sekumpulan `suggestedActions` dan menambahkan opsi melalui objek `UIMenu`.
     - Daftar warna *highlight* yang terakhir dipakai diambil (sebanyak batas maksimal `maxRecentColors`) lalu diwujudkan sebagai daftar opsi `UIAction`.
     - Menu `UIAction` juga disuntikkan untuk melakukan *Share with Reference* menggunakan antarmuka `UIActivityViewController` dengan mengambil `sourceText` yang telah dipetakan kembali dari komponen layar ke rentang asli basis data.
+    - Aksi warisan `UIMenuController` (`onHighlight`, `onUnderline`, `canPerformAction`, `highlightSelection`, `underlineSelection`) dan helper `setupClosure` telah dihapus. Aksi anotasi kini hanya berasal dari `editMenuForTextIn`, dan `setupViewModelClosure` dipanggil langsung dari `makeUIView`.
 
 ---
 
@@ -161,7 +162,7 @@ Menu interaksi dikustomisasi untuk membatasi opsi bawaan yang tidak relevan deng
 
 Berikut adalah struktur kode inti untuk manipulasi ViewModel, Status Pembacaan, dan Pemrosesan Teks Arab.
 
-### 1. Annotation (Struct) - Model Anotasi
+### Annotation (Struct)
 
 Menyimpan data penuh anotasi beserta konteksnya untuk diterapkan ke `NSAttributedString`.
 
@@ -198,7 +199,7 @@ struct Annotation: Sendable {
 7. Jenis anotasi, *highlight* atau *underline*.
 8. Teks catatan khusus tambahan dari pengguna (opsional).
 
-### 2. AnnotationMode (Enum) - Status Mode Anotasi
+### AnnotationMode (Enum)
 
 Mengindikasikan model penerapan grafis untuk anotasi (*Highlight* / *Underline*).
 
@@ -217,7 +218,7 @@ enum AnnotationMode: Int, Sendable {
 }
 ```
 
-### 3. ArabicRenderResult (Struct) - Pengolahan Data Layar
+### ArabicRenderResult (Struct)
 
 *Struct* yang dikembalikan oleh perender (`ArabicTextRenderer`) kepada TextView. Melalui tipe ini, `TextView` dapat membedakan teks sumber di basis data dan teks grafis yang sudah dibersihkan.
 
@@ -238,7 +239,7 @@ struct ArabicRenderResult {
 3. Daftar *events* penggantian (contoh: teks "رحمه الله" yang disederhanakan menjadi satu glif ligatur font Arab tunggal, mengurangi panjang *string* layar).
 4. Pemetaan lokasi catatan kaki jika dokumen memilikinya, untuk format ukuran font yang lebih kecil.
 
-### 4. ViewModelState (Enum)
+### ViewModelState (Enum)
 
 Didefinisikan dalam modul *Protocols* sebagai standar pengukur aktivitas pemuatan pada seluruh `ViewModel`.
 
@@ -261,7 +262,7 @@ stateDiagram-v2
     loaded --> loading: Navigasi Halaman Baru
 ```
 
-### 5. TextViewState (Class) - Status TextView Global
+### TextViewState (Class)
 
 Manajer pusat dari preferensi tipografi pembacaan (*Line Height*, *Font Size*, Mode Gelap, Harakat Aktif) yang menyinkronkan status *UserDefaults* dengan *Observer* (`@Observable`).
 
@@ -291,7 +292,7 @@ class TextViewState: @unchecked Sendable {
 }
 ```
 
-### 6. ReaderViewModel (Class) - Pengelola Data Pembacaan
+### ReaderViewModel (Class)
 
 Penghubung (*Mediator*) utama dalam lapisan UI Maktabah yang menghubungkan basis data dokumen buku yang sedang dibuka dengan antarmuka pembacaan.
 
@@ -333,9 +334,9 @@ class ReaderViewModel: ViewModelBase {
 
 Pada `iOSIbarotTextView`:
 1. **Pencocokan Halaman Ketat (*Strict Content ID*)**: Sorotan teks pencarian (`highlightSearchText`) hanya diterapkan jika `searchEvent.contentId == viewModel.currentContentId`. Ini mencegah kebocoran atribut warna kuning ke halaman lain saat berpindah halaman.
-2. **Penghindaran Animasi Berulang (*De-duplication*) & Isolasi Tab**: Animasi `popupText` dan *auto-scroll* divalidasi menggunakan `coordinator.lastHandledSearchEventId` dan `coordinator.lastHandledAnnotationEventId`. Pelacakan event dibatasi pada *instance* `Coordinator` aktif dengan verifikasi jendela aktif (`textView.window != nil`), sehingga *background tab* di iPhone tidak menelan event sebelum *view* aktif sempat menampilkannya.
+2. **Penghindaran Animasi Berulang (*De-duplication*) & Isolasi Tab**: Animasi `popupText` dan *auto-scroll* pencarian divalidasi menggunakan `viewModel.handledSearchEventId`, sedangkan animasi anotasi memakai `coordinator.lastHandledAnnotationEventId`. De-duplikasi pencarian berada di level ViewModel tab agar *background tab* tidak menelan event; saat ViewModel berganti, `Coordinator.cancelAnimation()` membatalkan *task* animasi, mereset ID event anotasi, dan menghapus overlay popup aktif. Overlay animasi memakai *capture* weak dan hanya satu overlay aktif (`activePopupOverlay`) yang boleh bertahan.
 3. **Resolusi Tata Letak TextKit 2 & Isolasi Paragraf**: Sebelum menghitung jalur animasi loncat (*bounce animation*), batas geometri dipastikan telah terhitung secara penuh melalui `NSTextLayoutManager.ensureLayout(for: paragraphRange)` dengan isolasi paragraf pembungkus. Langkah ini mengeliminasi masalah *lazy layout drift* pada TextKit 2 yang mengembalikan batas kosong (`.zero`) atau koordinat bergeser pada halaman yang baru dimuat, sekaligus menjangkar titik asal (*anchor origin*) *overlay* ke batas seleksi lokal.
-4. **Retensi Event Selama Sesi Halaman & Pembersihan Otomatis**: Sorotan teks pencarian dan anotasi dipertahankan selama pengguna berada di halaman yang sama tanpa penghapusan instan (*immediate clearing*). De-duplikasi animasi berulang diproteksi menggunakan pembanding event ID (`lastHandledSearchEventId`, `lastHandledAnnotationEventId`). Pembersihan otomatis (`searchEvent = nil`, `annotationEvent = nil`) hanya terjadi saat pembaca berpindah ke `content.id` yang berbeda melalui `updateContentState(with:)`.
+4. **Retensi Event Selama Sesi Halaman & Pembersihan Otomatis**: Sorotan teks pencarian dan anotasi dipertahankan selama pengguna berada di halaman yang sama tanpa penghapusan instan (*immediate clearing*). `selectTab(id:)` dan `openBook` tidak lagi membersihkan `searchEvent`, dan `didSelectAnnotation` tidak mengosongkan `searchEvent`; bila konten yang sama dibuka kembali tanpa `searchEvent` baru, sorotan lama dipertahankan. Pembersihan otomatis (`searchEvent = nil`, `annotationEvent = nil`) hanya terjadi saat pembaca berpindah ke `content.id` yang berbeda melalui `updateContentState(with:)` atau ketika event baru diganti. De-duplikasi animasi berulang diproteksi menggunakan pembanding ID (`viewModel.handledSearchEventId`, `coordinator.lastHandledAnnotationEventId`).
 5. **Navigasi Judul TOC & Flash Indikator Lintas Platform**:
    - **macOS (`IbarotTextView`)**: Implementasi `scrollToTOC(title:)` memanfaatkan `string.findTOCMatchingRange(title:)` untuk mencari rentang judul bab. Jendela teks digulir ke rentang tersebut (`scrollRangeToVisible`), lalu memancarkan efek visual bawaan AppKit melalui `showFindIndicator(for: charRange)`.
    - **iOS (`iOSIbarotTextView`)**: Ketika `ReaderHighlightEvent.isTOC` bernilai `true`, rentang judul bab yang ditemukan langsung memicu animasi loncat teks sementara (`popupText`) tanpa menyimpan objek anotasi permanen ke `AnnotationStore`.
@@ -349,5 +350,11 @@ Pada `iOSIbarotTextView`:
 8. **Sinkronisasi Warna Latar Host (iOS)**:
    - `applyBackgroundColor(_:to:textView:)` mengatur warna latar `IbarotContainerView` dan `iOSCustomIbarotTextView` langsung dari `state.backgroundColor.nsColor`.
    - `IbarotContainerView.syncHostBackgroundColor()` meneruskan warna kontainer ke `UIViewController` host dan `topViewController` navigation controller saat tampilan terpasang di jendela, lalu memulihkan warna asli host ketika host berubah atau tampilan dilepas.
+9. **Preservasi Seleksi & Kepemilikan Closure State (iOS)**:
+   - `textViewDidChangeSelection(_:)` menyinkronkan `lastKnownSelectedRange` dan `parent.viewModel.readerState.selectedRange`, tetapi mengabaikan perubahan saat `isRestoringScroll`/`isRestoringSelection` aktif, jendela belum terpasang, atau tinggi view masih nol.
+   - Restorasi seleksi ditunda melalui `pendingRestoreSelectedRange` dan `applyPendingSelectionRestore()` di `didMoveToWindow()`/`layoutSubviews()`. `activateSelectionIfNeeded(for:)` menunggu transisi *dismiss* selesai sebelum `becomeFirstResponder()`, sedangkan `clearSelection()` menghapus seleksi lama saat konten baru tidak punya rentang tersimpan.
+   - `fetchSelectedRange` mengembalikan `lastKnownSelectedRange` bila view belum siap atau sedang memulihkan state. `flushStateToCurrentViewModel()` mengalirkan `scrollPosition` dan `selectedRange` hanya saat `restoredBookId`/`restoredContentId` cocok.
+   - Setiap `Coordinator` memiliki `ownerId` dan menulis pemilik closure ke `viewModel.stateClosureOwnerId`. Saat `dismantleUIView` atau `viewModel.id` berganti, closure `fetchScrollPosition` dan `fetchSelectedRange` hanya dikosongkan jika `stateClosureOwnerId` masih milik `ownerId` tersebut, mencegah view pembaca lama menghapus closure milik view baru selama transisi tab.
+   - Penulisan `attributedText` dibungkus guard `isRestoringSelection`, dan perbandingan `_ReaderTextContentView: Equatable` mendahulukan field murah sebelum `currentAnnotations` serta `contentText`.
 
 
