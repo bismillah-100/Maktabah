@@ -3869,8 +3869,13 @@ Jika rentang seleksi bersinggungan dengan anotasi lama, modal editor dibuka untu
 <hr />
 <h2 id="3-implementasi-ios-iosibarottextview">3. Implementasi iOS (iOSIbarotTextView)</h2>
 <p>Pada iOS, menu seleksi teks menggunakan API <code>UIEditMenuInteraction</code> melalui delegasi <code>UITextViewDelegate</code>.</p>
+<blockquote>
+<p>[!NOTE]
+<strong>Penghapusan Aksi Warisan <code>UIMenuController</code>:</strong>
+Closure <code>onHighlight</code>/<code>onUnderline</code>, override <code>canPerformAction(_:withSender:)</code>, serta aksi <code>highlightSelection</code> dan <code>underlineSelection</code> telah dihapus. Helper <code>setupClosure</code> juga dihapus dan <code>setupViewModelClosure</code> dipanggil langsung dari <code>makeUIView</code>. Seluruh aksi anotasi kini bersumber hanya dari <code>editMenuForTextIn</code> (target minimum iOS 18).</p>
+</blockquote>
 <h3 id="pembentukan-menu-adaptif">Pembentukan Menu Adaptif</h3>
-<p>Saat pengguna memilih teks, sistem memanggil delegasi <code>textView(_:editMenuForTextIn:suggestedActions:)</code>:</p>
+<p>Saat pengguna memilih teks, sistem memanggil delegasi <code>textView(_:editMenuForTextIn:suggestedActions:)</code> (diteruskan ke helper <code>buildEditMenu(for:in:suggestedActions:)</code>):</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">func</span><span class="w"> </span><span class="nf">textView</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="kc">_</span><span class="w"> </span><span class="n">textView</span><span class="p">:</span><span class="w"> </span><span class="bp">UITextView</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">editMenuForTextIn</span><span class="w"> </span><span class="n">range</span><span class="p">:</span><span class="w"> </span><span class="n">NSRange</span><span class="p">,</span>

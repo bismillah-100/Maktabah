@@ -3804,7 +3804,7 @@
 <tr>
 <td style="text-align: left;"><code>searchEvent</code></td>
 <td style="text-align: left;"><code>ReaderHighlightEvent?</code></td>
-<td style="text-align: left;">Event pemicu sorotan kata kunci hasil pencarian berbasis UUID unik di iOS.</td>
+<td style="text-align: left;">Event pemicu sorotan kata kunci hasil pencarian berbasis UUID unik di iOS; dipertahankan saat pindah tab dan saat konten yang sama dibuka tanpa event baru.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>annotationEvent</code></td>
@@ -3821,12 +3821,29 @@
 <td style="text-align: left;"><code>Bool</code></td>
 <td style="text-align: left;">Penanda kebutuhan restorasi posisi gulir saat layar pembaca muncul kembali.</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>id</code></td>
+<td style="text-align: left;"><code>UUID</code></td>
+<td style="text-align: left;">Identitas ViewModel untuk mendeteksi pergantian tab/ViewModel pada <code>iOSIbarotTextView</code> dan <code>iOSReaderView</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>handledSearchEventId</code></td>
+<td style="text-align: left;"><code>UUID?</code></td>
+<td style="text-align: left;">ID event pencarian terakhir yang sudah dianimasikan; de-duplikasi berada di level ViewModel agar tidak ditelan <em>background tab</em>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>stateClosureOwnerId</code></td>
+<td style="text-align: left;"><code>UUID?</code></td>
+<td style="text-align: left;">Menandai <code>Coordinator</code> yang saat ini memiliki closure <code>fetchScrollPosition</code> dan <code>fetchSelectedRange</code> pada ViewModel.</td>
+</tr>
 </tbody>
 </table>
 <blockquote>
 <p>[!NOTE]
 <strong>Siklus Hidup Event &amp; Perpindahan Halaman:</strong>
-Pada metode <code>updateContentState(with:)</code>, jika halaman berpindah ke <code>content.id</code> yang berbeda dari <code>searchEvent?.contentId</code> atau <code>annotationEvent?.annotation.contentId</code>, kedua event tersebut otomatis dinetralkan (<code>nil</code>). Hal ini menjamin halaman berikutnya tetap bersih dari residu sorotan pencarian. De-duplikasi eksekusi event dikelola pada level <em>instance</em> <code>Coordinator</code> di <code>iOSIbarotTextView</code> agar tidak ditelan oleh <em>view</em> di <em>background tab</em>.</p>
+Pada metode <code>updateContentState(with:)</code>, jika halaman berpindah ke <code>content.id</code> yang berbeda dari <code>searchEvent?.contentId</code> atau <code>annotationEvent?.annotation.contentId</code>, kedua event tersebut otomatis dinetralkan (<code>nil</code>). Hal ini menjamin halaman berikutnya tetap bersih dari residu sorotan pencarian. <code>selectTab(id:)</code>, <code>openBook</code>, dan <code>didSelectAnnotation</code> tidak lagi mengosongkan <code>searchEvent</code>; sorotan dipertahankan selama pengguna berada pada konten yang sama. De-duplikasi event pencarian disimpan pada <code>viewModel.handledSearchEventId</code>, sedangkan event anotasi dikelola pada <em>instance</em> <code>Coordinator</code> di <code>iOSIbarotTextView</code> dengan verifikasi jendela aktif.</p>
+<p><strong>Kepemilikan Closure State:</strong>
+<code>Coordinator</code> mencatat <code>ownerId</code> ke <code>viewModel.stateClosureOwnerId</code> saat memasang closure <code>fetchScrollPosition</code>/<code>fetchSelectedRange</code>. Saat <code>dismantleUIView</code> atau <code>viewModel.id</code> berubah, <code>flushStateToCurrentViewModel()</code> mengalirkan posisi gulir dan rentang seleksi lalu closure hanya dikosongkan bila <code>stateClosureOwnerId == ownerId</code> aktif, sehingga view pembaca lama tidak menghapus closure milik view baru pada transisi tab.</p>
 </blockquote>
 <hr />
 <h2 id="4-manajemen-status-lembar-anotasi-ios">4. Manajemen Status Lembar Anotasi iOS</h2>

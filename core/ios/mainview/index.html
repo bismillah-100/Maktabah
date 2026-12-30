@@ -695,6 +695,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#iosnavigationmanager-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        iOSNavigationManager (Class)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#iostab-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3724,6 +3735,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#iosnavigationmanager-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        iOSNavigationManager (Class)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#iostab-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3883,11 +3905,11 @@
 <p>Tanggung jawab utama <code>iOSMainView</code>:</p>
 <ul>
 <li><strong>Routing Berbasis Lingkungan</strong>: Memeriksa <code>horizontalSizeClass</code>. Jika bernilai <code>.regular</code> (iPad / Mac Catalyst), sistem merender <code>iPadLayout</code>. Jika bernilai <code>.compact</code> (iPhone), sistem merender <code>iPhoneLayout</code>.</li>
-<li><strong>Manajemen State Global</strong>: Mengelola <code>@State</code> untuk navigasi (<code>iOSNavigationManager</code>), tab yang dipilih (<code>selectedTab</code>), visibilitas kolom iPad, serta status tampilan <em>sheet</em> (Pengaturan / Donasi). Observer pada <code>iOSNavigationManager</code> (<code>.bookIntegrated</code> dan <code>.libraryFolderChanged</code>) menggunakan referensi <code>[weak self]</code> guna mencegah siklus retensi (<em>retain cycle</em>) memori saat navigasi tab berpindah.</li>
+<li><strong>Manajemen State Global</strong>: Mengelola <code>@State</code> untuk navigasi (<code>iOSNavigationManager</code>), tab yang dipilih (<code>selectedTab</code>), visibilitas kolom iPad, serta status tampilan <em>sheet</em> (Pengaturan / Donasi). Nilai awal <code>selectedTab</code> dibaca dari <code>UserDefaults.standard.integer(forKey: "lastSelectedTab")</code> sehingga tab terakhir yang aktif langsung dipulihkan saat peluncuran; <code>iPhoneLayout</code> menyimpan perubahan tab melalui <code>@AppStorage("lastSelectedTab")</code> tanpa menimpa pilihan pada <code>.onAppear</code>. Observer pada <code>iOSNavigationManager</code> (<code>.bookIntegrated</code> dan <code>.libraryFolderChanged</code>) menggunakan referensi <code>[weak self]</code> guna mencegah siklus retensi (<em>retain cycle</em>) memori saat navigasi tab berpindah.</li>
 <li><strong>Sentralisasi Lembaran Modal (<em>Modal Sheet Centralization</em>)</strong>:
   Memusatkan presentasi modal pada tingkat kontainer tertinggi guna mencegah konflik hierarki tampilan deklaratif SwiftUI:</li>
 <li><code>.sheet(item: $bManager.selectedBookForInfo)</code>: Menyajikan <code>iOSBookInfoView</code> saat pengguna memicu aksi "Informasi Kitab" dari berbagai layar (katalog perpustakaan, lembar filter pencarian, maupun kartu riwayat/favorit).</li>
-<li><code>.sheet(isPresented: $bManager.showingTabsList)</code>: Menyajikan <code>iOSReaderTabsPopoverView</code> untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari <em>local state</em> <code>iOSReaderView</code> ke <code>iOSNavigationManager</code> terpusat.</li>
+<li><code>.sheet(isPresented: $bManager.showingTabsList)</code>: Menyajikan <code>iOSReaderTabsPopoverView</code> untuk mengelola daftar tab pembaca aktif di iPhone, dipindahkan dari <em>local state</em> <code>iOSReaderView</code> ke <code>iOSNavigationManager</code> terpusat. Deretan tab <code>ReaderTabsView</code> kini memakai <em>tab bar</em> UIKit melalui <code>TabsView</code>; tombol chevron di <code>TabContainer</code> mempresentasikan <code>iOSReaderTabsPopoverView</code> lewat <code>TabsView.Coordinator.showAllTabs(from:)</code> sebagai <em>popover</em> adaptif (sheet pada compact) dengan state lokal UIKit, bukan <code>bManager.showingTabsList</code> atau state SwiftUI <code>showingAllTabs</code>.</li>
 <li><strong>Deep Linking</strong>: Menangani <code>.onOpenURL</code> untuk membuka anotasi tertentu atau riwayat bacaan berdasarkan URL WidgetKit.</li>
 <li><strong>Siklus Hidup (<em>Lifecycle</em>)</strong>: Memantau perubahan <code>scenePhase</code>. Saat bernilai <code>.active</code>, sistem memicu sinkronisasi <code>CloudKitSyncManager</code> dan mencatat aktivasi aplikasi pada <code>DonationManager</code>.</li>
 </ul>
@@ -3895,6 +3917,22 @@
 <p class="admonition-title">Lifecycle</p>
 <p><code>iOSMainView</code> bereaksi pada fase <em>scene</em> <code>.active</code> untuk menyerap perubahan sinkronisasi CloudKit dan memperbarui status donasi secara otomatis.</p>
 </div>
+<h3 id="iosnavigationmanager-class">iOSNavigationManager (Class)</h3>
+<p><code>iOSNavigationManager</code> adalah <code>@MainActor @Observable class</code> yang memegang state navigasi, tab pembaca, dan orkestrasi unduhan iOS. <code>iOSMainView</code> menyinkronkan <code>isSplitViewActive</code> dari <code>horizontalSizeClass == .regular</code> melalui <code>.onChange(of: horizontalSizeClass, initial: true)</code>. Status mode logis <code>currentMode</code> dan metode <code>switchToMode(_:)</code> telah dihapus karena tidak ada pembaca yang memakainya; navigasi pembaca diturunkan dari <code>selectedBook</code> dan tab aktif.</p>
+<ul>
+<li><strong>Model Tab Pembaca (<code>ReaderTab</code>)</strong>: Setiap tab menyimpan <code>id: UUID</code>, <code>book</code>, <code>initialContentId</code>, dan <code>viewModel: ReaderViewModel</code>. <code>openTabs</code> dan <code>activeTabId</code> menjadi sumber kebenaran tab aktif, sedangkan <code>tabStripScrollPositionId</code> dan <code>tabStripScrollAnchor</code> menyimpan posisi gulir <em>tab bar</em> UIKit antar-<em>update</em>. <code>presentReader(_:options:activate:)</code> memakai ulang tab dengan <code>book.id</code> yang sama atau membuat tab baru; pembaruan event dilakukan langsung pada <code>tab.viewModel</code>, dan sorotan pencarian yang sudah ada dipertahankan bila konten yang dibuka sama dan tidak ada <code>searchEvent</code> baru.</li>
+<li><strong>Navigasi &amp; Penutupan Tab</strong>:</li>
+<li><code>openBook(_:options:)</code> menjalankan <code>openBookAsync</code>; bila mode bundel belum terintegrasi, sistem menampilkan konfirmasi unduhan.</li>
+<li><code>selectTab(id:)</code> menyimpan state tab aktif sebelumnya, membersihkan <code>pendingAutoOpenDownloadIds</code>, mempertahankan <code>searchEvent</code> aktif, lalu menandai tab tujuan untuk restorasi gulir.</li>
+<li><code>closeTab(id:)</code> menyimpan state tab aktif bila tab tersebut ditutup, memilih tab terakhir yang tersisa atau mengosongkan <code>selectedBook</code> dan <code>selectedContentId</code>; menutup tab non-aktif tidak menghapus <code>selectedBook</code>.</li>
+<li><code>closeAllTabs()</code> menutup semua tab dan menghapus kandidat unduhan latar belakang, tetapi mempertahankan <code>activeIntegrationStates</code> (progres unduhan). Sebaliknya, <code>clearAllTabs()</code> membatalkan <em>task</em> integrasi tunggal dan unduhan massal aktif lalu mereset state unduhan; metode ini dipanggil pada event <code>.libraryFolderChanged</code> dan <code>.bundledDataCleaned</code>.</li>
+<li><strong>Orkestrasi Unduhan Tunggal</strong>:</li>
+<li><code>confirmPendingBookIntegration(state:)</code> memasukkan <code>state.id</code> ke <code>pendingAutoOpenDownloadIds</code> dan menjalankan <code>handleSingleIntegration</code>, dengan <em>task</em> disimpan di <code>singleIntegrationTasks[state.id]</code>.</li>
+<li><em>Callback</em> <code>onDownloadProgress</code>, <code>onIntegrating</code>, dan <code>onProgress</code> dipisahkan di <code>makeSingleBookCallbacks(for:manager:)</code>; progres byte dihitung melalui <code>DownloadProgressMetrics</code>.</li>
+<li>Konfirmasi unduhan yang belum dikonfirmasi tidak dihapus saat pengguna membuka kitab lain. <code>shouldActivateCompletedDownload(for:)</code> membedakan intent pengguna: pada Split View (<code>isSplitViewActive</code>) unduhan hanya membuka tab aktif jika id state tercatat di <code>pendingAutoOpenDownloadIds</code>; pada iPhone kompak kitab tetap membuka tab aktif selama <code>selectedBook == nil</code>.</li>
+<li>Penyelesaian unduhan latar belakang dicatat di <code>backgroundDownloadCandidates</code> bersama urutannya. Jika tidak ada pembaca aktif, hanya unduhan tunggal terakhir yang dipilih yang diaktifkan; penyelesaian sebelumnya tetap menjadi tab latar belakang non-aktif. Bila unduhan tunggal terakhir gagal atau dibatalkan, kandidat latar belakang terbaru diaktifkan.</li>
+<li><strong>Sinkronisasi Lifecycle Katalog</strong>: Event <code>.updated</code>, <code>.integrated</code>, <code>.idChanged</code>, dan <code>.deleted</code> memperbarui <code>ReaderTab</code>, <code>selectedBook</code>, <code>selectedBookForInfo</code>, serta <code>backgroundDownloadCandidates</code> agar tetap menunjuk metadata kitab terbaru.</li>
+</ul>
 <h3 id="iostab-enum">iOSTab (Enum)</h3>
 <p>Enum <code>iOSTab</code> mendefinisikan menu navigasi utama dengan 5 pilihan:</p>
 <ul>
@@ -3920,8 +3958,9 @@
 <p>Pada iPhone, aplikasi menggunakan bilah tab (<strong>TabView</strong>) di bagian bawah layar. <code>iPhoneLayout</code> membungkus setiap menu tab dengan <code>NavigationStack</code> tersendiri sehingga navigasi subhalaman di satu tab tidak memengaruhi tab lainnya.</p>
 <p>Fitur utama:</p>
 <ul>
-<li><strong>Penyimpanan State Tab</strong>: Menggunakan <code>@AppStorage("lastSelectedTab")</code> agar aplikasi mempertahankan tab terakhir yang aktif saat dibuka kembali.</li>
-<li><strong>Pemilihan Tab (<em>Tab Selection</em>)</strong>: Saat pengguna berpindah tab, blok <code>.onChange</code> menginstruksikan <code>iOSNavigationManager</code> untuk mengganti mode via <code>switchToMode(newValue.appMode)</code>.</li>
+<li><strong>Penyimpanan State Tab</strong>: Menggunakan <code>@AppStorage("lastSelectedTab")</code> agar aplikasi mempertahankan tab terakhir yang aktif saat dibuka kembali. Nilai awal <code>selectedTab</code> di <code>iOSMainView</code> membaca <code>UserDefaults</code> dengan kunci yang sama sehingga tab terpilih langsung benar saat peluncuran tanpa penimpaan pada <code>.onAppear</code>.</li>
+<li><strong>Pemilihan Tab (<em>Tab Selection</em>)</strong>: Blok <code>.onChange(of: selectedTab)</code> menyimpan tab baru ke <code>savedSelectedTab</code>; tidak ada lagi <code>switchToMode(_:)</code> atau <code>currentMode</code> pada <code>iOSNavigationManager</code>.</li>
+<li><strong>Scope Navigasi per Tab Aktif (<code>readerBinding(for:)</code>)</strong>: Setiap <code>NavigationStack</code> memakai <em>binding</em> yang hanya membaca dan menulis <code>bManager.selectedBook</code> saat tab tersebut aktif (<code>selectedTab == tab</code>). Tab non-aktif mengabaikan penulisan sehingga tidak mendorong <code>iOSReaderView</code> duplikat yang dapat menimpa closure bersama (<code>fetchScrollPosition</code>, <code>fetchSelectedRange</code>, <code>restoreSelection</code>) pada <code>ReaderViewModel</code>.</li>
 <li><strong>Pencarian Terintegrasi</strong>: Setiap <code>NavigationStack</code> mengimplementasikan modifier <code>.searchable(...)</code> yang terikat (<em>binding</em>) ke teks pencarian pada ViewModel masing-masing.</li>
 </ul>
 <p>Struktur Tab:</p>
@@ -3943,6 +3982,7 @@
 <li><strong>Filter Sidebar Lokal</strong>: <em>Sidebar</em> memiliki kolom pencarian khusus (<code>sidebarSearchText</code>) untuk menyaring daftar buku favorit dan riwayat secara langsung (<code>filterSidebarBooks</code>).</li>
 <li><strong>Tujuan Navigasi (<em>Destination</em>)</strong>: Memilih item <em>sidebar</em> akan memicu <code>.navigationDestination</code> untuk memperbarui area konten dengan tampilan yang sesuai (<code>libraryDestination</code>, <code>searchDestination</code>, dll.).</li>
 <li><strong>Reader Persisten</strong>: Kolom detail kanan menampilkan <code>iOSReaderTabView()</code> secara persisten sehingga perpindahan menu pada <em>sidebar</em> tidak menutup buku yang sedang dibaca.</li>
+<li><strong>Tema Konsisten</strong>: <code>iPadLayout</code> menerapkan <code>.themeTint()</code> pada <code>NavigationSplitView</code> agar warna aksen mengikuti tema pada <em>horizontal size class</em> regular.</li>
 </ul>
 <p>Saat buku dibuka dari Riwayat atau Favorit, <code>iPadLayout</code> memanggil <code>bManager.openBook(...)</code> dengan ID konten terakhir.</p>
 </div>
@@ -3953,7 +3993,7 @@
 <ul>
 <li>
 <p><strong>Modifier <code>adaptiveReaderPush</code></strong>:
-    Ekstensi pada <code>View</code> yang mendeklarasikan <code>.navigationDestination(item: ...)</code> untuk membuka layar pembaca (<code>iOSReaderView</code>). Modifier ini secara cerdas mencari tab yang sudah terbuka di <code>iOSNavigationManager</code> guna mempertahankan status ViewModel dan riwayat bacaan.</p>
+    Ekstensi pada <code>View</code> yang mendeklarasikan <code>.navigationDestination(item: ...)</code> untuk membuka layar pembaca (<code>iOSReaderView</code>). Modifier ini secara cerdas mencari tab yang sudah terbuka di <code>iOSNavigationManager</code> guna mempertahankan status ViewModel dan riwayat bacaan. Identitas <code>iOSReaderView</code> tidak lagi diberi <code>.id(tab?.id)</code> agar perpindahan tab tidak me-<em>reset</em> state UIKit; <code>readerBinding(for:)</code> di <code>iPhoneLayout</code> membatasi <em>push</em> hanya pada tab aktif.</p>
 </li>
 <li>
 <p><strong>Modifier <code>toolbarGeneral</code></strong>:

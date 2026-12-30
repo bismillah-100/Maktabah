@@ -3152,10 +3152,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-searchmodeview-struct-root-view" class="md-nav__link">
+  <a href="#searchmodeview-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. SearchModeView (Struct) - Root View
+        SearchModeView (Struct)
       
     </span>
   </a>
@@ -3163,10 +3163,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-sub-komponen-modular-searchcomponents" class="md-nav__link">
+  <a href="#sub-komponen-modular-searchcomponents" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Sub-Komponen Modular (SearchComponents)
+        Sub-Komponen Modular (SearchComponents)
       
     </span>
   </a>
@@ -3185,10 +3185,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-iossearchfilterviewcontroller-class-penyaring-cakupan-scope" class="md-nav__link">
+  <a href="#iossearchfilterviewcontroller-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope
+        iOSSearchFilterViewController (Class)
       
     </span>
   </a>
@@ -3685,10 +3685,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-searchmodeview-struct-root-view" class="md-nav__link">
+  <a href="#searchmodeview-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. SearchModeView (Struct) - Root View
+        SearchModeView (Struct)
       
     </span>
   </a>
@@ -3696,10 +3696,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-sub-komponen-modular-searchcomponents" class="md-nav__link">
+  <a href="#sub-komponen-modular-searchcomponents" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Sub-Komponen Modular (SearchComponents)
+        Sub-Komponen Modular (SearchComponents)
       
     </span>
   </a>
@@ -3718,10 +3718,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-iossearchfilterviewcontroller-class-penyaring-cakupan-scope" class="md-nav__link">
+  <a href="#iossearchfilterviewcontroller-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope
+        iOSSearchFilterViewController (Class)
       
     </span>
   </a>
@@ -3853,12 +3853,12 @@
     deactivate Rdr</code></pre>
 <hr />
 <h2 id="3-bedah-komponen-antarmuka-utama">3. Bedah Komponen Antarmuka Utama</h2>
-<h3 id="1-searchmodeview-struct-root-view">1. SearchModeView (Struct) - Root View</h3>
+<h3 id="searchmodeview-struct">SearchModeView (Struct)</h3>
 <ul>
 <li>Menjadi kontainer utama antarmuka pencarian yang mengelola lapisan <code>ZStack</code> dan <code>Overlay</code>.</li>
 <li>Mengatur <em>toolbar</em> pengurutan dinamis, penyajian lembar modal (<em>sheets</em>) menuju histori pencarian tersimpan (<em>Saved Results</em>), dan pemberitahuan migrasi basis data FTS bila diperlukan.</li>
 </ul>
-<h3 id="2-sub-komponen-modular-searchcomponents">2. Sub-Komponen Modular (SearchComponents)</h3>
+<h3 id="sub-komponen-modular-searchcomponents">Sub-Komponen Modular (SearchComponents)</h3>
 <ul>
 <li><strong><code>SearchInputBar</code></strong>: Kolom input pencarian utama dengan integrasi <code>@FocusState</code> untuk manajemen <em>keyboard</em>, tombol pembersih teks instan, dan indikator status aktif.</li>
 <li><strong><code>SearchHistoryOverlay</code></strong>: Hamparan mengambang yang menampilkan daftar 20 kueri pencarian terakhir saat kolom teks aktif, memudahkan pencarian berulang tanpa mengetik ulang.</li>
@@ -3869,12 +3869,14 @@
 <ul>
 <li>Menjadi wrapper SwiftUI untuk <code>SearchResultsCollectionView</code>, yaitu <code>UICollectionViewController</code> berbasis diffable data source.</li>
 <li>Mengelompokkan hasil berdasarkan <code>tableName</code> dan mempertahankan urutan kemunculan kitab.</li>
-<li>Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman.</li>
+<li>Menyajikan baris hasil pencarian dengan tata letak teks Arab Kanan-ke-Kiri (RTL), judul bab, juz, dan halaman. Arah RTL dipaksakan konsisten pada <code>collectionView</code> melalui <code>semanticContentAttribute = .forceRightToLeft</code> dan <code>traitOverrides.layoutDirection = .rightToLeft</code>, termasuk pada header seksi.</li>
+<li><strong>Stabilisasi Lebar Sel di Landscape</strong>: Konten baris dibungkus <code>UIHostingConfiguration</code> dengan <code>.frame(maxWidth: .infinity, alignment: .leading)</code>, sedangkan teks header memakai <code>numberOfLines = 1</code>, mencegah sel menyusut atau melebar tidak konsisten saat orientasi berubah.</li>
 <li><strong>Kompatibilitas AttributedString</strong>: Mengonversi <code>NSAttributedString</code> (<em>Foundation</em>) dari hasil pencarian FTS menjadi tipe nilai SwiftUI <code>AttributedString</code>, memungkinkan <em>rendering</em> sorotan warna kuning pada suku kata yang cocok secara <em>native</em> tanpa hambatan performa tata letak.</li>
 <li><code>UICollectionViewDataSourcePrefetching</code> menjalankan resolusi snippet sebelum sel terlihat. Hasil resolusi menyimpan snippet, judul bab, dan <code>remainingCount</code>.</li>
 <li>Aksi geser pada sisi trailing menghapus hasil dari daftar aktif dan menyinkronkan <code>SearchViewModel</code>.</li>
+<li><code>SearchResultsListView</code> memakai <code>.ignoresSafeArea(.container, edges: .vertical)</code> agar aman terhadap <em>safe area</em> vertikal tanpa mengabaikan batas horizontal kontainer.</li>
 </ul>
-<h3 id="4-iossearchfilterviewcontroller-class-penyaring-cakupan-scope">4. iOSSearchFilterViewController (Class) - Penyaring Cakupan / Scope</h3>
+<h3 id="iossearchfilterviewcontroller-class">iOSSearchFilterViewController (Class)</h3>
 <ul>
 <li>Menggunakan <code>UIViewControllerRepresentable</code> (<code>SearchFilterUIKitView</code>) untuk memuat struktur hierarki pustaka UIKit (<em>hierarchical outline</em>).</li>
 <li>Menangani seleksi multi-pilihan kategori atau kitab dengan performa tinggi saat menyaring ratusan kategori secara bersamaan.</li>

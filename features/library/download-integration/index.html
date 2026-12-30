@@ -3862,6 +3862,14 @@
 <li><code>CatalogSQLiteWriter.swift</code></li>
 </ul>
 </li>
+<li><code>Source/Extensions/</code><ul>
+<li><code>ByteCountFormat.swift</code></li>
+</ul>
+</li>
+<li><code>Source/UI/iOS/Managers/</code><ul>
+<li><code>iOSNavigationManager.swift</code></li>
+</ul>
+</li>
 <li><code>Source/Features/Library/Database/</code><ul>
 <li><code>BookDownloadManager.swift</code></li>
 <li><code>ArchiveWriteCoordinator.swift</code></li>
@@ -3951,11 +3959,11 @@
     subgraph SingleFlow ["3. Single Book Flow (On-Demand)"]
         BME["BookMutationEngine\n.ensureBookIntegrated"] --&gt; BDM
         STREAM --&gt;|onDownloadProgress| BME
-        BME --&gt;|Update State| PBD["ProgressBooksDownload\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
+        BME --&gt;|"Update State via DownloadProgressMetrics"| PBD["ProgressBooksDownload / iOSNavigationManager\n(state.detail: '4.2 MB / 12.5 MB'\nstate.progress: 0.34)"]
     end
 
     subgraph BulkFlow ["4. Bulk Download Flow (Concurrent)"]
-        BDMC["BulkDownloadModalCenter / BulkActionLibrary\n(BulkDownloadProgressTracker)"] --&gt; BDM
+        BDMC["BulkDownloadModalCenter / BulkActionLibrary\n(BulkDownloadProgressTracker + DownloadProgressMetrics)"] --&gt; BDM
         STREAM --&gt;|Update Book Progress| BDMC
         BDMC --&gt;|Update Agregat Ukuran| BVC["BulkDownloadVC / iOS State\n('Mengunduh 3 dari 10 kitab (15 MB / 60 MB)')\nprogressBar = bytesDownloaded / totalBytes"]
     end</code></pre>
@@ -3965,6 +3973,7 @@
 <li>Fallback ke <code>expectedSize</code> pemanggil (<code>BooksData.compressedDownloadSize</code>).</li>
 <li>Fallback ke <code>entry.sizeZst</code> dari <code>BookDownloadIndexCache</code>.</li>
 <li><strong>BulkDownloadProgressTracker</strong>: Aktor pengelola agregat akumulasi byte dan jumlah kitab secara <em>thread-safe</em> saat unduhan berlangsung paralel melalui <code>withTaskGroup</code>.</li>
+<li><strong>Metrik Progres Terpusat (<code>DownloadProgressMetrics</code>)</strong>: Struct di <code>Source/Extensions/ByteCountFormat.swift</code> menerima <code>written</code> dan <code>total</code> bertipe <code>Int64</code>, menormalisasi <code>safeWritten = max(0, written)</code>, lalu menghasilkan <code>detail</code> (<code>"4.2 MB / 12.5 MB"</code> atau hanya ukuran <code>written</code> saat <code>total &lt;= 0</code>) serta <code>progress</code> (<code>total &gt; 0 ? min(1.0, Double(safeWritten) / Double(total)) : 0</code>). Struct ini dipakai bersama oleh UI unduhan tunggal dan massal iOS/macOS (<code>ProgressBooksDownload</code>, <code>BulkDownloadVC</code>, <code>BulkActionLibrary</code>, <code>iOSNavigationManager</code>) dan diuji di <code>MaktabahTests/ByteCountFormatTests.swift</code>.</li>
 </ul>
 <hr />
 <h2 id="3-archivewritecoordinator-archivesqliteengine-integrasi-tabel-fts5">3. ArchiveWriteCoordinator &amp; ArchiveSQLiteEngine: Integrasi Tabel &amp; FTS5</h2>
@@ -4011,8 +4020,10 @@
 <p><strong>Transisi Halus &amp; Efek Animasi</strong>:
   Antarmuka modal unduhan (<code>ProgressBooksDownload</code> di macOS dan <code>iOSNavigationManager</code> di iOS) menyematkan jeda penyelesaian bertahap (<em>completion pause</em>) dan efek simbol berdenyut (<em>pulsing symbol effect</em>) untuk mencegah kedipan atau reset mendadak saat status berpindah dari unduhan jaringan ke integrasi basis data.</p>
 </li>
-<li><strong>Sentralisasi Format Ukuran (<code>ByteCountFormat.swift</code>)</strong>:
-  Konversi ukuran byte di seluruh modul perpustakaan, jendela pembaruan, dan bilah progres disentralisasi menggunakan ekstensi <code>BinaryInteger.formattedByteCount</code> berbasis <code>ByteCountFormatter</code> native.</li>
+<li><strong>Ekstraksi Alur Integrasi Kitab Tunggal iOS</strong>:
+  <em>Callback</em> <code>onDownloadProgress</code>, <code>onIntegrating</code>, dan <code>onProgress</code> dari <code>BookMutationEngine.ensureBookIntegrated</code> dipisahkan ke <code>iOSNavigationManager.makeSingleBookCallbacks(for:manager:)</code>. <code>handleSingleIntegration</code> menyimpan <em>task</em> per state di <code>singleIntegrationTasks[state.id]</code> agar dapat dibatalkan saat data perpustakaan direset (<code>clearAllTabs()</code>), sementara konfirmasi unduhan yang tertunda tetap dipertahankan saat pengguna membuka kitab lain.</li>
+<li><strong>Sentralisasi Format Ukuran &amp; Metrik Progres (<code>ByteCountFormat.swift</code>)</strong>:
+  Konversi ukuran byte di seluruh modul perpustakaan, jendela pembaruan, dan bilah progres disentralisasi menggunakan ekstensi <code>BinaryInteger.formattedByteCount</code> berbasis <code>ByteCountFormatter</code> native. Perhitungan <code>detail</code> dan <code>progress</code> unduhan dipusatkan pada <code>DownloadProgressMetrics</code> agar unduhan tunggal dan massal di iOS maupun macOS memakai rumus yang sama.</li>
 </ol>
 <h3 id="c-integrationcache-class-status-persistence-v2">C. IntegrationCache (Class) &amp; Status Persistence (v2)</h3>
 <p>Status apakah sebuah kitab sudah terintegrasi ke dalam arsip disimpan dalam berkas JSON per-arsip di <code>&lt;archiveBasePath&gt;/integration_cache_v2/&lt;archiveId&gt;.json</code>. Hal ini membuat pengecekan status menjadi operasi $O(1)$ di memori tanpa perlu membuka koneksi SQLite.</p>
@@ -4083,6 +4094,14 @@
 <tr>
 <td style="text-align: left;"><strong>Dua buku dalam arsip yang sama selesai diunduh bersamaan</strong></td>
 <td style="text-align: left;"><code>ArchiveWriteCoordinator</code> memastikan buku kedua mengantre melalui <code>ArchiveWriteLease</code> hingga buku pertama selesai menulis ke berkas arsip.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Pengguna membuka kitab lain saat unduhan tunggal selesai</strong></td>
+<td style="text-align: left;">Bila pembaca sedang aktif, penyelesaian dicatat di <code>backgroundDownloadCandidates</code> dan ditambahkan sebagai tab non-aktif; intent auto-open dibatalkan saat membuka kitab lain atau berpindah tab.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Pengguna menutup semua tab saat unduhan berjalan</strong></td>
+<td style="text-align: left;"><code>closeAllTabs()</code> mempertahankan <code>activeIntegrationStates</code>; hanya <code>clearAllTabs()</code> yang membatalkan unduhan aktif dan mereset state unduhan.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Pembaruan buku saat pengguna sedang membaca kitab terkait</strong></td>

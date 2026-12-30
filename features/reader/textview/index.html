@@ -2891,10 +2891,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-annotation-struct-model-anotasi" class="md-nav__link">
+  <a href="#annotation-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Annotation (Struct) - Model Anotasi
+        Annotation (Struct)
       
     </span>
   </a>
@@ -2902,10 +2902,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-annotationmode-enum-status-mode-anotasi" class="md-nav__link">
+  <a href="#annotationmode-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. AnnotationMode (Enum) - Status Mode Anotasi
+        AnnotationMode (Enum)
       
     </span>
   </a>
@@ -2913,10 +2913,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-arabicrenderresult-struct-pengolahan-data-layar" class="md-nav__link">
+  <a href="#arabicrenderresult-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. ArabicRenderResult (Struct) - Pengolahan Data Layar
+        ArabicRenderResult (Struct)
       
     </span>
   </a>
@@ -2924,10 +2924,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-viewmodelstate-enum" class="md-nav__link">
+  <a href="#viewmodelstate-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. ViewModelState (Enum)
+        ViewModelState (Enum)
       
     </span>
   </a>
@@ -2935,10 +2935,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#5-textviewstate-class-status-textview-global" class="md-nav__link">
+  <a href="#textviewstate-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. TextViewState (Class) - Status TextView Global
+        TextViewState (Class)
       
     </span>
   </a>
@@ -2946,10 +2946,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#6-readerviewmodel-class-pengelola-data-pembacaan" class="md-nav__link">
+  <a href="#readerviewmodel-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. ReaderViewModel (Class) - Pengelola Data Pembacaan
+        ReaderViewModel (Class)
       
     </span>
   </a>
@@ -3762,10 +3762,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-annotation-struct-model-anotasi" class="md-nav__link">
+  <a href="#annotation-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Annotation (Struct) - Model Anotasi
+        Annotation (Struct)
       
     </span>
   </a>
@@ -3773,10 +3773,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-annotationmode-enum-status-mode-anotasi" class="md-nav__link">
+  <a href="#annotationmode-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. AnnotationMode (Enum) - Status Mode Anotasi
+        AnnotationMode (Enum)
       
     </span>
   </a>
@@ -3784,10 +3784,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-arabicrenderresult-struct-pengolahan-data-layar" class="md-nav__link">
+  <a href="#arabicrenderresult-struct" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. ArabicRenderResult (Struct) - Pengolahan Data Layar
+        ArabicRenderResult (Struct)
       
     </span>
   </a>
@@ -3795,10 +3795,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-viewmodelstate-enum" class="md-nav__link">
+  <a href="#viewmodelstate-enum" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. ViewModelState (Enum)
+        ViewModelState (Enum)
       
     </span>
   </a>
@@ -3806,10 +3806,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#5-textviewstate-class-status-textview-global" class="md-nav__link">
+  <a href="#textviewstate-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. TextViewState (Class) - Status TextView Global
+        TextViewState (Class)
       
     </span>
   </a>
@@ -3817,10 +3817,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#6-readerviewmodel-class-pengelola-data-pembacaan" class="md-nav__link">
+  <a href="#readerviewmodel-class" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. ReaderViewModel (Class) - Pengelola Data Pembacaan
+        ReaderViewModel (Class)
       
     </span>
   </a>
@@ -3995,11 +3995,12 @@
 </ul>
 </div>
 <div class="tabbed-block">
-<p>Di UIKit (iOS 16+), pembuatan menu berpusat di delegasi <code>editMenuForTextIn</code> dari <code>UITextViewDelegate</code>.</p>
+<p>Di UIKit (iOS 18+), pembuatan menu berpusat di delegasi <code>editMenuForTextIn</code> dari <code>UITextViewDelegate</code> (diteruskan ke helper <code>buildEditMenu(for:in:suggestedActions:)</code>).</p>
 <ul>
 <li>Menu menerima sekumpulan <code>suggestedActions</code> dan menambahkan opsi melalui objek <code>UIMenu</code>.</li>
 <li>Daftar warna <em>highlight</em> yang terakhir dipakai diambil (sebanyak batas maksimal <code>maxRecentColors</code>) lalu diwujudkan sebagai daftar opsi <code>UIAction</code>.</li>
 <li>Menu <code>UIAction</code> juga disuntikkan untuk melakukan <em>Share with Reference</em> menggunakan antarmuka <code>UIActivityViewController</code> dengan mengambil <code>sourceText</code> yang telah dipetakan kembali dari komponen layar ke rentang asli basis data.</li>
+<li>Aksi warisan <code>UIMenuController</code> (<code>onHighlight</code>, <code>onUnderline</code>, <code>canPerformAction</code>, <code>highlightSelection</code>, <code>underlineSelection</code>) dan helper <code>setupClosure</code> telah dihapus. Aksi anotasi kini hanya berasal dari <code>editMenuForTextIn</code>, dan <code>setupViewModelClosure</code> dipanggil langsung dari <code>makeUIView</code>.</li>
 </ul>
 </div>
 </div>
@@ -4007,7 +4008,7 @@
 <hr />
 <h2 id="bedah-struct-class-dan-enum">Bedah Struct, Class, dan Enum</h2>
 <p>Berikut adalah struktur kode inti untuk manipulasi ViewModel, Status Pembacaan, dan Pemrosesan Teks Arab.</p>
-<h3 id="1-annotation-struct-model-anotasi">1. Annotation (Struct) - Model Anotasi</h3>
+<h3 id="annotation-struct">Annotation (Struct)</h3>
 <p>Menyimpan data penuh anotasi beserta konteksnya untuk diterapkan ke <code>NSAttributedString</code>.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">struct</span><span class="w"> </span><span class="nc">Annotation</span><span class="p">:</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nv">id</span><span class="p">:</span><span class="w"> </span><span class="nb">Int64</span><span class="p">?</span><span class="w"> </span><span class="c1">// (1)!</span>
@@ -4041,7 +4042,7 @@
 <li>Jenis anotasi, <em>highlight</em> atau <em>underline</em>.</li>
 <li>Teks catatan khusus tambahan dari pengguna (opsional).</li>
 </ol>
-<h3 id="2-annotationmode-enum-status-mode-anotasi">2. AnnotationMode (Enum) - Status Mode Anotasi</h3>
+<h3 id="annotationmode-enum">AnnotationMode (Enum)</h3>
 <p>Mengindikasikan model penerapan grafis untuk anotasi (<em>Highlight</em> / <em>Underline</em>).</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">enum</span><span class="w"> </span><span class="nc">AnnotationMode</span><span class="p">:</span><span class="w"> </span><span class="nb">Int</span><span class="p">,</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="n">highlight</span>
@@ -4056,7 +4057,7 @@
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<h3 id="3-arabicrenderresult-struct-pengolahan-data-layar">3. ArabicRenderResult (Struct) - Pengolahan Data Layar</h3>
+<h3 id="arabicrenderresult-struct">ArabicRenderResult (Struct)</h3>
 <p><em>Struct</em> yang dikembalikan oleh perender (<code>ArabicTextRenderer</code>) kepada TextView. Melalui tipe ini, <code>TextView</code> dapat membedakan teks sumber di basis data dan teks grafis yang sudah dibersihkan.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">struct</span><span class="w"> </span><span class="nc">ArabicRenderResult</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nv">sourceText</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="c1">// (1)!</span>
@@ -4074,7 +4075,7 @@
 <li>Daftar <em>events</em> penggantian (contoh: teks "رحمه الله" yang disederhanakan menjadi satu glif ligatur font Arab tunggal, mengurangi panjang <em>string</em> layar).</li>
 <li>Pemetaan lokasi catatan kaki jika dokumen memilikinya, untuk format ukuran font yang lebih kecil.</li>
 </ol>
-<h3 id="4-viewmodelstate-enum">4. ViewModelState (Enum)</h3>
+<h3 id="viewmodelstate-enum">ViewModelState (Enum)</h3>
 <p>Didefinisikan dalam modul <em>Protocols</em> sebagai standar pengukur aktivitas pemuatan pada seluruh <code>ViewModel</code>.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">public</span><span class="w"> </span><span class="kd">enum</span><span class="w"> </span><span class="nc">ViewModelState</span><span class="p">:</span><span class="w"> </span><span class="nb">Equatable</span><span class="p">,</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="n">idle</span>
@@ -4090,7 +4091,7 @@
     loading --&gt; error: Gagal Membaca DB / Cache
     error --&gt; loading: Retry Muat Ulang
     loaded --&gt; loading: Navigasi Halaman Baru</code></pre>
-<h3 id="5-textviewstate-class-status-textview-global">5. TextViewState (Class) - Status TextView Global</h3>
+<h3 id="textviewstate-class">TextViewState (Class)</h3>
 <p>Manajer pusat dari preferensi tipografi pembacaan (<em>Line Height</em>, <em>Font Size</em>, Mode Gelap, Harakat Aktif) yang menyinkronkan status <em>UserDefaults</em> dengan <em>Observer</em> (<code>@Observable</code>).</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">@</span><span class="n">Observable</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">class</span><span class="w"> </span><span class="nc">TextViewState</span><span class="p">:</span><span class="w"> </span><span class="p">@</span><span class="n">unchecked</span><span class="w"> </span><span class="n">Sendable</span><span class="w"> </span><span class="p">{</span>
@@ -4116,7 +4117,7 @@
 </span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">    </span><span class="kd">func</span><span class="w"> </span><span class="nf">pushRecentHighlightColor</span><span class="p">(</span><span class="kc">_</span><span class="w"> </span><span class="n">color</span><span class="p">:</span><span class="w"> </span><span class="n">PlatformColor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="p">}</span>
 </span></code></pre></div>
-<h3 id="6-readerviewmodel-class-pengelola-data-pembacaan">6. ReaderViewModel (Class) - Pengelola Data Pembacaan</h3>
+<h3 id="readerviewmodel-class">ReaderViewModel (Class)</h3>
 <p>Penghubung (<em>Mediator</em>) utama dalam lapisan UI Maktabah yang menghubungkan basis data dokumen buku yang sedang dibuka dengan antarmuka pembacaan.</p>
 <div class="language-swift highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">@</span><span class="n">Observable</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">class</span><span class="w"> </span><span class="nc">ReaderViewModel</span><span class="p">:</span><span class="w"> </span><span class="n">ViewModelBase</span><span class="w"> </span><span class="p">{</span>
@@ -4152,9 +4153,9 @@
 <h2 id="7-siklus-hidup-sorotan-animasi-pencarian-ios">7. Siklus Hidup Sorotan &amp; Animasi Pencarian (iOS)</h2>
 <p>Pada <code>iOSIbarotTextView</code>:
 1. <strong>Pencocokan Halaman Ketat (<em>Strict Content ID</em>)</strong>: Sorotan teks pencarian (<code>highlightSearchText</code>) hanya diterapkan jika <code>searchEvent.contentId == viewModel.currentContentId</code>. Ini mencegah kebocoran atribut warna kuning ke halaman lain saat berpindah halaman.
-2. <strong>Penghindaran Animasi Berulang (<em>De-duplication</em>) &amp; Isolasi Tab</strong>: Animasi <code>popupText</code> dan <em>auto-scroll</em> divalidasi menggunakan <code>coordinator.lastHandledSearchEventId</code> dan <code>coordinator.lastHandledAnnotationEventId</code>. Pelacakan event dibatasi pada <em>instance</em> <code>Coordinator</code> aktif dengan verifikasi jendela aktif (<code>textView.window != nil</code>), sehingga <em>background tab</em> di iPhone tidak menelan event sebelum <em>view</em> aktif sempat menampilkannya.
+2. <strong>Penghindaran Animasi Berulang (<em>De-duplication</em>) &amp; Isolasi Tab</strong>: Animasi <code>popupText</code> dan <em>auto-scroll</em> pencarian divalidasi menggunakan <code>viewModel.handledSearchEventId</code>, sedangkan animasi anotasi memakai <code>coordinator.lastHandledAnnotationEventId</code>. De-duplikasi pencarian berada di level ViewModel tab agar <em>background tab</em> tidak menelan event; saat ViewModel berganti, <code>Coordinator.cancelAnimation()</code> membatalkan <em>task</em> animasi, mereset ID event anotasi, dan menghapus overlay popup aktif. Overlay animasi memakai <em>capture</em> weak dan hanya satu overlay aktif (<code>activePopupOverlay</code>) yang boleh bertahan.
 3. <strong>Resolusi Tata Letak TextKit 2 &amp; Isolasi Paragraf</strong>: Sebelum menghitung jalur animasi loncat (<em>bounce animation</em>), batas geometri dipastikan telah terhitung secara penuh melalui <code>NSTextLayoutManager.ensureLayout(for: paragraphRange)</code> dengan isolasi paragraf pembungkus. Langkah ini mengeliminasi masalah <em>lazy layout drift</em> pada TextKit 2 yang mengembalikan batas kosong (<code>.zero</code>) atau koordinat bergeser pada halaman yang baru dimuat, sekaligus menjangkar titik asal (<em>anchor origin</em>) <em>overlay</em> ke batas seleksi lokal.
-4. <strong>Retensi Event Selama Sesi Halaman &amp; Pembersihan Otomatis</strong>: Sorotan teks pencarian dan anotasi dipertahankan selama pengguna berada di halaman yang sama tanpa penghapusan instan (<em>immediate clearing</em>). De-duplikasi animasi berulang diproteksi menggunakan pembanding event ID (<code>lastHandledSearchEventId</code>, <code>lastHandledAnnotationEventId</code>). Pembersihan otomatis (<code>searchEvent = nil</code>, <code>annotationEvent = nil</code>) hanya terjadi saat pembaca berpindah ke <code>content.id</code> yang berbeda melalui <code>updateContentState(with:)</code>.
+4. <strong>Retensi Event Selama Sesi Halaman &amp; Pembersihan Otomatis</strong>: Sorotan teks pencarian dan anotasi dipertahankan selama pengguna berada di halaman yang sama tanpa penghapusan instan (<em>immediate clearing</em>). <code>selectTab(id:)</code> dan <code>openBook</code> tidak lagi membersihkan <code>searchEvent</code>, dan <code>didSelectAnnotation</code> tidak mengosongkan <code>searchEvent</code>; bila konten yang sama dibuka kembali tanpa <code>searchEvent</code> baru, sorotan lama dipertahankan. Pembersihan otomatis (<code>searchEvent = nil</code>, <code>annotationEvent = nil</code>) hanya terjadi saat pembaca berpindah ke <code>content.id</code> yang berbeda melalui <code>updateContentState(with:)</code> atau ketika event baru diganti. De-duplikasi animasi berulang diproteksi menggunakan pembanding ID (<code>viewModel.handledSearchEventId</code>, <code>coordinator.lastHandledAnnotationEventId</code>).
 5. <strong>Navigasi Judul TOC &amp; Flash Indikator Lintas Platform</strong>:
    - <strong>macOS (<code>IbarotTextView</code>)</strong>: Implementasi <code>scrollToTOC(title:)</code> memanfaatkan <code>string.findTOCMatchingRange(title:)</code> untuk mencari rentang judul bab. Jendela teks digulir ke rentang tersebut (<code>scrollRangeToVisible</code>), lalu memancarkan efek visual bawaan AppKit melalui <code>showFindIndicator(for: charRange)</code>.
    - <strong>iOS (<code>iOSIbarotTextView</code>)</strong>: Ketika <code>ReaderHighlightEvent.isTOC</code> bernilai <code>true</code>, rentang judul bab yang ditemukan langsung memicu animasi loncat teks sementara (<code>popupText</code>) tanpa menyimpan objek anotasi permanen ke <code>AnnotationStore</code>.
@@ -4164,7 +4165,16 @@
 7. <strong>Presisi Tata Letak Teks &amp; Sinkronisasi <em>Viewport</em> (macOS)</strong>:
    - Pada <code>IbarotTextView</code>, alur navigasi (<code>scrollAndShowFindIndicator</code>) mengombinasikan <code>textLayoutManager?.ensureLayout(for: range)</code>, <code>scrollRangeToVisible(range)</code>, pemaksaan tata letak kontainer gulir (<code>enclosingScrollView?.contentView.layoutSubtreeIfNeeded()</code>), dan sinkronisasi instan fragmen <em>viewport</em> via <code>textLayoutManager?.textViewportLayoutController.layoutViewport()</code>. Pendekatan ini mempertahankan <em>lazy layout</em> di sisa dokumen dengan performa konstan $\mathcal{O}(1)$ (~12 ms), sekaligus menjamin indikator sorotan (<code>showFindIndicator</code>) diletakkan dengan koordinat yang presisi tanpa memicu tata letak dokumen penuh (<em>full document layout</em>).
    - Pada fungsi <code>IbarotTextView.scrollTo(_:)</code>, operasi digulirkan secara asinkron melalui antrean <code>taskQueue.enqueue</code>. Sebelum posisi gulir disetel, sistem mengiterasi fragmen tata letak via <code>textLayoutManager.enumerateTextLayoutFragments</code> dari awal dokumen hingga ketinggian target <code>targetY = scrollPos.y + viewportHeight</code> dengan opsi <code>[.ensuresLayout]</code>. Hal ini memastikan seluruh fragmen teks dihitung secara presisi hingga batas area pandang yang akan ditampilkan sebelum <code>contentView.scroll(to:)</code> dipanggil, mengeliminasi deviasi estimasi tinggi baris TextKit 2 pada font non-default.
-   - Pengecekan tampilan cetak (<code>printView</code>) dimigrasikan menggunakan <code>NSTextView(usingTextLayoutManager: true)</code> untuk menjamin perenderan konsisten berbasis TextKit 2 tanpa <em>fallback</em> ke mesin lama TextKit 1.</p>
+   - Pengecekan tampilan cetak (<code>printView</code>) dimigrasikan menggunakan <code>NSTextView(usingTextLayoutManager: true)</code> untuk menjamin perenderan konsisten berbasis TextKit 2 tanpa <em>fallback</em> ke mesin lama TextKit 1.
+8. <strong>Sinkronisasi Warna Latar Host (iOS)</strong>:
+   - <code>applyBackgroundColor(_:to:textView:)</code> mengatur warna latar <code>IbarotContainerView</code> dan <code>iOSCustomIbarotTextView</code> langsung dari <code>state.backgroundColor.nsColor</code>.
+   - <code>IbarotContainerView.syncHostBackgroundColor()</code> meneruskan warna kontainer ke <code>UIViewController</code> host dan <code>topViewController</code> navigation controller saat tampilan terpasang di jendela, lalu memulihkan warna asli host ketika host berubah atau tampilan dilepas.
+9. <strong>Preservasi Seleksi &amp; Kepemilikan Closure State (iOS)</strong>:
+   - <code>textViewDidChangeSelection(_:)</code> menyinkronkan <code>lastKnownSelectedRange</code> dan <code>parent.viewModel.readerState.selectedRange</code>, tetapi mengabaikan perubahan saat <code>isRestoringScroll</code>/<code>isRestoringSelection</code> aktif, jendela belum terpasang, atau tinggi view masih nol.
+   - Restorasi seleksi ditunda melalui <code>pendingRestoreSelectedRange</code> dan <code>applyPendingSelectionRestore()</code> di <code>didMoveToWindow()</code>/<code>layoutSubviews()</code>. <code>activateSelectionIfNeeded(for:)</code> menunggu transisi <em>dismiss</em> selesai sebelum <code>becomeFirstResponder()</code>, sedangkan <code>clearSelection()</code> menghapus seleksi lama saat konten baru tidak punya rentang tersimpan.
+   - <code>fetchSelectedRange</code> mengembalikan <code>lastKnownSelectedRange</code> bila view belum siap atau sedang memulihkan state. <code>flushStateToCurrentViewModel()</code> mengalirkan <code>scrollPosition</code> dan <code>selectedRange</code> hanya saat <code>restoredBookId</code>/<code>restoredContentId</code> cocok.
+   - Setiap <code>Coordinator</code> memiliki <code>ownerId</code> dan menulis pemilik closure ke <code>viewModel.stateClosureOwnerId</code>. Saat <code>dismantleUIView</code> atau <code>viewModel.id</code> berganti, closure <code>fetchScrollPosition</code> dan <code>fetchSelectedRange</code> hanya dikosongkan jika <code>stateClosureOwnerId</code> masih milik <code>ownerId</code> tersebut, mencegah view pembaca lama menghapus closure milik view baru selama transisi tab.
+   - Penulisan <code>attributedText</code> dibungkus guard <code>isRestoringSelection</code>, dan perbandingan <code>_ReaderTextContentView: Equatable</code> mendahulukan field murah sebelum <code>currentAnnotations</code> serta <code>contentText</code>.</p>
 
 
 
