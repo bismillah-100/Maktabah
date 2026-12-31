@@ -11,11 +11,9 @@ import OSLog
 
 @MainActor
 class IbarotTextVC: NSViewController {
-    // MARK: - IBOutlets
-
-    @IBOutlet weak var textView: IbarotTextView!
-
     // MARK: - Properties
+
+    var textView: IbarotTextView!
 
     var sidebarVC: SidebarVC? {
         didSet {
@@ -55,6 +53,24 @@ class IbarotTextVC: NSViewController {
     }
 
     // MARK: - Lifecycle
+
+    override func loadView() {
+        let (scrollView, textView) = IbarotTextView.makeScrollable()
+        self.textView = textView
+
+        let rootView = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 272))
+        rootView.autoresizingMask = [.width, .height]
+        rootView.addSubview(scrollView)
+
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: rootView.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: rootView.bottomAnchor),
+        ])
+
+        view = rootView
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

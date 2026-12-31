@@ -106,7 +106,6 @@
 		4B6AF22F2EE5692A002EBFFC /* AppMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6AF22E2EE5692A002EBFFC /* AppMode.swift */; };
 		4B6AF2332EE57CCD002EBFFC /* Toolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6AF2322EE57CCD002EBFFC /* Toolbar.swift */; };
 		4B6AF2362EE58394002EBFFC /* IbarotTextVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6AF2342EE58394002EBFFC /* IbarotTextVC.swift */; };
-		4B6AF2372EE58394002EBFFC /* IbarotTextVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */; };
 		4B73564D30D4081A003BD2B5 /* AnnotationOutlineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73564C30D4081A003BD2B5 /* AnnotationOutlineView.swift */; };
 		4B73564E30D4081A003BD2B5 /* AnnotationOutlineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73564C30D4081A003BD2B5 /* AnnotationOutlineView.swift */; };
 		4B738E8330C43C2B001994CB /* SearchContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B738E8230C43C2B001994CB /* SearchContent.swift */; };
@@ -229,7 +228,6 @@
 		4B7C911C2F83494200454BE1 /* LoadMoreCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B63E1EA2EE9752F00D58F3B /* LoadMoreCell.xib */; };
 		4B7C911D2F83494200454BE1 /* QuranNashVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B6100F12EFA8C7F00CCBED6 /* QuranNashVC.xib */; };
 		4B7C911E2F83494200454BE1 /* RowiResultsVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726B02EFC8088003CA0ED /* RowiResultsVC.xib */; };
-		4B7C91212F83494200454BE1 /* IbarotTextVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */; };
 		4B7C91222F83494200454BE1 /* ResultCellView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B20DB7C2EE7D84100B97126 /* ResultCellView.xib */; };
 		4B7C91252F83494200454BE1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392EB2EFCC15700460756 /* Localizable.xcstrings */; };
 		4B7C91262F83494200454BE1 /* Header.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B63E1D82EE9408800D58F3B /* Header.xib */; };
@@ -1105,7 +1103,6 @@
 		4B6AF22E2EE5692A002EBFFC /* AppMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMode.swift; sourceTree = "<group>"; };
 		4B6AF2322EE57CCD002EBFFC /* Toolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toolbar.swift; sourceTree = "<group>"; };
 		4B6AF2342EE58394002EBFFC /* IbarotTextVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IbarotTextVC.swift; sourceTree = "<group>"; };
-		4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = IbarotTextVC.xib; sourceTree = "<group>"; };
 		4B73564C30D4081A003BD2B5 /* AnnotationOutlineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationOutlineView.swift; sourceTree = "<group>"; };
 		4B738E8230C43C2B001994CB /* SearchContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchContent.swift; sourceTree = "<group>"; };
 		4B738E8630C44B59001994CB /* SearchTableModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTableModel.swift; sourceTree = "<group>"; };
@@ -1625,7 +1622,6 @@
 				4BF392BD2EFC98E900460756 /* AnnotationEditorVC.xib */,
 				4BF392B92EFC97C500460756 /* AnnotationsVC.xib */,
 				4BA726942EFC714F003CA0ED /* BookInfo.xib */,
-				4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */,
 				4BA726982EFC72E6003CA0ED /* LibraryVC.xib */,
 				4B01CA102EFCD7B2002A66FA /* MainMenu.xib */,
 				4BA726A82EFC7B38003CA0ED /* OptionSearchVC.xib */,
@@ -2983,7 +2979,6 @@
 				4B63E1EB2EE9752F00D58F3B /* LoadMoreCell.xib in Resources */,
 				4B6100F32EFA8C7F00CCBED6 /* QuranNashVC.xib in Resources */,
 				4BA726AE2EFC8088003CA0ED /* RowiResultsVC.xib in Resources */,
-				4B6AF2372EE58394002EBFFC /* IbarotTextVC.xib in Resources */,
 				4B20DB7D2EE7D84100B97126 /* ResultCellView.xib in Resources */,
 				F3D0815D2F9EFE5C00E017C7 /* Tag.xib in Resources */,
 				F3D0965D3037CB8800E4A7D7 /* Donation.xcstrings in Resources */,
@@ -3018,7 +3013,6 @@
 				4B7C911C2F83494200454BE1 /* LoadMoreCell.xib in Resources */,
 				4B7C911D2F83494200454BE1 /* QuranNashVC.xib in Resources */,
 				4B7C911E2F83494200454BE1 /* RowiResultsVC.xib in Resources */,
-				4B7C91212F83494200454BE1 /* IbarotTextVC.xib in Resources */,
 				4B7C91222F83494200454BE1 /* ResultCellView.xib in Resources */,
 				F3D0815E2F9EFE5C00E017C7 /* Tag.xib in Resources */,
 				F3D0965B3037CB8800E4A7D7 /* Donation.xcstrings in Resources */,

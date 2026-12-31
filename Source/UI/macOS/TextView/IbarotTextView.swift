@@ -95,11 +95,30 @@ class IbarotTextView: NSTextView {
         return ContentKey(bkId: b, contentId: c)
     }
 
-    override func awakeFromNib() {
-        super.awakeFromNib()
-        MainActor.assumeIsolated {
-            initialize()
-        }
+    static func makeScrollable() -> (scrollView: RTLScrollView, textView: IbarotTextView) {
+        let scrollView = RTLScrollView(frame: NSRect(x: 0, y: 0, width: 480, height: 272))
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.borderType = .noBorder
+        scrollView.autohidesScrollers = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.drawsBackground = false
+        scrollView.contentView.drawsBackground = false
+
+        let textView = IbarotTextView(usingTextLayoutManager: true)
+        textView.frame = NSRect(x: 0, y: 0, width: 480, height: 272)
+        textView.autoresizingMask = [.width, .height]
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.minSize = NSSize(width: 480, height: 272)
+        textView.maxSize = NSSize(width: 480, height: 10_000_000)
+        textView.baseWritingDirection = .rightToLeft
+        textView.smartInsertDeleteEnabled = true
+        textView.usesFindBar = true
+        scrollView.documentView = textView
+
+        textView.initialize()
+
+        return (scrollView, textView)
     }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
