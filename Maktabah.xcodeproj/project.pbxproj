@@ -229,7 +229,6 @@
 		4B7C911C2F83494200454BE1 /* LoadMoreCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B63E1EA2EE9752F00D58F3B /* LoadMoreCell.xib */; };
 		4B7C911D2F83494200454BE1 /* QuranNashVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B6100F12EFA8C7F00CCBED6 /* QuranNashVC.xib */; };
 		4B7C911E2F83494200454BE1 /* RowiResultsVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726B02EFC8088003CA0ED /* RowiResultsVC.xib */; };
-		4B7C91202F83494200454BE1 /* Navigation.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A42EFC7885003CA0ED /* Navigation.xib */; };
 		4B7C91212F83494200454BE1 /* IbarotTextVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */; };
 		4B7C91222F83494200454BE1 /* ResultCellView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B20DB7C2EE7D84100B97126 /* ResultCellView.xib */; };
 		4B7C91252F83494200454BE1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392EB2EFCC15700460756 /* Localizable.xcstrings */; };
@@ -257,7 +256,6 @@
 		4BA726922EFC714F003CA0ED /* BookInfo.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726942EFC714F003CA0ED /* BookInfo.xib */; };
 		4BA726962EFC72E6003CA0ED /* LibraryVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726982EFC72E6003CA0ED /* LibraryVC.xib */; };
 		4BA7269A2EFC760C003CA0ED /* SidebarVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA7269C2EFC760C003CA0ED /* SidebarVC.xib */; };
-		4BA726A22EFC7885003CA0ED /* Navigation.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A42EFC7885003CA0ED /* Navigation.xib */; };
 		4BA726A62EFC7B38003CA0ED /* OptionSearchVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A82EFC7B38003CA0ED /* OptionSearchVC.xib */; };
 		4BA726AA2EFC7E9D003CA0ED /* SavedResults.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726AC2EFC7E9D003CA0ED /* SavedResults.xib */; };
 		4BA726AE2EFC8088003CA0ED /* RowiResultsVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726B02EFC8088003CA0ED /* RowiResultsVC.xib */; };
@@ -1140,8 +1138,6 @@
 		4BA726992EFC72E6003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/LibraryVC.xcstrings; sourceTree = "<group>"; };
 		4BA7269B2EFC760C003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SidebarVC.xib; sourceTree = "<group>"; };
 		4BA7269D2EFC760C003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/SidebarVC.xcstrings; sourceTree = "<group>"; };
-		4BA726A32EFC7885003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/Navigation.xib; sourceTree = "<group>"; };
-		4BA726A52EFC7885003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/Navigation.xcstrings; sourceTree = "<group>"; };
 		4BA726A72EFC7B38003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/OptionSearchVC.xib; sourceTree = "<group>"; };
 		4BA726A92EFC7B38003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/OptionSearchVC.xcstrings; sourceTree = "<group>"; };
 		4BA726AB2EFC7E9D003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SavedResults.xib; sourceTree = "<group>"; };
@@ -1632,7 +1628,6 @@
 				4B6AF2352EE58394002EBFFC /* IbarotTextVC.xib */,
 				4BA726982EFC72E6003CA0ED /* LibraryVC.xib */,
 				4B01CA102EFCD7B2002A66FA /* MainMenu.xib */,
-				4BA726A42EFC7885003CA0ED /* Navigation.xib */,
 				4BA726A82EFC7B38003CA0ED /* OptionSearchVC.xib */,
 				4BF392B52EFC924400460756 /* ResultWriter.xib */,
 				4BA726B02EFC8088003CA0ED /* RowiResultsVC.xib */,
@@ -2988,7 +2983,6 @@
 				4B63E1EB2EE9752F00D58F3B /* LoadMoreCell.xib in Resources */,
 				4B6100F32EFA8C7F00CCBED6 /* QuranNashVC.xib in Resources */,
 				4BA726AE2EFC8088003CA0ED /* RowiResultsVC.xib in Resources */,
-				4BA726A22EFC7885003CA0ED /* Navigation.xib in Resources */,
 				4B6AF2372EE58394002EBFFC /* IbarotTextVC.xib in Resources */,
 				4B20DB7D2EE7D84100B97126 /* ResultCellView.xib in Resources */,
 				F3D0815D2F9EFE5C00E017C7 /* Tag.xib in Resources */,
@@ -3024,7 +3018,6 @@
 				4B7C911C2F83494200454BE1 /* LoadMoreCell.xib in Resources */,
 				4B7C911D2F83494200454BE1 /* QuranNashVC.xib in Resources */,
 				4B7C911E2F83494200454BE1 /* RowiResultsVC.xib in Resources */,
-				4B7C91202F83494200454BE1 /* Navigation.xib in Resources */,
 				4B7C91212F83494200454BE1 /* IbarotTextVC.xib in Resources */,
 				4B7C91222F83494200454BE1 /* ResultCellView.xib in Resources */,
 				F3D0815E2F9EFE5C00E017C7 /* Tag.xib in Resources */,
@@ -4008,15 +4001,6 @@
 				4BA7269D2EFC760C003CA0ED /* mul */,
 			);
 			name = SidebarVC.xib;
-			sourceTree = "<group>";
-		};
-		4BA726A42EFC7885003CA0ED /* Navigation.xib */ = {
-			isa = PBXVariantGroup;
-			children = (
-				4BA726A32EFC7885003CA0ED /* Base */,
-				4BA726A52EFC7885003CA0ED /* mul */,
-			);
-			name = Navigation.xib;
 			sourceTree = "<group>";
 		};
 		4BA726A82EFC7B38003CA0ED /* OptionSearchVC.xib */ = {

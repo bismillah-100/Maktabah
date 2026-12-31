@@ -437,8 +437,7 @@ class IbarotTextVC: NSViewController {
 
 extension IbarotTextVC {
     @IBAction func navigationPage(_ sender: Any) {
-        let navVC = Navigation(nibName: "Navigation", bundle: nil)
-        navVC.viewModel = viewModel
+        let navVC = Navigation(viewModel: viewModel)
 
         if let button = sender as? NSButton {
             WindowController.showPopOver(sender: button, viewController: navVC)
