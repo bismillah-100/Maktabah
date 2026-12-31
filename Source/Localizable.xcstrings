@@ -2934,6 +2934,22 @@
         }
       }
     },
+    "Keep Screen On for 10 min." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشاشة مضيئة لمدة ١٠ دقائق"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar Tetap Nyala 10 mnt."
+          }
+        }
+      }
+    },
     "Later" : {
       "localizations" : {
         "ar" : {
@@ -5411,28 +5427,6 @@
       }
     },
     "View Options" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "خيارات العرض"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Options"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opsi Tampilan"
-          }
-        }
-      }
-    },
-    "ViewOptions" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {

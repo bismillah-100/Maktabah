@@ -236,7 +236,6 @@
 		4B7C91262F83494200454BE1 /* Header.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B63E1D82EE9408800D58F3B /* Header.xib */; };
 		4B7C91272F83494200454BE1 /* Data.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B63E1DA2EE940D200D58F3B /* Data.xib */; };
 		4B7C91282F83494200454BE1 /* AnnotationEditorVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392BD2EFC98E900460756 /* AnnotationEditorVC.xib */; };
-		4B7C91292F83494200454BE1 /* ViewOptions.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A02EFC76C0003CA0ED /* ViewOptions.xib */; };
 		4B7C912A2F83494200454BE1 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4B01CA102EFCD7B2002A66FA /* MainMenu.xib */; };
 		4B7C91322F834CF700454BE1 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 4B7C91312F834CF700454BE1 /* Sparkle */; };
 		4B88322F2F7EB3A7004C6213 /* libzstd in Frameworks */ = {isa = PBXBuildFile; productRef = 4B88322E2F7EB3A7004C6213 /* libzstd */; };
@@ -258,7 +257,6 @@
 		4BA726922EFC714F003CA0ED /* BookInfo.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726942EFC714F003CA0ED /* BookInfo.xib */; };
 		4BA726962EFC72E6003CA0ED /* LibraryVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726982EFC72E6003CA0ED /* LibraryVC.xib */; };
 		4BA7269A2EFC760C003CA0ED /* SidebarVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA7269C2EFC760C003CA0ED /* SidebarVC.xib */; };
-		4BA7269E2EFC76C0003CA0ED /* ViewOptions.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A02EFC76C0003CA0ED /* ViewOptions.xib */; };
 		4BA726A22EFC7885003CA0ED /* Navigation.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A42EFC7885003CA0ED /* Navigation.xib */; };
 		4BA726A62EFC7B38003CA0ED /* OptionSearchVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726A82EFC7B38003CA0ED /* OptionSearchVC.xib */; };
 		4BA726AA2EFC7E9D003CA0ED /* SavedResults.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BA726AC2EFC7E9D003CA0ED /* SavedResults.xib */; };
@@ -1142,8 +1140,6 @@
 		4BA726992EFC72E6003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/LibraryVC.xcstrings; sourceTree = "<group>"; };
 		4BA7269B2EFC760C003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SidebarVC.xib; sourceTree = "<group>"; };
 		4BA7269D2EFC760C003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/SidebarVC.xcstrings; sourceTree = "<group>"; };
-		4BA7269F2EFC76C0003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/ViewOptions.xib; sourceTree = "<group>"; };
-		4BA726A12EFC76C0003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/ViewOptions.xcstrings; sourceTree = "<group>"; };
 		4BA726A32EFC7885003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/Navigation.xib; sourceTree = "<group>"; };
 		4BA726A52EFC7885003CA0ED /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/Navigation.xcstrings; sourceTree = "<group>"; };
 		4BA726A72EFC7B38003CA0ED /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/OptionSearchVC.xib; sourceTree = "<group>"; };
@@ -1643,7 +1639,6 @@
 				4BA726AC2EFC7E9D003CA0ED /* SavedResults.xib */,
 				4BF392C12EFC9AB800460756 /* SearchSidebarVC.xib */,
 				4BA7269C2EFC760C003CA0ED /* SidebarVC.xib */,
-				4BA726A02EFC76C0003CA0ED /* ViewOptions.xib */,
 			);
 			path = XIB;
 			sourceTree = "<group>";
@@ -3002,7 +2997,6 @@
 				4B63E1D92EE9408800D58F3B /* Header.xib in Resources */,
 				4B63E1DB2EE940D200D58F3B /* Data.xib in Resources */,
 				4BF392BB2EFC98E900460756 /* AnnotationEditorVC.xib in Resources */,
-				4BA7269E2EFC76C0003CA0ED /* ViewOptions.xib in Resources */,
 				4B01CA0E2EFCD7B2002A66FA /* MainMenu.xib in Resources */,
 			);
 		};
@@ -3039,7 +3033,6 @@
 				4B7C91262F83494200454BE1 /* Header.xib in Resources */,
 				4B7C91272F83494200454BE1 /* Data.xib in Resources */,
 				4B7C91282F83494200454BE1 /* AnnotationEditorVC.xib in Resources */,
-				4B7C91292F83494200454BE1 /* ViewOptions.xib in Resources */,
 				4B7C912A2F83494200454BE1 /* MainMenu.xib in Resources */,
 				F3C507853044B61C00BBEC32 /* Fonts in Resources */,
 			);
@@ -4015,15 +4008,6 @@
 				4BA7269D2EFC760C003CA0ED /* mul */,
 			);
 			name = SidebarVC.xib;
-			sourceTree = "<group>";
-		};
-		4BA726A02EFC76C0003CA0ED /* ViewOptions.xib */ = {
-			isa = PBXVariantGroup;
-			children = (
-				4BA7269F2EFC76C0003CA0ED /* Base */,
-				4BA726A12EFC76C0003CA0ED /* mul */,
-			);
-			name = ViewOptions.xib;
 			sourceTree = "<group>";
 		};
 		4BA726A42EFC7885003CA0ED /* Navigation.xib */ = {

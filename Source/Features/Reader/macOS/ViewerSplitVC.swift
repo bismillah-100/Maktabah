@@ -194,7 +194,7 @@ class ViewerSplitVC: ReaderSplitVC {
     }
 
     @IBAction func viewOptions(_ sender: Any) {
-        let viewOpt = ViewOptions(nibName: "ViewOptions", bundle: nil)
+        let viewOpt = ViewOptions()
         if let button = sender as? NSButton {
             WindowController.showPopOver(sender: button, viewController: viewOpt)
         } else {

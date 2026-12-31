@@ -10,35 +10,198 @@ import OSLog
 
 @MainActor
 class ViewOptions: NSViewController {
+    // MARK: - Properties (taruh di dalam class)
 
-    @IBOutlet weak var fontSmaller: NSButton!
-    @IBOutlet weak var fontLarger: NSButton!
-    @IBOutlet weak var fontOptions: NSPopUpButton!
-    @IBOutlet weak var hStack: NSStackView!
-    @IBOutlet weak var harakatCheckbox: NSButton!
-    @IBOutlet weak var screenTimeCheckbox: NSButton!
-    @IBOutlet weak var xBtn: NSButton!
-    @IBOutlet weak var lineHeightOptions: NSPopUpButton!
-    @IBOutlet weak var annSetButton: NSButton!
-    @IBOutlet weak var enhancedUnderlineCheckbox: NSButton!
-    
-    // State
+    private lazy var fontSmaller: NSButton = configureFontResizeButton(
+        symbolName: "textformat.size.smaller",
+        action: #selector(fontSmaller(_:))
+    )
+
+    private lazy var fontLarger: NSButton = configureFontResizeButton(
+        symbolName: "textformat.size.larger",
+        action: #selector(fontLarger(_:))
+    )
+
+    private lazy var vSeparator: NSBox = {
+        let box = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 34))
+        box.boxType = .separator
+        box.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        return box
+    }()
+
+    private lazy var fontSizeStack: NSStackView = {
+        let stack = configureStackView(
+            alignment: .centerY,
+            orientation: .horizontal,
+            spacing: 8,
+            setEdgeInset: false
+        )
+        [fontSmaller, vSeparator, fontLarger].forEach { stack.addArrangedSubview($0) }
+        return stack
+    }()
+
+    /// Item diisi di setupBackgroundOptions()
+    private lazy var hStack: NSStackView = {
+        let stack = configureStackView(
+            alignment: .centerY,
+            orientation: .horizontal,
+            spacing: 8
+        )
+        stack.setHuggingPriority(.init(500), for: .horizontal)
+        return stack
+    }()
+
+    private lazy var fontOptions: NSPopUpButton = {
+        let popup = NSPopUpButton()
+        popup.bezelStyle = .rounded
+        popup.alignment = .natural
+        popup.lineBreakMode = .byTruncatingTail
+        popup.isBordered = true
+        popup.imageScaling = .scaleProportionallyDown
+        popup.font = .messageFont(ofSize: NSFont.systemFontSize)
+        popup.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        popup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return popup
+    }()
+
+    private lazy var lineHeightOptions: NSPopUpButton = {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: true)
+        popup.bezelStyle = .accessoryBar
+        popup.isBordered = true
+        popup.showsBorderOnlyWhileMouseInside = true
+        popup.imageHugsTitle = true
+        popup.imagePosition = .imageOnly
+        popup.lineBreakMode = .byTruncatingTail
+        popup.state = .on
+        popup.imageScaling = .scaleProportionallyUpOrDown
+        popup.font = .systemFont(ofSize: NSFont.systemFontSize)
+        popup.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+        popup.target = self
+        popup.action = #selector(lineHeightDidChange(_:))
+        popup.translatesAutoresizingMaskIntoConstraints = false
+
+        let iconItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        iconItem.image = .init(systemSymbolName: "arrow.up.and.down.text.horizontal", accessibilityDescription: nil)
+        iconItem.state = .on
+        iconItem.isHidden = true
+        popup.menu?.addItem(iconItem)
+        return popup
+    }()
+
+    private lazy var fontLayoutStack: NSStackView = {
+        let stack = configureStackView(
+            alignment: .centerY,
+            orientation: .horizontal,
+            spacing: 2
+        )
+        stack.addArrangedSubview(fontOptions)
+        stack.addArrangedSubview(lineHeightOptions)
+        return stack
+    }()
+
+    private lazy var harakatCheckbox: NSButton = configureCheckbox(
+        .init(localized: "Show Harakat"),
+        imagePosition: .imageLeading, initialState: .on,
+        action: #selector(displayTasykil(_:))
+    )
+
+    private lazy var screenTimeCheckbox: NSButton = configureCheckbox(
+        .init(localized: "Keep Screen On for 10 min."),
+        imagePosition: .imageLeading, initialState: .off,
+        action: #selector(extendScreenTime(_:))
+    )
+
+    private lazy var annSetButton: NSButton = configureCheckbox(
+        .init(localized: "Clickable Annotations"),
+        imagePosition: .imageLeading, initialState: .off,
+        action: #selector(annSetBtnDidClick(_:))
+    )
+
+    private lazy var enhancedUnderlineCheckbox: NSButton = configureCheckbox(
+        .init(localized: "Enhanced Underline"),
+        imagePosition: .imageLeading, initialState: .off,
+        action: #selector(enhancedUnderlineCheckboxClicked(_:))
+    )
+
+    private lazy var checkboxStack: NSStackView = {
+        let stack = configureStackView(
+            alignment: .width,
+            orientation: .vertical,
+            spacing: 6
+        )
+        stack.setHuggingPriority(.defaultLow, for: .horizontal)
+        [harakatCheckbox, screenTimeCheckbox, annSetButton, enhancedUnderlineCheckbox]
+            .forEach { stack.addArrangedSubview($0) }
+        return stack
+    }()
+
+    private lazy var rootStackView: NSStackView = {
+        let stack = configureStackView(
+            alignment: .width,
+            orientation: .vertical,
+            spacing: 8,
+            setEdgeInset: false
+        )
+        stack.setHuggingPriority(.defaultLow, for: .horizontal)
+        stack.setHuggingPriority(.defaultLow, for: .vertical)
+
+        let topSeparator = makeHorizontalSeparator()
+        let middleSeparator = makeHorizontalSeparator()
+        let bottomSeparator = makeHorizontalSeparator()
+
+        [fontSizeStack, topSeparator, hStack, middleSeparator,
+         fontLayoutStack, bottomSeparator, checkboxStack]
+            .forEach { stack.addArrangedSubview($0) }
+        stack.setCustomSpacing(7, after: topSeparator)
+        stack.setCustomSpacing(14, after: bottomSeparator)
+        return stack
+    }()
+
+    private lazy var xBtn: NSButton = {
+        let button = NSButton()
+        button.title = ""
+        button.bezelStyle = .smallSquare
+        button.setButtonType(.momentaryPushIn)
+        button.image = .init(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)
+        button.imagePosition = .imageOnly
+        button.alignment = .center
+        button.lineBreakMode = .byTruncatingTail
+        button.state = .on
+        button.imageScaling = .scaleProportionallyDown
+        button.contentTintColor = .systemRed
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.keyEquivalent = "\u{1b}"
+        button.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        button.target = self
+        button.action = #selector(handleDismiss(_:))
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
+    /// State
     private let state = TextViewState.shared
 
     let defaults = UserDefaults.standard
 
     var isDarkMode: Bool {
-            let appearance = NSApp.effectiveAppearance
-            return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        }
+        let appearance = NSApp.effectiveAppearance
+        return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
 
     var popover: Bool = true
 
     let screenTimeManager = ScreenTimeManager.shared
     private let fontPanelItemTitle = "Font Panel..."
 
+    override func loadView() {
+        view = NSView()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        setupUI()
         xBtn.isHidden = popover
         setupFontOptions()
         loadSettings()
@@ -49,6 +212,117 @@ class ViewOptions: NSViewController {
         loadEnhancedUnderlineSetting()
         fontOptions.userInterfaceLayoutDirection = .leftToRight
         fontOptions.menu?.userInterfaceLayoutDirection = .leftToRight
+    }
+
+    private func setupUI() {
+        view.addSubview(rootStackView)
+        view.addSubview(xBtn)
+
+        let preferredWidth = rootStackView.widthAnchor.constraint(equalToConstant: 228)
+        preferredWidth.priority = .init(350)
+
+        NSLayoutConstraint.activate([
+            rootStackView.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
+            rootStackView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -14),
+            rootStackView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            rootStackView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            preferredWidth,
+            rootStackView.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
+            rootStackView.widthAnchor.constraint(lessThanOrEqualToConstant: 280),
+
+            checkboxStack.widthAnchor.constraint(equalTo: rootStackView.widthAnchor),
+            checkboxStack.centerXAnchor.constraint(equalTo: rootStackView.centerXAnchor),
+
+            xBtn.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
+            xBtn.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
+            xBtn.heightAnchor.constraint(equalToConstant: 9),
+
+            fontSizeStack.heightAnchor.constraint(equalToConstant: 34),
+            fontSmaller.widthAnchor.constraint(equalTo: fontLarger.widthAnchor),
+            vSeparator.widthAnchor.constraint(equalToConstant: 1),
+            vSeparator.heightAnchor.constraint(equalTo: fontSizeStack.heightAnchor),
+
+            hStack.heightAnchor.constraint(equalToConstant: 32),
+            fontLayoutStack.heightAnchor.constraint(equalToConstant: 32),
+            lineHeightOptions.widthAnchor.constraint(equalToConstant: 30)
+        ])
+    }
+
+    private func configureStackView(
+        alignment: NSLayoutConstraint.Attribute,
+        orientation: NSUserInterfaceLayoutOrientation,
+        spacing: CGFloat,
+        setEdgeInset: Bool = true
+    ) -> NSStackView {
+        let stack = NSStackView()
+        stack.alignment = alignment
+        stack.distribution = .fill
+        stack.orientation = orientation
+        stack.spacing = spacing
+        stack.detachesHiddenViews = true
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        if setEdgeInset {
+            stack.edgeInsets = .init(top: 0, left: 20, bottom: 0, right: 20)
+        }
+        return stack
+    }
+
+    private func configureFontResizeButton(
+        symbolName: String,
+        action: Selector
+    ) -> NSButton {
+        let button = NSButton()
+        button.title = ""
+        button.bezelStyle = .smallSquare
+        button.isBordered = false
+        button.setButtonType(.momentaryPushIn)
+        button.controlSize = .large
+        button.image = .init(systemSymbolName: symbolName, accessibilityDescription: nil)
+        button.imagePosition = .imageOverlaps
+        button.alignment = .center
+        button.lineBreakMode = .byTruncatingTail
+        button.state = .on
+        button.imageScaling = .scaleProportionallyDown
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.contentTintColor = .fontResize
+        button.symbolConfiguration = .init(pointSize: 18, weight: .regular, scale: .large)
+        button.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        button.target = self
+        button.action = action
+        button.translatesAutoresizingMaskIntoConstraints = false
+
+        return button
+    }
+
+    private func configureCheckbox(
+        _ title: String,
+        imagePosition: NSControl.ImagePosition,
+        initialState: NSControl.StateValue,
+        action: Selector
+    ) -> NSButton {
+        let button = NSButton(checkboxWithTitle: title, target: self, action: action)
+        button.title = title
+        button.bezelStyle = .regularSquare
+        button.imagePosition = imagePosition
+        button.alignment = .natural
+        button.state = initialState
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        button.target = self
+        button.action = action
+
+        return button
+    }
+
+    private func makeHorizontalSeparator() -> NSBox {
+        let separator = NSBox(frame: .zero)
+        separator.boxType = .separator
+        separator.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        return separator
+    }
+
+    @objc private func handleDismiss(_ sender: NSButton) {
+        dismiss(sender)
     }
 
     override func viewDidAppear() {
@@ -68,32 +342,32 @@ class ViewOptions: NSViewController {
 
         harakatCheckbox.state = showHarakat ? .on : .off
     }
-    
+
     private func loadAnnotationSetting() {
         let enable = UserDefaults.standard.enableAnnotationClick
-        
+
         annSetButton.state = enable ? .on : .off
     }
 
     private func loadEnhancedUnderlineSetting() {
-        enhancedUnderlineCheckbox?.state = state.enhancedUnderline ? .on : .off
+        enhancedUnderlineCheckbox.state = state.enhancedUnderline ? .on : .off
     }
 
-    @IBAction func enhancedUnderlineCheckboxClicked(_ sender: NSButton) {
+    @objc func enhancedUnderlineCheckboxClicked(_ sender: NSButton) {
         let enable = sender.state == .on
         state.setEnhancedUnderline(enable)
     }
 
-    @IBAction func displayTasykil(_ sender: NSButton) {
-        state.toggleHarakat()  // ← simpel!
+    @objc func displayTasykil(_ sender: NSButton) {
+        state.toggleHarakat() // ← simpel!
     }
 
-    @IBAction func extendScreenTime(_ sender: NSButton) {
+    @objc func extendScreenTime(_ sender: NSButton) {
         let on = sender.state == .on
         on ? ScreenTimeManager.shared.extend() : ScreenTimeManager.shared.cancel()
         UserDefaults.standard.extendScreenTime = on ? true : false
     }
-    
+
     private func saveColor(_ color: BackgroundColor) {
         let key = isDarkMode ? UserDefaults.TextViewKeys.backgroundColorDark : UserDefaults.TextViewKeys.backgroundColorLight
         UserDefaults.standard.set(color.rawValue, forKey: key)
@@ -113,11 +387,11 @@ class ViewOptions: NSViewController {
         }
     }
 
-    @IBAction func annSetBtnDidClick(_ sender: NSButton) {
+    @objc func annSetBtnDidClick(_ sender: NSButton) {
         let enable = sender.state == .on
         state.setClickableAnnotation(enable)
     }
-    
+
     private func setupFontOptions() {
         // 2. Kosongkan semua item yang mungkin ada sebelumnya
         fontOptions.removeAllItems()
@@ -158,12 +432,12 @@ class ViewOptions: NSViewController {
     }
 
     private func setupLineHeightPopUpButton() {
-        for i in 0..<6 {
+        for i in 0 ..< 6 {
             let double = "1." + String(i)
             let count = lineHeightOptions.numberOfItems
             lineHeightOptions.insertItem(withTitle: double, at: count)
         }
-        
+
         Logger.reader.debug("lineHeight: \(UserDefaults.standard.lineHeight)")
 
         lineHeightOptions.selectItem(withTitle: String(UserDefaults.standard.lineHeight))
@@ -171,11 +445,12 @@ class ViewOptions: NSViewController {
     }
 
     // MARK: - Actions
-    @IBAction func fontSmaller(_ sender: NSButton) {
+
+    @objc func fontSmaller(_ sender: NSButton) {
         state.changeFontSize(by: -2)
     }
 
-    @IBAction func fontLarger(_ sender: NSButton) {
+    @objc func fontLarger(_ sender: NSButton) {
         state.changeFontSize(by: 2)
     }
 
@@ -187,21 +462,22 @@ class ViewOptions: NSViewController {
             return
         }
         let fontName = (item.representedObject as? String) ?? item.title
-        state.setFont(fontName)  // ← simpel!
+        state.setFont(fontName) // ← simpel!
     }
 
-    @IBAction func lineHeightDidChange(_ sender: NSPopUpButton) {
+    @objc func lineHeightDidChange(_ sender: NSPopUpButton) {
         guard let selected = sender.titleOfSelectedItem,
               let selectedDouble = Double(selected)
         else { return }
 
-        state.setLineHeight(selectedDouble)  // ← simpel!
+        state.setLineHeight(selectedDouble) // ← simpel!
 
         sender.menu?.items.forEach { $0.state = .off }
         sender.selectedItem?.state = .on
     }
 
     // MARK: - Helper Methods
+
     private func setupBackgroundOptions() {
         let savedTag = getSavedColorTag()
         // Pastikan stackview bersih sebelum menambahkan (opsional)
@@ -240,6 +516,7 @@ class ViewOptions: NSViewController {
     }
 
     // MARK: - Font Panel
+
     @objc private func openFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
         manager.target = self
@@ -277,7 +554,8 @@ class ViewOptions: NSViewController {
         customItem.representedObject = fontName
 
         if let menu = fontOptions.menu,
-           let insertIndex = menu.items.firstIndex(where: { $0.isSeparatorItem }) {
+           let insertIndex = menu.items.firstIndex(where: { $0.isSeparatorItem })
+        {
             menu.insertItem(customItem, at: insertIndex)
         } else {
             fontOptions.menu?.addItem(customItem)
@@ -302,7 +580,7 @@ class ViewOptions: NSViewController {
         return name
     }
 
-    // Handler ketika salah satu opsi diklik
+    /// Handler ketika salah satu opsi diklik
     @objc private func backgroundOptionClicked(_ sender: BackgroundOptions) {
         // Reset semua seleksi visual di stackview
         for case let view as BackgroundOptions in hStack.arrangedSubviews {
