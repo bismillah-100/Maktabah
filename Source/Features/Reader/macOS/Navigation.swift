@@ -43,6 +43,33 @@ class Navigation: NSViewController {
         return box
     }()
 
+    private lazy var optionsLine: NSBox = {
+        let box = NSBox()
+        box.boxType = .separator
+        box.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        return box
+    }()
+
+    private lazy var pullToNavigateCheckbox = makeCheckbox(
+        String(localized: "Scroll Gesture to Navigate Pages"),
+        initialState: .on,
+        action: #selector(pullToNavigateDidChange(_:))
+    )
+
+    private lazy var pullToNavigateEdgeStartCheckbox = makeCheckbox(
+        String(localized: "Only Start Gesture at Top/Bottom of Page"),
+        initialState: .on,
+        action: #selector(pullToNavigateEdgeStartDidChange(_:))
+    )
+
+    private lazy var pullToNavigateOptionsStack: NSStackView = makeStackView(
+        views: [pullToNavigateCheckbox, pullToNavigateEdgeStartCheckbox],
+        orientation: .vertical,
+        alignment: .leading,
+        spacing: 6
+    )
+
     private lazy var juzStack: NSStackView = {
         let header = makeHeaderRow(
             minLabel: juzMin, currentLabel: partLabel, maxLabel: juzMax
@@ -73,7 +100,7 @@ class Navigation: NSViewController {
 
     private lazy var rootStackView: NSStackView = {
         let stack = makeStackView(
-            views: [juzStack, hLine, pageStack],
+            views: [juzStack, hLine, pageStack, optionsLine, pullToNavigateOptionsStack],
             orientation: .vertical,
             alignment: .width,
             spacing: 12
@@ -102,6 +129,7 @@ class Navigation: NSViewController {
     }()
 
     let viewModel: ReaderViewModel
+    private let state = TextViewState.shared
     var popover: Bool = true
 
     private var workItem: DispatchWorkItem?
@@ -126,6 +154,7 @@ class Navigation: NSViewController {
         setupUI()
         xBtn.isHidden = popover
         setupCallbacks()
+        loadPullToNavigateSettings()
     }
 
     override func viewDidAppear() {
@@ -195,6 +224,21 @@ class Navigation: NSViewController {
         return label
     }
 
+    private func makeCheckbox(
+        _ title: String,
+        initialState: NSControl.StateValue,
+        action: Selector
+    ) -> NSButton {
+        let button = NSButton(checkboxWithTitle: title, target: self, action: action)
+        button.bezelStyle = .regularSquare
+        button.state = initialState
+        button.alignment = .natural
+        button.imagePosition = .imageLeading
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        return button
+    }
+
     private func makeSlider(
         allowsTickMarkValuesOnly: Bool = false,
         action: Selector
@@ -242,6 +286,23 @@ class Navigation: NSViewController {
         ])
 
         return header
+    }
+
+    private func loadPullToNavigateSettings() {
+        let enabled = state.pullToNavigateEnabled
+        pullToNavigateCheckbox.state = enabled ? .on : .off
+        pullToNavigateEdgeStartCheckbox.state = state.pullToNavigateRequireEdgeStart ? .on : .off
+        pullToNavigateEdgeStartCheckbox.isEnabled = enabled
+    }
+
+    @objc private func pullToNavigateDidChange(_ sender: NSButton) {
+        let enable = sender.state == .on
+        state.setPullToNavigateEnabled(enable)
+        pullToNavigateEdgeStartCheckbox.isEnabled = enable
+    }
+
+    @objc private func pullToNavigateEdgeStartDidChange(_ sender: NSButton) {
+        state.setPullToNavigateRequireEdgeStart(sender.state == .on)
     }
 
     @objc private func handleDismiss(_ sender: NSButton) {

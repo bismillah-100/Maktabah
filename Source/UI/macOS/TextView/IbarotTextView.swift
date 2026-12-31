@@ -39,6 +39,7 @@ class IbarotTextView: NSTextView {
     private(set) var currentRenderResult: ArabicRenderResult?
     private(set) var footnoteRanges: [NSRange] = []
     private var annotationClickSetting: NSObjectProtocol?
+    private var pullToNavigateSetting: NSObjectProtocol?
     private var annotationCancellable: AnyCancellable?
     private let taskQueue = SerialTaskQueue()
     private var loadGeneration = 0
@@ -196,6 +197,10 @@ class IbarotTextView: NSTextView {
             NotificationCenter.default.removeObserver(annotationClickSetting)
         }
         annotationClickSetting = nil
+        if let pullToNavigateSetting {
+            NotificationCenter.default.removeObserver(pullToNavigateSetting)
+        }
+        pullToNavigateSetting = nil
     }
 
     private func initialize() {
@@ -219,6 +224,21 @@ class IbarotTextView: NSTextView {
                 else { return }
                 MainActor.assumeIsolated {
                     self?.editAnnotationOnClick(enable)
+                }
+            }
+        )
+
+        pullToNavigate.isEnabled = state.pullToNavigateEnabled
+        pullToNavigate.requiresEdgeStart = state.pullToNavigateRequireEdgeStart
+        pullToNavigateSetting = NotificationCenter.default.addObserver(
+            forName: .didChangePullToNavigate,
+            object: nil,
+            queue: .main,
+            using: { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.pullToNavigate.isEnabled = self.state.pullToNavigateEnabled
+                    self.pullToNavigate.requiresEdgeStart = self.state.pullToNavigateRequireEdgeStart
                 }
             }
         )

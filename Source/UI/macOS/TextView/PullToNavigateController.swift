@@ -16,6 +16,25 @@ final class PullToNavigateController {
         didSet { updateSetup() }
     }
 
+    var isEnabled: Bool = true {
+        didSet {
+            guard isEnabled != oldValue else { return }
+            resetPullStateAndIndicators()
+            updateSetup()
+        }
+    }
+
+    var requiresEdgeStart: Bool = true {
+        didSet {
+            guard requiresEdgeStart != oldValue else { return }
+            resetPullStateAndIndicators()
+        }
+    }
+
+    private var isPullEnabled: Bool {
+        isEnabled && (onNavigatePrev != nil || onNavigateNext != nil)
+    }
+
     private weak var textView: NSTextView?
     private weak var observedScrollView: NSScrollView?
     private weak var observedClipView: NSClipView?
@@ -43,8 +62,7 @@ final class PullToNavigateController {
     }
 
     func updateSetup() {
-        let isEnabled = onNavigatePrev != nil || onNavigateNext != nil
-        guard isEnabled else {
+        guard isPullEnabled else {
             tearDown()
             return
         }
@@ -84,7 +102,7 @@ final class PullToNavigateController {
     }
 
     func handleScrollWheel(_ event: NSEvent, forwardScroll: (NSEvent) -> Void) {
-        let pullEnabled = onNavigatePrev != nil || onNavigateNext != nil
+        let pullEnabled = isPullEnabled
 
         if pullEnabled, event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty {
             let phase = event.phase
@@ -210,6 +228,7 @@ final class PullToNavigateController {
 
     private func handleClipViewBoundsDidChange() {
         guard isTrackingScroll, let scrollView = observedScrollView else { return }
+
         let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
         if !isAtTop {
             gestureStartedAtTop = false
@@ -267,8 +286,12 @@ final class PullToNavigateController {
             gestureStartedAtBottom = false
         }
 
-        let canPullPrev = isAtTop && gestureStartedAtTop && onNavigatePrev != nil
-        let canPullNext = isAtBottom && gestureStartedAtBottom && onNavigateNext != nil
+        let canPullPrev = isAtTop
+            && (!requiresEdgeStart || gestureStartedAtTop)
+            && onNavigatePrev != nil
+        let canPullNext = isAtBottom
+            && (!requiresEdgeStart || gestureStartedAtBottom)
+            && onNavigateNext != nil
 
         guard canPullPrev || canPullNext else {
             resetPullProgressOnly()
