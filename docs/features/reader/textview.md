@@ -370,7 +370,7 @@ Pada `iOSIbarotTextView`:
 Navigasi antarhalaman dengan gestur tarik (*pull-to-navigate*) berbagi model dan konstanta dari `Source/Features/Reader/Models/PullNavigation.swift` (`PullDirection`, `PullNavigationStyle`, `PullNavigationConfig`):
 
 * **macOS (`PullToNavigateController` & `PullNavigationIndicatorView`)**:
-  * `PullToNavigateController` (`Source/UI/macOS/TextView/PullToNavigateController.swift`) mengamati `NSClipView.boundsDidChangeNotification` dan menyaring *event* gulir presisi (`hasPreciseScrollingDeltas && momentumPhase.isEmpty`).
+  * `PullToNavigateController` (`Source/UI/macOS/TextView/PullToNavigateController.swift`) mengamati `NSView.boundsDidChangeNotification` dan menyaring *event* gulir presisi (`hasPreciseScrollingDeltas && momentumPhase.isEmpty`).
   * Menerapkan *dead zone* (`ignoredPullDelta = 16`), batas delta per *event* (`maxDeltaPerEvent = 10`), kurva *easing* `pow(rawProgress, 1.6)`, pengabaian gestur horizontal dominan, dan *haptic feedback* via `NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)`.
   * `IbarotTextView` membaca `pullToNavigateEnabled` dan `pullToNavigateRequireEdgeStart` dari `TextViewState.shared` serta mendengarkan notifikasi `.didChangePullToNavigate` (dibersihkan pada `deinit`).
 * **iOS (`iOSIbarotTextView.Coordinator` & `PullNavigationIndicatorView`)**:

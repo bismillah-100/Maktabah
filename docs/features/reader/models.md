@@ -264,9 +264,6 @@ struct ReaderAnnotationEvent: Equatable {
 ### OpenBookOptions (Struct)
 Konfigurasi parameter pembukaan buku yang menyederhanakan *interface* navigasi antar-modul:
 
-```swift
-* **`OpenBookOptions`**:
-```swift
 struct OpenBookOptions {
     var contentId: Int?
     var searchEvent: ReaderHighlightEvent?
@@ -327,6 +324,5 @@ Menampung ambang batas dan parameter *tuning* gestur per platform:
 
 * **`MacOS`**: `threshold = 150`, `ignoredPullDelta = 16` (*dead zone* awal), `maxDeltaPerEvent = 10` (batas delta per *event*), `easingExponent = 1.6` (kurva *easing* progres).
 * **`IOS`**: `threshold = 80`.
-```
 
 
