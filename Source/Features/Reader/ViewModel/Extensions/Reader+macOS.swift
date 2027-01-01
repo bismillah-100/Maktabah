@@ -121,27 +121,10 @@ extension ReaderViewModel {
         }
 
         let title = book.book
-        let muallif = LibraryCatalogStore.shared.getAuthor(book.muallif)
-
-        if let page {
-            let pageArb = String(page).convertToArabicDigits()
-            if let part {
-                let partArb = String(part).convertToArabicDigits()
-                let subtitle = "\(muallif?.nama ?? "") ・ الصفحة \(pageArb) ・ الجزء \(partArb)"
-                windowTitle = title
-                windowSubtitle = subtitle
-                onWindowTitleChanged?(title, subtitle)
-            } else {
-                let subtitle = "\(muallif?.nama ?? "") ・ الصفحة \(pageArb)"
-                windowTitle = title
-                windowSubtitle = subtitle
-                onWindowTitleChanged?(title, subtitle)
-            }
-        } else {
-            windowTitle = title
-            windowSubtitle = muallif?.nama ?? ""
-            onWindowTitleChanged?(title, muallif?.nama ?? "")
-        }
+        let subtitle = makeSubtitle(book: book, page: page, part: part, compact: false)
+        windowTitle = title
+        windowSubtitle = subtitle
+        onWindowTitleChanged?(title, subtitle)
     }
 
     /// Connects to book archive with bundle fallback (macOS only)

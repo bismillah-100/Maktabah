@@ -133,19 +133,14 @@ class ReaderViewModel: ViewModelBase {
         TextViewState.shared.showHarakat
     }
 
-    /// Cross-platform subtitle string (page/part info)
+    /// Cross-platform subtitle string (author/page/part info)
     var statusSubtitle: String {
-        if let currentPage {
-            let pageArb = String(currentPage).convertToArabicDigits()
-            if let currentPart, currentPart != -1 {
-                let partArb = String(currentPart).convertToArabicDigits()
-                return "ص \(pageArb) ・ ج \(partArb)"
-            } else {
-                return "ص \(pageArb)"
-            }
-        } else {
-            return "صفحة"
-        }
+        makeSubtitle(
+            book: currentBook,
+            page: currentPage,
+            part: currentPart,
+            compact: true
+        )
     }
 
     var diacriticsText: String {
@@ -266,5 +261,33 @@ class ReaderViewModel: ViewModelBase {
         readerState.selectedRange = nil
         updateNavigationLimits()
         #endif
+    }
+
+    func makeSubtitle(
+        book: BooksData?,
+        page: Int?,
+        part: Int?,
+        includeAuthor: Bool = true,
+        compact: Bool = false
+    ) -> String {
+        guard let book else { return "صفحة" }
+        var components: [String] = []
+        let author = includeAuthor ? (LibraryCatalogStore.shared.getAuthor(book.muallif)?.nama ?? "") : ""
+
+        if let page {
+            let pageArb = String(page).convertToArabicDigits()
+            components.append(compact ? "ص \(pageArb)" : "الصفحة \(pageArb)")
+            if let part, part != -1 {
+                let partArb = String(part).convertToArabicDigits()
+                components.append(compact ? "ج \(partArb)" : "الجزء \(partArb)")
+            }
+        }
+        if !author.isEmpty {
+            components.append(author)
+        }
+        if components.isEmpty {
+            components.append("صفحة")
+        }
+        return components.joined(separator: " ・ ")
     }
 }
