@@ -277,6 +277,9 @@ class TextViewState: @unchecked Sendable {
     private(set) var fontName: String { ... }
     private(set) var backgroundColorIndex: Int { ... }
     private(set) var clickableAnnotation: Bool { ... }
+    private(set) var enhancedUnderline: Bool { ... }
+    private(set) var pullToNavigateEnabled: Bool { ... }
+    private(set) var pullToNavigateRequireEdgeStart: Bool { ... }
 
     var backgroundColor: BackgroundColor { BackgroundColor(rawValue: backgroundColorIndex) ?? .white }
     var isDarkMode: Bool { backgroundColor.isDark }
@@ -288,6 +291,9 @@ class TextViewState: @unchecked Sendable {
     func setLineHeight(_ newHeight: Double) { ... }
     func setBackgroundColorIndex(_ index: Int) { ... }
     func setBackgroundColor(_ color: BackgroundColor) { ... }
+    func setEnhancedUnderline(_ enable: Bool) { ... }
+    func setPullToNavigateEnabled(_ enable: Bool) { ... }
+    func setPullToNavigateRequireEdgeStart(_ enable: Bool) { ... }
     func pushRecentHighlightColor(_ color: PlatformColor) { ... }
 }
 ```
@@ -356,5 +362,22 @@ Pada `iOSIbarotTextView`:
    - `fetchSelectedRange` mengembalikan `lastKnownSelectedRange` bila view belum siap atau sedang memulihkan state. `flushStateToCurrentViewModel()` mengalirkan `scrollPosition` dan `selectedRange` hanya saat `restoredBookId`/`restoredContentId` cocok.
    - Setiap `Coordinator` memiliki `ownerId` dan menulis pemilik closure ke `viewModel.stateClosureOwnerId`. Saat `dismantleUIView` atau `viewModel.id` berganti, closure `fetchScrollPosition` dan `fetchSelectedRange` hanya dikosongkan jika `stateClosureOwnerId` masih milik `ownerId` tersebut, mencegah view pembaca lama menghapus closure milik view baru selama transisi tab.
    - Penulisan `attributedText` dibungkus guard `isRestoringSelection`, dan perbandingan `_ReaderTextContentView: Equatable` mendahulukan field murah sebelum `currentAnnotations` serta `contentText`.
+
+---
+
+## 8. Pull-to-Navigate Lintas Platform (macOS & iOS)
+
+Navigasi antarhalaman dengan gestur tarik (*pull-to-navigate*) berbagi model dan konstanta dari `Source/Features/Reader/Models/PullNavigation.swift` (`PullDirection`, `PullNavigationStyle`, `PullNavigationConfig`):
+
+* **macOS (`PullToNavigateController` & `PullNavigationIndicatorView`)**:
+  * `PullToNavigateController` (`Source/UI/macOS/TextView/PullToNavigateController.swift`) mengamati `NSView.boundsDidChangeNotification` dan menyaring *event* gulir presisi (`hasPreciseScrollingDeltas && momentumPhase.isEmpty`).
+  * Menerapkan *dead zone* (`ignoredPullDelta = 16`), batas delta per *event* (`maxDeltaPerEvent = 10`), kurva *easing* `pow(rawProgress, 1.6)`, pengabaian gestur horizontal dominan, dan *haptic feedback* via `NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)`.
+  * `IbarotTextView` membaca `pullToNavigateEnabled` dan `pullToNavigateRequireEdgeStart` dari `TextViewState.shared` serta mendengarkan notifikasi `.didChangePullToNavigate` (dibersihkan pada `deinit`).
+* **iOS (`iOSIbarotTextView.Coordinator` & `PullNavigationIndicatorView`)**:
+  * `PullNavigationIndicatorView` (`Source/UI/iOS/Wrappers/PullNavigationIndicatorView.swift`) diinisialisasi dengan `PullDirection` dan memakai konstanta `PullNavigationStyle`.
+  * `Coordinator` mengevaluasi `pullToNavigateEnabled` dan `pullToNavigateRequireEdgeStart` dari `TextViewState.shared` dengan ambang batas `PullNavigationConfig.IOS.threshold` (`80`).
+* **Persistensi & Sinkronisasi Pengaturan**:
+  * Disimpan pada `UserDefaults` dengan kunci `textViewPullToNavigateEnabled` dan `textViewPullToNavigateRequireEdgeStart` (keduanya *default* `true`).
+  * Setiap perubahan pada `TextViewState` memposting `.didChangePullToNavigate`.
 
 

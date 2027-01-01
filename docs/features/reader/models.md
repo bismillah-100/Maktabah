@@ -273,4 +273,57 @@ struct OpenBookOptions {
 }
 ```
 
+---
+
+## 7. Model Pull-to-Navigate (macOS & iOS)
+
+Konfigurasi dan gaya bersama untuk gestur tarik-untuk-navigasi halaman (*pull-to-navigate*) didefinisikan pada `Source/Features/Reader/Models/PullNavigation.swift`.
+
+### PullDirection (Enum)
+
+Merepresentasikan arah navigasi halaman saat gestur tarik mencapai ambang batas:
+
+```swift
+enum PullDirection {
+    case prev, next
+
+    var symbolName: String {
+        switch self {
+        case .prev: "chevron.compact.up"
+        case .next: "chevron.compact.down"
+        }
+    }
+
+    var localizedTitle: String {
+        switch self {
+        case .prev: String(localized: "Previous Page")
+        case .next: String(localized: "Next Page")
+        }
+    }
+}
+```
+
+### PullNavigationStyle (Enum)
+
+Konstanta visual bersama dan helper perhitungan progres untuk indikator arah tarik pada macOS dan iOS:
+
+| Properti / Metode | Nilai / Fungsi |
+| :--- | :--- |
+| `symbolPointSize` | `22` pt untuk ukuran ikon *chevron*. |
+| `stackSpacing` | `2` pt jarak antara *chevron* dan label. |
+| `indicatorHeight` | `44` pt tinggi minimum indikator. |
+| `edgePadding` | `8` pt jarak dari tepi *safe area* / kontainer gulir. |
+| `resetDuration` | `0.2` detik durasi animasi *reset*. |
+| `minScale` / `scaleRange` | `0.8` dan `0.2` (skala indikator `0.8`–`1.0`). |
+| `clamp(_:)` | Membatasi nilai progres ke rentang `0...1`. |
+| `scale(for:)` | Menghitung skala berdasarkan progres yang sudah di-*clamp*. |
+| `isThresholdReached(_:)` | Mengembalikan `true` saat progres mencapai `>= 1.0`. |
+
+### PullNavigationConfig (Enum)
+
+Menampung ambang batas dan parameter *tuning* gestur per platform:
+
+* **`MacOS`**: `threshold = 150`, `ignoredPullDelta = 16` (*dead zone* awal), `maxDeltaPerEvent = 10` (batas delta per *event*), `easingExponent = 1.6` (kurva *easing* progres).
+* **`IOS`**: `threshold = 80`.
+
 
