@@ -87,6 +87,20 @@ class TextViewState: @unchecked Sendable {
         }
     }
 
+    private(set) var pullToNavigateEnabled: Bool {
+        didSet {
+            defaults.textViewPullToNavigateEnabled = pullToNavigateEnabled
+            NotificationCenter.default.post(name: .didChangePullToNavigate, object: nil)
+        }
+    }
+
+    private(set) var pullToNavigateRequireEdgeStart: Bool {
+        didSet {
+            defaults.textViewPullToNavigateRequireEdgeStart = pullToNavigateRequireEdgeStart
+            NotificationCenter.default.post(name: .didChangePullToNavigate, object: nil)
+        }
+    }
+
     // MARK: - Computed Properties
     var backgroundColor: BackgroundColor {
         BackgroundColor(rawValue: backgroundColorIndex) ?? .white
@@ -155,6 +169,8 @@ class TextViewState: @unchecked Sendable {
         self.backgroundColorIndex = defaults.textViewBackgroundColorLight
         self.clickableAnnotation = defaults.enableAnnotationClick
         self.enhancedUnderline = defaults.textViewEnhancedUnderline
+        self.pullToNavigateEnabled = defaults.textViewPullToNavigateEnabled
+        self.pullToNavigateRequireEdgeStart = defaults.textViewPullToNavigateRequireEdgeStart
     }
 
     // MARK: - Public Methods
@@ -164,6 +180,14 @@ class TextViewState: @unchecked Sendable {
 
     func setEnhancedUnderline(_ enable: Bool) {
         enhancedUnderline = enable
+    }
+
+    func setPullToNavigateEnabled(_ enable: Bool) {
+        pullToNavigateEnabled = enable
+    }
+
+    func setPullToNavigateRequireEdgeStart(_ enable: Bool) {
+        pullToNavigateRequireEdgeStart = enable
     }
 
     func setLineHeight(_ newHeight: Double) {

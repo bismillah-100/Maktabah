@@ -901,6 +901,8 @@ struct iOSIbarotTextView: UIViewRepresentable {
         private let pullThreshold: CGFloat = PullNavigationConfig.IOS.threshold
         private var hasTriggeredHaptic = false
         private var activePullDirection: PullDirection?
+        private var gestureStartedAtTop = false
+        private var gestureStartedAtBottom = false
         private let hapticGenerator = UIImpactFeedbackGenerator(style: .medium)
 
         init(_ parent: iOSIbarotTextView) {
@@ -937,9 +939,45 @@ struct iOSIbarotTextView: UIViewRepresentable {
 
         // MARK: - Pull-to-Navigate Scroll Detection
 
+        private func pullBoundaryState(for scrollView: UIScrollView) -> (isAtTop: Bool, isAtBottom: Bool) {
+            let offsetY = scrollView.contentOffset.y
+            let adjustedTopInset = scrollView.adjustedContentInset.top
+            let adjustedBottomInset = scrollView.adjustedContentInset.bottom
+            let maxOffsetY = scrollView.contentSize.height + adjustedBottomInset - scrollView.bounds.height
+            let effectiveMaxOffsetY = max(maxOffsetY, -adjustedTopInset)
+            let tolerance: CGFloat = 1.0
+            let isAtTop = offsetY <= -adjustedTopInset + tolerance
+            let isAtBottom = offsetY >= effectiveMaxOffsetY - tolerance
+            return (isAtTop, isAtBottom)
+        }
+
+        private func resetPullState() {
+            hasTriggeredHaptic = false
+            activePullDirection = nil
+            gestureStartedAtTop = false
+            gestureStartedAtBottom = false
+            topIndicator?.reset()
+            bottomIndicator?.reset()
+        }
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            guard parent.state.pullToNavigateEnabled else {
+                resetPullState()
+                return
+            }
+            let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
+            gestureStartedAtTop = isAtTop
+            gestureStartedAtBottom = isAtBottom
+        }
+
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             if scrollView.isDragging || scrollView.isDecelerating || scrollView.isTracking {
                 updateLastKnownScrollPosition(from: scrollView)
+            }
+
+            guard parent.state.pullToNavigateEnabled else {
+                resetPullState()
+                return
             }
 
             let offsetY = scrollView.contentOffset.y
@@ -948,36 +986,58 @@ struct iOSIbarotTextView: UIViewRepresentable {
             let adjustedTopInset = scrollView.adjustedContentInset.top
             let adjustedBottomInset = scrollView.adjustedContentInset.bottom
 
+            let (isAtTop, isAtBottom) = pullBoundaryState(for: scrollView)
+            if !isAtTop {
+                gestureStartedAtTop = false
+            }
+            if !isAtBottom {
+                gestureStartedAtBottom = false
+            }
+
+            let requiresEdgeStart = parent.state.pullToNavigateRequireEdgeStart
+            let canPullPrev = (!requiresEdgeStart || gestureStartedAtTop) && parent.onNavigatePrev != nil
+            let canPullNext = (!requiresEdgeStart || gestureStartedAtBottom) && parent.onNavigateNext != nil
+
             // 1. Batas Atas (Previous Page)
             let topOverscroll = -(offsetY + adjustedTopInset)
-            let isTopOverscrolling = handleOverscroll(
-                topOverscroll,
-                direction: .prev,
-                scrollView: scrollView,
-                onUpdate: { [weak self] progress in self?.topIndicator?.updateProgress(progress) },
-                onReset: { [weak self] in self?.topIndicator?.reset() }
-            )
-
-            if isTopOverscrolling { return }
+            if canPullPrev {
+                let isTopOverscrolling = handleOverscroll(
+                    topOverscroll,
+                    direction: .prev,
+                    scrollView: scrollView,
+                    onUpdate: { [weak self] progress in self?.topIndicator?.updateProgress(progress) },
+                    onReset: { [weak self] in self?.topIndicator?.reset() }
+                )
+                if isTopOverscrolling { return }
+            } else {
+                topIndicator?.reset()
+            }
 
             // 2. Batas Bawah (Next Page)
             let maxOffsetY = contentHeight + adjustedBottomInset - boundsHeight
             let effectiveMaxOffsetY = max(maxOffsetY, -adjustedTopInset)
             let bottomOverscroll = offsetY - effectiveMaxOffsetY
 
-            let isBottomOverscrolling = handleOverscroll(
-                bottomOverscroll,
-                direction: .next,
-                scrollView: scrollView,
-                onUpdate: { [weak self] progress in self?.bottomIndicator?.updateProgress(progress) },
-                onReset: { [weak self] in self?.bottomIndicator?.reset() }
-            )
+            if canPullNext {
+                let isBottomOverscrolling = handleOverscroll(
+                    bottomOverscroll,
+                    direction: .next,
+                    scrollView: scrollView,
+                    onUpdate: { [weak self] progress in self?.bottomIndicator?.updateProgress(progress) },
+                    onReset: { [weak self] in self?.bottomIndicator?.reset() }
+                )
+                if isBottomOverscrolling { return }
+            } else {
+                bottomIndicator?.reset()
+            }
 
-            if isBottomOverscrolling { return }
-
-            // Bersihkan state jika dilepas di posisi tengah/normal
-            if !scrollView.isTracking {
+            // Bersihkan state jika dilepas di posisi tengah/normal atau arah tidak lagi valid
+            if !scrollView.isTracking || (topOverscroll <= 0 && bottomOverscroll <= 0) {
                 activePullDirection = nil
+                hasTriggeredHaptic = false
+            } else if (!canPullPrev && activePullDirection == .prev) || (!canPullNext && activePullDirection == .next) {
+                activePullDirection = nil
+                hasTriggeredHaptic = false
             }
         }
 
@@ -1034,14 +1094,11 @@ struct iOSIbarotTextView: UIViewRepresentable {
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
             updateLastKnownScrollPosition(from: scrollView)
 
-            defer {
-                hasTriggeredHaptic = false
-                activePullDirection = nil
-                topIndicator?.reset()
-                bottomIndicator?.reset()
-            }
+            let shouldNavigate = parent.state.pullToNavigateEnabled && hasTriggeredHaptic
+            let direction = activePullDirection
+            resetPullState()
 
-            guard hasTriggeredHaptic, let direction = activePullDirection else { return }
+            guard shouldNavigate, let direction else { return }
 
             switch direction {
             case .prev:

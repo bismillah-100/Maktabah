@@ -8,6 +8,8 @@
 import Cocoa
 
 class Navigation: NSViewController {
+    // MARK: - View Properties
+
     private let sliderWidth: CGFloat = 280
 
     private lazy var partLabel = makeLabel(
@@ -43,6 +45,33 @@ class Navigation: NSViewController {
         return box
     }()
 
+    private lazy var optionsLine: NSBox = {
+        let box = NSBox()
+        box.boxType = .separator
+        box.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        return box
+    }()
+
+    private lazy var pullToNavigateCheckbox = makeCheckbox(
+        String(localized: .scrollGestureToNavigatePages),
+        initialState: .on,
+        action: #selector(pullToNavigateDidChange(_:))
+    )
+
+    private lazy var pullToNavigateEdgeStartCheckbox = makeCheckbox(
+        String(localized: .gestureOnlyAtTopBottom),
+        initialState: .on,
+        action: #selector(pullToNavigateEdgeStartDidChange(_:))
+    )
+
+    private lazy var pullToNavigateOptionsStack: NSStackView = makeStackView(
+        views: [pullToNavigateCheckbox, pullToNavigateEdgeStartCheckbox],
+        orientation: .vertical,
+        alignment: .leading,
+        spacing: 6
+    )
+
     private lazy var juzStack: NSStackView = {
         let header = makeHeaderRow(
             minLabel: juzMin, currentLabel: partLabel, maxLabel: juzMax
@@ -73,13 +102,13 @@ class Navigation: NSViewController {
 
     private lazy var rootStackView: NSStackView = {
         let stack = makeStackView(
-            views: [juzStack, hLine, pageStack],
+            views: [juzStack, hLine, pageStack, optionsLine, pullToNavigateOptionsStack],
             orientation: .vertical,
             alignment: .width,
             spacing: 12
         )
         stack.setHuggingPriority(.defaultLow, for: .horizontal)
-        stack.setHuggingPriority(.defaultLow, for: .vertical)
+        stack.setHuggingPriority(.defaultHigh, for: .vertical)
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
     }()
@@ -101,7 +130,15 @@ class Navigation: NSViewController {
         return btn
     }()
 
+    private var edgeAnimationToken = 0
+    private var edgeStartHeightDelta: CGFloat?
+    private let verticalInset: CGFloat = 18
+    private var viewHeightConstraint: NSLayoutConstraint!
+
+    // MARK: - Dependecies
+
     let viewModel: ReaderViewModel
+    private let state = TextViewState.shared
     var popover: Bool = true
 
     private var workItem: DispatchWorkItem?
@@ -126,6 +163,7 @@ class Navigation: NSViewController {
         setupUI()
         xBtn.isHidden = popover
         setupCallbacks()
+        loadPullToNavigateSettings()
     }
 
     override func viewDidAppear() {
@@ -145,11 +183,13 @@ class Navigation: NSViewController {
         view.addSubview(rootStackView)
         view.addSubview(xBtn)
 
+        viewHeightConstraint = view.heightAnchor.constraint(equalToConstant: 0)
+
         NSLayoutConstraint.activate([
-            rootStackView.topAnchor.constraint(equalTo: view.topAnchor, constant: 18),
-            rootStackView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -18),
+            rootStackView.topAnchor.constraint(equalTo: view.topAnchor, constant: verticalInset),
             rootStackView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             rootStackView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            viewHeightConstraint,
 
             xBtn.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
             xBtn.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
@@ -193,6 +233,21 @@ class Navigation: NSViewController {
         label.setContentHuggingPriority(.init(251), for: .horizontal)
         label.setContentHuggingPriority(.defaultHigh, for: .vertical)
         return label
+    }
+
+    private func makeCheckbox(
+        _ title: String,
+        initialState: NSControl.StateValue,
+        action: Selector
+    ) -> NSButton {
+        let button = NSButton(checkboxWithTitle: title, target: self, action: action)
+        button.bezelStyle = .regularSquare
+        button.state = initialState
+        button.alignment = .natural
+        button.imagePosition = .imageLeading
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        return button
     }
 
     private func makeSlider(
@@ -244,6 +299,118 @@ class Navigation: NSViewController {
         return header
     }
 
+    private func loadPullToNavigateSettings() {
+        let enabled = state.pullToNavigateEnabled
+        pullToNavigateCheckbox.state = enabled ? .on : .off
+        pullToNavigateEdgeStartCheckbox.state = state.pullToNavigateRequireEdgeStart
+            ? .on : .off
+        setEdgeStartVisible(enabled, animated: false)
+    }
+
+    @objc private func pullToNavigateDidChange(_ sender: NSButton) {
+        let enable = sender.state == .on
+        state.setPullToNavigateEnabled(enable)
+        setEdgeStartVisible(enable, animated: true)
+    }
+
+    private func timingAndDuration(for context: NSAnimationContext) {
+        context.duration = 0.3
+        context.timingFunction = .init(name: .easeOut)
+    }
+
+    private func setEdgeStartVisible(_ visible: Bool, animated: Bool) {
+        edgeAnimationToken += 1
+        let token = edgeAnimationToken
+        let targetView = pullToNavigateEdgeStartCheckbox
+        let currentlyVisible = !targetView.isHidden
+
+        targetView.isEnabled = visible
+
+        guard animated else {
+            targetView.isHidden = !visible
+            targetView.alphaValue = visible ? 1 : 0
+            updateRootHeight(animated: false)
+            return
+        }
+
+        if visible {
+            if !currentlyVisible {
+                targetView.isHidden = false
+                targetView.alphaValue = 0
+            }
+            rootStackView.layoutSubtreeIfNeeded()
+            let targetHeight = rootStackView.fittingSize.height + (verticalInset * 2)
+
+            NSAnimationContext.runAnimationGroup { [weak self] context in
+                self?.timingAndDuration(for: context)
+                self?.viewHeightConstraint.animator().constant = targetHeight
+                targetView.animator().alphaValue = 1
+            }
+        } else {
+            let targetHeight = measureCollapsedHeight(allowTemporaryHide: true)
+
+            NSAnimationContext.runAnimationGroup { [weak self] context in
+                self?.timingAndDuration(for: context)
+                self?.viewHeightConstraint.animator().constant = targetHeight
+                targetView.animator().alphaValue = 0
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated { [weak self] in
+                    guard let self,
+                          token == edgeAnimationToken,
+                          !state.pullToNavigateEnabled else { return }
+                    pullToNavigateEdgeStartCheckbox.isHidden = true
+                    updateRootHeight(animated: false)
+                }
+            }
+        }
+    }
+
+    private func measureCollapsedHeight(allowTemporaryHide: Bool) -> CGFloat {
+        let targetView = pullToNavigateEdgeStartCheckbox
+        rootStackView.layoutSubtreeIfNeeded()
+        let expandedHeight = rootStackView.fittingSize.height + (verticalInset * 2)
+
+        guard !targetView.isHidden else {
+            return max(verticalInset * 2, expandedHeight)
+        }
+
+        if !allowTemporaryHide, let delta = edgeStartHeightDelta {
+            return max(verticalInset * 2, expandedHeight - delta)
+        }
+
+        targetView.isHidden = true
+        rootStackView.layoutSubtreeIfNeeded()
+        let collapsedHeight = rootStackView.fittingSize.height + (verticalInset * 2)
+        targetView.isHidden = false
+        rootStackView.layoutSubtreeIfNeeded()
+
+        edgeStartHeightDelta = expandedHeight - collapsedHeight
+        return max(verticalInset * 2, collapsedHeight)
+    }
+
+    private func updateRootHeight(animated: Bool) {
+        let targetHeight: CGFloat
+        if !state.pullToNavigateEnabled, !pullToNavigateEdgeStartCheckbox.isHidden {
+            targetHeight = measureCollapsedHeight(allowTemporaryHide: false)
+        } else {
+            rootStackView.layoutSubtreeIfNeeded()
+            targetHeight = rootStackView.fittingSize.height + (verticalInset * 2)
+        }
+
+        if animated {
+            NSAnimationContext.runAnimationGroup { [weak self] context in
+                self?.timingAndDuration(for: context)
+                self?.viewHeightConstraint.animator().constant = targetHeight
+            }
+        } else {
+            viewHeightConstraint.constant = targetHeight
+        }
+    }
+
+    @objc private func pullToNavigateEdgeStartDidChange(_ sender: NSButton) {
+        state.setPullToNavigateRequireEdgeStart(sender.state == .on)
+    }
+
     @objc private func handleDismiss(_ sender: NSButton) {
         dismiss(sender)
     }
@@ -279,7 +446,7 @@ class Navigation: NSViewController {
         pageSlider.integerValue = currentPage
         updatePageLabel(currentPage)
 
-        rootStackView.layoutSubtreeIfNeeded()
+        updateRootHeight(animated: false)
     }
 
     private func setSlider(with value: String) -> String {

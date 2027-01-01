@@ -2777,6 +2777,29 @@
         }
       }
     },
+    "gesture Only at Top/Bottom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ الايماءة عند أعلى/أسفل الصفحة فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Start Gesture at Top/Bottom"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai Gestur hanya di Tepi Atas/Bawah"
+          }
+        }
+      }
+    },
     "Green" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2934,12 +2957,19 @@
         }
       }
     },
-    "Keep Screen On for 10 min." : {
+    "Keep Screen On for 10 min" : {
+      "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "الشاشة مضيئة لمدة ١٠ دقائق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen On for 10 min."
           }
         },
         "id" : {
@@ -4406,6 +4436,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hasil Tersimpan"
+          }
+        }
+      }
+    },
+    "Scroll Gesture to Navigate Pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيماءة التمرير للتنقل بين الصفحات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll Gesture to Navigate Pages"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestur Gulir untuk Berpindah Halaman"
           }
         }
       }

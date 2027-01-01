@@ -23,6 +23,28 @@ struct iOSReaderNavigationPopoverView: View {
 
     var body: some View {
         VStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(
+                    .scrollGestureToNavigatePages,
+                    isOn: Binding(
+                        get: { textViewState.pullToNavigateEnabled },
+                        set: { textViewState.setPullToNavigateEnabled($0) }
+                    )
+                )
+
+                Toggle(
+                    .gestureOnlyAtTopBottom,
+                    isOn: Binding(
+                        get: { textViewState.pullToNavigateRequireEdgeStart },
+                        set: { textViewState.setPullToNavigateRequireEdgeStart($0) }
+                    )
+                )
+                .disabled(!textViewState.pullToNavigateEnabled)
+            }
+            .font(.subheadline)
+
+            Divider()
+
             if viewModel.totalParts > 1 {
                 VStack(spacing: 8) {
                     if isSlidingPart {
@@ -31,13 +53,13 @@ struct iOSReaderNavigationPopoverView: View {
                             .foregroundColor(.accentColor)
                     } else {
                         Text("الجزء")
-                            .font(.caption)
+                            .font(.headline)
                             .foregroundColor(.secondary)
                     }
 
                     HStack {
                         Text("١".convertToArabicDigits())
-                            .font(.caption2)
+                            .font(.subheadline)
                             .foregroundColor(.secondary)
 
                         Slider(
@@ -52,7 +74,7 @@ struct iOSReaderNavigationPopoverView: View {
                         }
 
                         Text("\(viewModel.totalParts)".convertToArabicDigits())
-                            .font(.caption2)
+                            .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
                 }
@@ -69,7 +91,7 @@ struct iOSReaderNavigationPopoverView: View {
                         .foregroundColor(.accentColor)
                     } else {
                         Text("الصفحة")
-                            .font(.caption)
+                            .font(.headline)
                             .foregroundColor(.secondary)
                     }
 
@@ -77,7 +99,7 @@ struct iOSReaderNavigationPopoverView: View {
                         Text(
                             "\(viewModel.minPageInPart)".convertToArabicDigits()
                         )
-                        .font(.caption2)
+                        .font(.subheadline)
                         .foregroundColor(.secondary)
 
                         Slider(
@@ -96,7 +118,7 @@ struct iOSReaderNavigationPopoverView: View {
                         Text(
                             "\(viewModel.maxPageInPart)".convertToArabicDigits()
                         )
-                        .font(.caption2)
+                        .font(.subheadline)
                         .foregroundColor(.secondary)
                     }
                 }
@@ -104,7 +126,7 @@ struct iOSReaderNavigationPopoverView: View {
             }
         }
         .padding()
-        .frame(width: 300)
+        .frame(idealWidth: 400)
         .presentationCompactAdaptation(.popover)
         .presentationBackground(Color.appBackground)
         .preferredColorScheme(textViewState.isDarkMode ? .dark : .light)

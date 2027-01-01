@@ -103,6 +103,32 @@ extension UserDefaults {
         }
     }
 
+    // MARK: - Pull to Navigate (Bool)
+
+    var textViewPullToNavigateEnabled: Bool {
+        get {
+            if object(forKey: TextViewKeys.pullToNavigateEnabled) == nil {
+                return true
+            }
+            return bool(forKey: TextViewKeys.pullToNavigateEnabled)
+        }
+        set {
+            set(newValue, forKey: TextViewKeys.pullToNavigateEnabled)
+        }
+    }
+
+    var textViewPullToNavigateRequireEdgeStart: Bool {
+        get {
+            if object(forKey: TextViewKeys.pullToNavigateRequireEdgeStart) == nil {
+                return true
+            }
+            return bool(forKey: TextViewKeys.pullToNavigateRequireEdgeStart)
+        }
+        set {
+            set(newValue, forKey: TextViewKeys.pullToNavigateRequireEdgeStart)
+        }
+    }
+
     // MARK: - AnnotationsState
 
     var selectedAnnSortField: AnnotationSortField {
@@ -419,6 +445,8 @@ extension UserDefaults {
         static let annotationFloatWindow = "annotationsFloatWindow"
         static let annotationHideWindow = "annotationsHideWindow"
         static let enhancedUnderline = "textViewEnhancedUnderline"
+        static let pullToNavigateEnabled = "textViewPullToNavigateEnabled"
+        static let pullToNavigateRequireEdgeStart = "textViewPullToNavigateRequireEdgeStart"
     }
 
     enum AnnotationsKeys {

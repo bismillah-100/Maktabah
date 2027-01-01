@@ -108,7 +108,7 @@ class ViewOptions: NSViewController {
     )
 
     private lazy var screenTimeCheckbox: NSButton = configureCheckbox(
-        .init(localized: "Keep Screen On for 10 min."),
+        .init(localized: .keepScreenOnFor10Min),
         imagePosition: .imageLeading, initialState: .off,
         action: #selector(extendScreenTime(_:))
     )
