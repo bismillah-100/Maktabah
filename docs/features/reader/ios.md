@@ -110,7 +110,7 @@ flowchart TD
 | `showingAnnotationsList` | `iOSBookAnnotationsView` | Menampilkan seluruh penanda dan catatan teks yang tersimpan untuk kitab ini. |
 | `showingBookInfo` | `iOSBookInfoView` | Kartu informasi bibliografi, penerbit, nomor cetakan, dan tahun wafat pengarang. |
 | `showingAnnotationActionSheet` | `iOSAnnotationEditorSheet` | Panel modal penyuntingan isi catatan (*note*), pergantian warna sorotan, atau penghapusan anotasi. |
-| `showingNavigation` | `PageJumpSheet` | Bilah geser (*slider*) cepat dan kolom masukan nomor halaman/juz. |
+| `showingNavigation` | `iOSReaderNavigationPopoverView` | *Popover* navigasi cepat berisi *toggle* gestur *pull-to-navigate* dan *slider* halaman/juz. |
 
 > [!NOTE]
 > **Adaptasi Menu Overflow Toolbar:**
@@ -159,4 +159,14 @@ Navigasi multi-tab pada `iOSReaderTabView` dikelola melalui `iOSNavigationManage
 * **Preservasi State Antar-Tab**: `.id(activeTab.id)` dihapus dari `iOSReaderTabView` dan `.id(tab?.id)` dihapus dari `adaptiveReaderPush`, sehingga `iOSCustomIbarotTextView` beserta `Coordinator` tetap hidup saat tab berganti. State bacaan disimpan pada `ReaderViewModel` per tab: `searchEvent` tidak dibersihkan saat `selectTab(id:)` atau `openBook`, sorotan pencarian dipertahankan bila konten yang sama dibuka tanpa event baru, animasi sorotan tertunda dibatalkan saat ViewModel berganti, dan `readerState.scrollPosition`/`selectedRange` dialirkan hanya oleh *owner* closure yang masih aktif.
 * **Aksi Tutup Semua Tab**: `iOSReaderTabsPopoverView` menambahkan tombol destruktif `Label(.closeAll, systemImage: "rectangle.stack.badge.minus")` di toolbar yang memanggil `closeAllTabs()` lalu menutup *popover*. Aksi ini menutup tab sambil mempertahankan progres unduhan aktif; pembatalan unduhan hanya terjadi melalui `clearAllTabs()`.
 * **Snapshot State Popover**: `iOSReaderTabsPopoverView` memanfaatkan snapshot lokal (`highlightedTabId`) saat `.onAppear` untuk mengeliminasi kedipan indikator seleksi visual (*selection flicker*) saat pengguna memilih tab baru.
+
+---
+
+### E. Gestur Pull-to-Navigate & Pengaturan Popover Navigasi
+
+* **Ekstraksi `PullNavigationIndicatorView`**: Komponen indikator arah tarik (`Source/UI/iOS/Wrappers/PullNavigationIndicatorView.swift`) dipisahkan dari `iOSIbarotTextView.swift` dan berbagi tipe `PullDirection`, `PullNavigationStyle`, serta `PullNavigationConfig.IOS` dari `PullNavigation.swift`. Kontainer memakai batasan `heightAnchor >= PullNavigationStyle.indicatorHeight` dan `PullNavigationStyle.edgePadding`.
+* **Pengaturan di `iOSReaderNavigationPopoverView`**:
+  * Menambahkan dua `Toggle` yang terikat ke `TextViewState.shared`: `.scrollGestureToNavigatePages` (`pullToNavigateEnabled`) dan `.gestureOnlyAtTopBottom` (`pullToNavigateRequireEdgeStart`). *Toggle* kedua dinonaktifkan (`.disabled`) saat `pullToNavigateEnabled == false`.
+  * Lebar ideal *popover* disesuaikan menjadi `400` pt dengan tipografi label bagian/halaman `.headline` dan nilai min/maks `.subheadline`.
+* **Validasi Gestur di `iOSIbarotTextView.Coordinator`**: Membaca `pullToNavigateEnabled` dan `pullToNavigateRequireEdgeStart` dari `TextViewState.shared`, melacak `gestureStartedAtTop` / `gestureStartedAtBottom` untuk mode wajib mulai dari tepi, dan memicu navigasi halaman sebelumnya/berikutnya saat ambang batas `PullNavigationConfig.IOS.threshold` (`80`) tercapai.
 

@@ -205,3 +205,24 @@ Untuk mencegah kebocoran memori (*memory leaks*) pada controller tampilan:
   }
   ```
 * **Otomasi `NotificationToken`**: `IbarotTextVC` memanfaatkan koleksi `observerTokens: [NotificationToken]` yang secara otomatis mencabut registrasi observer dari `NotificationCenter` saat *controller* di-dealokasi.
+
+---
+
+### G. Migrasi UI Programatik (Tanpa XIB)
+
+Seluruh antarmuka pembaca macOS kini dibangun secara programatik menggunakan `loadView()` dan Auto Layout tanpa berkas XIB atau `.xcstrings` khusus XIB (`IbarotTextVC.xib`, `Navigation.xib`, `ViewOptions.xib`, `Navigation.xcstrings`, dan `ViewOptions.xcstrings` telah dihapus):
+
+* **`IbarotTextVC`**: Membuat hierarki `NSScrollView` dan `IbarotTextView` melalui `IbarotTextView.makeScrollable()` di `loadView()`, serta memanggil `Navigation(viewModel: viewModel)` untuk membuka *popover* navigasi.
+* **`Navigation` (`Source/Features/Reader/macOS/Navigation.swift`)**: Menggunakan `init(viewModel: ReaderViewModel)` dengan *slider* juz dan halaman (`juzSlider`, `pageSlider`), tombol tutup `xBtn` (disembunyikan saat `popover == true`), serta dua *checkbox* pengaturan gestur tarik-untuk-navigasi:
+  * `pullToNavigateCheckbox` (`.scrollGestureToNavigatePages`): Mengaktifkan atau menonaktifkan *pull-to-navigate* melalui `TextViewState.shared.setPullToNavigateEnabled(_:)`.
+  * `pullToNavigateEdgeStartCheckbox` (`.gestureOnlyAtTopBottom`): Mengatur opsi mulai gestur hanya dari tepi atas/bawah melalui `TextViewState.shared.setPullToNavigateRequireEdgeStart(_:)`. Saat *pull-to-navigate* dinonaktifkan, *checkbox* kedua disembunyikan dan tinggi *popover* dianimasikan via `viewHeightConstraint`.
+* **`ViewOptions` (`Source/Features/Reader/macOS/ViewOptions.swift`)**: *Class* `@MainActor` yang diinisialisasi via `ViewOptions()` dari `ViewerSplitVC`. Menyediakan kontrol ukuran font, `BackgroundOptions`, pemilihan font & tinggi baris, serta *checkbox* `harakatCheckbox`, `screenTimeCheckbox` (memakai simbol lokalisasi `.keepScreenOnFor10Min`), `annSetButton`, dan `enhancedUnderlineCheckbox`.
+* Lokalisasi teks antarmuka kini dipusatkan di `Source/Localizable.xcstrings`.
+
+### H. Gestur Pull-to-Navigate pada macOS
+
+`IbarotTextVC.bindTextViewNavigationCallbacks()` menghubungkan *closure* `textView.onNavigatePrev` dan `textView.onNavigateNext` ke `viewModel.goToPrevPage()` dan `viewModel.goToNextPage()`.
+
+* `IbarotTextView` mendelegasikan pemrosesan `scrollWheel(with:)` ke `PullToNavigateController` (`Source/UI/macOS/TextView/PullToNavigateController.swift`).
+* Indikator arah tarik ditampilkan oleh `PullNavigationIndicatorView` (`Source/UI/macOS/TextView/PullNavigationIndicatorView.swift`) dengan label berkapsul (`CapsuleView`) dan *haptic feedback* saat ambang batas tercapai.
+* Perubahan pengaturan di `TextViewState.shared` disebarkan melalui notifikasi `.didChangePullToNavigate` sehingga `isEnabled` dan `requiresEdgeStart` pada `PullToNavigateController` langsung diperbarui.

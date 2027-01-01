@@ -29,7 +29,7 @@ flowchart TD
     class TVS,ATR store;
 ```
 
-* **`TextViewState`**: *Singleton* yang menyimpan konfigurasi *font* Arab (KFGQPC Uthmanic, dll.), ukuran *font*, tema warna, serta sakelar (*toggle*) visibilitas harakat.
+* **`TextViewState`**: *Singleton* yang menyimpan konfigurasi *font* Arab (KFGQPC Uthmanic, dll.), ukuran *font*, tema warna, sakelar (*toggle*) visibilitas harakat, serta preferensi *pull-to-navigate* (`pullToNavigateEnabled` dan `pullToNavigateRequireEdgeStart`, memposting `.didChangePullToNavigate` saat berubah).
 * **`ArabicTextRenderer`**: Bertugas menghasilkan `NSAttributedString` dengan mengonversi teks mentah SQLite berdasarkan atribut dari `TextViewState`, termasuk perataan teks kanan-ke-kiri (RTL) secara *native*.
 
 ---
