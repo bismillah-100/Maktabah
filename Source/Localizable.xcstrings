@@ -2957,12 +2957,19 @@
         }
       }
     },
-    "Keep Screen On for 10 min." : {
+    "Keep Screen On for 10 min" : {
+      "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "الشاشة مضيئة لمدة ١٠ دقائق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen On for 10 min."
           }
         },
         "id" : {
