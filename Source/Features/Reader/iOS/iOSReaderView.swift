@@ -7,6 +7,7 @@ struct iOSReaderView: View {
     var viewModel: ReaderViewModel
     var textViewState = TextViewState.shared
     @Environment(iOSNavigationManager.self) var bManager
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var showingBookInfo = false
     @State private var showingOptions = false
@@ -70,6 +71,9 @@ struct iOSReaderView: View {
         }
         .preferredColorScheme(isDarkMode ? .dark : .light)
         .navigationTitle(isReaderTabView ? "" : book.book)
+        .navigationSubtitleIfAvailable(
+            horizontalSizeClass == .compact ? viewModel.statusSubtitle : ""
+        )
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
@@ -300,9 +304,9 @@ extension _ReaderTextContentView: @MainActor Equatable {
 
 private extension View {
     @ViewBuilder
-    func `if`(_ condition: Bool, transform: (Self) -> some View) -> some View {
-        if condition {
-            transform(self)
+    func navigationSubtitleIfAvailable(_ subtitle: String) -> some View {
+        if #available(iOS 26, *) {
+            navigationSubtitle(subtitle)
         } else {
             self
         }

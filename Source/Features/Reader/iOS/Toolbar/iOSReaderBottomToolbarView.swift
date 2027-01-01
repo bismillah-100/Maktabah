@@ -8,49 +8,39 @@
 import SwiftUI
 
 struct iOSReaderBottomToolbarView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     @Bindable var viewModel: ReaderViewModel
     var textViewState = TextViewState.shared
     @State private var showingNavigation = false
     @State private var showingTOC = false
     @State private var showingAnnotationsList = false
 
-    @Environment(\.layoutDirection) private var layoutDirection
-
     var isDarkMode: Bool {
         textViewState.isDarkMode
     }
 
     var body: some View {
-        Button(
-            viewModel.statusSubtitle,
-            action: {
-                showingNavigation.toggle()
+        navigationButton
+            .popover(isPresented: $showingNavigation) {
+                iOSReaderNavigationPopoverView(viewModel: viewModel)
+                    .presentationCompactAdaptation(.popover)
             }
-        )
-        .popover(isPresented: $showingNavigation) {
-            iOSReaderNavigationPopoverView(viewModel: viewModel)
-                .presentationCompactAdaptation(.popover)
-        }
-        .onChange(of: showingNavigation) { _, newValue in
-            viewModel.isShowingNavigationPopover = newValue
-        }
-        .onChange(of: viewModel.id) { _, _ in
-            showingNavigation = false
-            showingTOC = false
-            showingAnnotationsList = false
+            .onChange(of: showingNavigation) { _, newValue in
+                viewModel.isShowingNavigationPopover = newValue
+            }
+            .onChange(of: viewModel.id) { _, _ in
+                showingNavigation = false
+                showingTOC = false
+                showingAnnotationsList = false
+            }
+
+        if !usesCompactNavigationIcon {
+            Spacer()
         }
 
-        Spacer()
-
-        Group {
-            if layoutDirection == .rightToLeft {
-                prevButton
-                nextButton
-            } else {
-                nextButton
-                prevButton
-            }
-        }
+        prevButton
+        nextButton
 
         Spacer()
 
@@ -59,7 +49,6 @@ struct iOSReaderBottomToolbarView: View {
         }) {
             Label("Annotations", systemImage: "quote.closing")
         }
-        .accessibilityLabel(String(localized: "Annotations"))
         .help(String(localized: "Annotations"))
         .sheet(isPresented: $showingAnnotationsList) {
             if let book = viewModel.currentBook {
@@ -102,22 +91,55 @@ struct iOSReaderBottomToolbarView: View {
         }
     }
 
+    private var usesCompactNavigationIcon: Bool {
+        if #available(iOS 26, *),
+           horizontalSizeClass == .compact
+        {
+            return true
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private var navigationButton: some View {
+        if usesCompactNavigationIcon {
+            Button(action: {
+                showingNavigation.toggle()
+            }) {
+                Label("Navigation", systemImage: "slider.horizontal.below.rectangle")
+            }
+            .help(String(localized: "Navigation"))
+        } else {
+            Button(
+                viewModel.makeSubtitle(
+                    book: viewModel.currentBook,
+                    page: viewModel.currentPage,
+                    part: viewModel.currentPart,
+                    includeAuthor: horizontalSizeClass != .regular,
+                    compact: true
+                ),
+                action: {
+                    showingNavigation.toggle()
+                }
+            )
+            .frame(maxWidth: 150)
+        }
+    }
+
     private var nextButton: some View {
         Button(action: { viewModel.goToNextPage() }) {
-            Image(systemName: "chevron.left")
+            Label("Next Page", systemImage: "chevron.down")
         }
-        .accessibilityLabel(String(localized: "Next Page"))
         .help(String(localized: "Next Page"))
-        .keyboardShortcut(.leftArrow, modifiers: [])
+        .keyboardShortcut(.downArrow, modifiers: [])
     }
 
     private var prevButton: some View {
         Button(action: { viewModel.goToPrevPage() }) {
-            Image(systemName: "chevron.right")
+            Label("Previous Page", systemImage: "chevron.up")
         }
-        .accessibilityLabel(String(localized: "Previous Page"))
         .help(String(localized: "Previous Page"))
-        .keyboardShortcut(.rightArrow, modifiers: [])
+        .keyboardShortcut(.upArrow, modifiers: [])
     }
 }
 
