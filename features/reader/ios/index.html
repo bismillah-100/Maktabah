@@ -2800,6 +2800,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#e-gestur-pull-to-navigate-pengaturan-popover-navigasi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E. Gestur Pull-to-Navigate &amp; Pengaturan Popover Navigasi
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3728,6 +3739,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#e-gestur-pull-to-navigate-pengaturan-popover-navigasi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E. Gestur Pull-to-Navigate &amp; Pengaturan Popover Navigasi
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3872,8 +3894,8 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>showingNavigation</code></td>
-<td style="text-align: left;"><code>PageJumpSheet</code></td>
-<td style="text-align: left;">Bilah geser (<em>slider</em>) cepat dan kolom masukan nomor halaman/juz.</td>
+<td style="text-align: left;"><code>iOSReaderNavigationPopoverView</code></td>
+<td style="text-align: left;"><em>Popover</em> navigasi cepat berisi <em>toggle</em> gestur <em>pull-to-navigate</em> dan <em>slider</em> halaman/juz.</td>
 </tr>
 </tbody>
 </table>
@@ -3922,6 +3944,15 @@ Variabel status <code>showingTabsList</code> yang menyajikan <code>iOSReaderTabs
 <li><strong>Preservasi State Antar-Tab</strong>: <code>.id(activeTab.id)</code> dihapus dari <code>iOSReaderTabView</code> dan <code>.id(tab?.id)</code> dihapus dari <code>adaptiveReaderPush</code>, sehingga <code>iOSCustomIbarotTextView</code> beserta <code>Coordinator</code> tetap hidup saat tab berganti. State bacaan disimpan pada <code>ReaderViewModel</code> per tab: <code>searchEvent</code> tidak dibersihkan saat <code>selectTab(id:)</code> atau <code>openBook</code>, sorotan pencarian dipertahankan bila konten yang sama dibuka tanpa event baru, animasi sorotan tertunda dibatalkan saat ViewModel berganti, dan <code>readerState.scrollPosition</code>/<code>selectedRange</code> dialirkan hanya oleh <em>owner</em> closure yang masih aktif.</li>
 <li><strong>Aksi Tutup Semua Tab</strong>: <code>iOSReaderTabsPopoverView</code> menambahkan tombol destruktif <code>Label(.closeAll, systemImage: "rectangle.stack.badge.minus")</code> di toolbar yang memanggil <code>closeAllTabs()</code> lalu menutup <em>popover</em>. Aksi ini menutup tab sambil mempertahankan progres unduhan aktif; pembatalan unduhan hanya terjadi melalui <code>clearAllTabs()</code>.</li>
 <li><strong>Snapshot State Popover</strong>: <code>iOSReaderTabsPopoverView</code> memanfaatkan snapshot lokal (<code>highlightedTabId</code>) saat <code>.onAppear</code> untuk mengeliminasi kedipan indikator seleksi visual (<em>selection flicker</em>) saat pengguna memilih tab baru.</li>
+</ul>
+<hr />
+<h3 id="e-gestur-pull-to-navigate-pengaturan-popover-navigasi">E. Gestur Pull-to-Navigate &amp; Pengaturan Popover Navigasi</h3>
+<ul>
+<li><strong>Ekstraksi <code>PullNavigationIndicatorView</code></strong>: Komponen indikator arah tarik (<code>Source/UI/iOS/Wrappers/PullNavigationIndicatorView.swift</code>) dipisahkan dari <code>iOSIbarotTextView.swift</code> dan berbagi tipe <code>PullDirection</code>, <code>PullNavigationStyle</code>, serta <code>PullNavigationConfig.IOS</code> dari <code>PullNavigation.swift</code>. Kontainer memakai batasan <code>heightAnchor &gt;= PullNavigationStyle.indicatorHeight</code> dan <code>PullNavigationStyle.edgePadding</code>.</li>
+<li><strong>Pengaturan di <code>iOSReaderNavigationPopoverView</code></strong>:</li>
+<li>Menambahkan dua <code>Toggle</code> yang terikat ke <code>TextViewState.shared</code>: <code>.scrollGestureToNavigatePages</code> (<code>pullToNavigateEnabled</code>) dan <code>.gestureOnlyAtTopBottom</code> (<code>pullToNavigateRequireEdgeStart</code>). <em>Toggle</em> kedua dinonaktifkan (<code>.disabled</code>) saat <code>pullToNavigateEnabled == false</code>.</li>
+<li>Lebar ideal <em>popover</em> disesuaikan menjadi <code>400</code> pt dengan tipografi label bagian/halaman <code>.headline</code> dan nilai min/maks <code>.subheadline</code>.</li>
+<li><strong>Validasi Gestur di <code>iOSIbarotTextView.Coordinator</code></strong>: Membaca <code>pullToNavigateEnabled</code> dan <code>pullToNavigateRequireEdgeStart</code> dari <code>TextViewState.shared</code>, melacak <code>gestureStartedAtTop</code> / <code>gestureStartedAtBottom</code> untuk mode wajib mulai dari tepi, dan memicu navigasi halaman sebelumnya/berikutnya saat ambang batas <code>PullNavigationConfig.IOS.threshold</code> (<code>80</code>) tercapai.</li>
 </ul>
 
 

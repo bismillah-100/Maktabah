@@ -2844,6 +2844,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#g-migrasi-ui-programatik-tanpa-xib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G. Migrasi UI Programatik (Tanpa XIB)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h-gestur-pull-to-navigate-pada-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        H. Gestur Pull-to-Navigate pada macOS
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3760,6 +3782,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#g-migrasi-ui-programatik-tanpa-xib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G. Migrasi UI Programatik (Tanpa XIB)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h-gestur-pull-to-navigate-pada-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        H. Gestur Pull-to-Navigate pada macOS
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3961,6 +4005,24 @@
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">}</span>
 </span></code></pre></div></li>
 <li><strong>Otomasi <code>NotificationToken</code></strong>: <code>IbarotTextVC</code> memanfaatkan koleksi <code>observerTokens: [NotificationToken]</code> yang secara otomatis mencabut registrasi observer dari <code>NotificationCenter</code> saat <em>controller</em> di-dealokasi.</li>
+</ul>
+<hr />
+<h3 id="g-migrasi-ui-programatik-tanpa-xib">G. Migrasi UI Programatik (Tanpa XIB)</h3>
+<p>Seluruh antarmuka pembaca macOS kini dibangun secara programatik menggunakan <code>loadView()</code> dan Auto Layout tanpa berkas XIB atau <code>.xcstrings</code> khusus XIB (<code>IbarotTextVC.xib</code>, <code>Navigation.xib</code>, <code>ViewOptions.xib</code>, <code>Navigation.xcstrings</code>, dan <code>ViewOptions.xcstrings</code> telah dihapus):</p>
+<ul>
+<li><strong><code>IbarotTextVC</code></strong>: Membuat hierarki <code>NSScrollView</code> dan <code>IbarotTextView</code> melalui <code>IbarotTextView.makeScrollable()</code> di <code>loadView()</code>, serta memanggil <code>Navigation(viewModel: viewModel)</code> untuk membuka <em>popover</em> navigasi.</li>
+<li><strong><code>Navigation</code> (<code>Source/Features/Reader/macOS/Navigation.swift</code>)</strong>: Menggunakan <code>init(viewModel: ReaderViewModel)</code> dengan <em>slider</em> juz dan halaman (<code>juzSlider</code>, <code>pageSlider</code>), tombol tutup <code>xBtn</code> (disembunyikan saat <code>popover == true</code>), serta dua <em>checkbox</em> pengaturan gestur tarik-untuk-navigasi:</li>
+<li><code>pullToNavigateCheckbox</code> (<code>.scrollGestureToNavigatePages</code>): Mengaktifkan atau menonaktifkan <em>pull-to-navigate</em> melalui <code>TextViewState.shared.setPullToNavigateEnabled(_:)</code>.</li>
+<li><code>pullToNavigateEdgeStartCheckbox</code> (<code>.gestureOnlyAtTopBottom</code>): Mengatur opsi mulai gestur hanya dari tepi atas/bawah melalui <code>TextViewState.shared.setPullToNavigateRequireEdgeStart(_:)</code>. Saat <em>pull-to-navigate</em> dinonaktifkan, <em>checkbox</em> kedua disembunyikan dan tinggi <em>popover</em> dianimasikan via <code>viewHeightConstraint</code>.</li>
+<li><strong><code>ViewOptions</code> (<code>Source/Features/Reader/macOS/ViewOptions.swift</code>)</strong>: <em>Class</em> <code>@MainActor</code> yang diinisialisasi via <code>ViewOptions()</code> dari <code>ViewerSplitVC</code>. Menyediakan kontrol ukuran font, <code>BackgroundOptions</code>, pemilihan font &amp; tinggi baris, serta <em>checkbox</em> <code>harakatCheckbox</code>, <code>screenTimeCheckbox</code> (memakai simbol lokalisasi <code>.keepScreenOnFor10Min</code>), <code>annSetButton</code>, dan <code>enhancedUnderlineCheckbox</code>.</li>
+<li>Lokalisasi teks antarmuka kini dipusatkan di <code>Source/Localizable.xcstrings</code>.</li>
+</ul>
+<h3 id="h-gestur-pull-to-navigate-pada-macos">H. Gestur Pull-to-Navigate pada macOS</h3>
+<p><code>IbarotTextVC.bindTextViewNavigationCallbacks()</code> menghubungkan <em>closure</em> <code>textView.onNavigatePrev</code> dan <code>textView.onNavigateNext</code> ke <code>viewModel.goToPrevPage()</code> dan <code>viewModel.goToNextPage()</code>.</p>
+<ul>
+<li><code>IbarotTextView</code> mendelegasikan pemrosesan <code>scrollWheel(with:)</code> ke <code>PullToNavigateController</code> (<code>Source/UI/macOS/TextView/PullToNavigateController.swift</code>).</li>
+<li>Indikator arah tarik ditampilkan oleh <code>PullNavigationIndicatorView</code> (<code>Source/UI/macOS/TextView/PullNavigationIndicatorView.swift</code>) dengan label berkapsul (<code>CapsuleView</code>) dan <em>haptic feedback</em> saat ambang batas tercapai.</li>
+<li>Perubahan pengaturan di <code>TextViewState.shared</code> disebarkan melalui notifikasi <code>.didChangePullToNavigate</code> sehingga <code>isEnabled</code> dan <code>requiresEdgeStart</code> pada <code>PullToNavigateController</code> langsung diperbarui.</li>
 </ul>
 
 
