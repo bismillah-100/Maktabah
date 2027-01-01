@@ -264,6 +264,8 @@ struct ReaderAnnotationEvent: Equatable {
 ### OpenBookOptions (Struct)
 Konfigurasi parameter pembukaan buku yang menyederhanakan *interface* navigasi antar-modul:
 
+```swift
+Struct OpenBookOptions {
     var contentId: Int?
     var searchEvent: ReaderHighlightEvent?
     var annotationEvent: ReaderAnnotationEvent?
