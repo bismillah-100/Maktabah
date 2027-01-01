@@ -294,6 +294,14 @@
 		4BF392BB2EFC98E900460756 /* AnnotationEditorVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392BD2EFC98E900460756 /* AnnotationEditorVC.xib */; };
 		4BF392BF2EFC9AB800460756 /* SearchSidebarVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392C12EFC9AB800460756 /* SearchSidebarVC.xib */; };
 		4BF392EC2EFCC15700460756 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4BF392EB2EFCC15700460756 /* Localizable.xcstrings */; };
+		4BFE070630E56EAD00F604A5 /* PullNavigationIndicatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE070530E56EAD00F604A5 /* PullNavigationIndicatorView.swift */; };
+		4BFE070730E56EAD00F604A5 /* PullNavigationIndicatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE070530E56EAD00F604A5 /* PullNavigationIndicatorView.swift */; };
+		4BFE071130E5720000F604A5 /* PullNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071030E5720000F604A5 /* PullNavigation.swift */; };
+		4BFE071230E5720000F604A5 /* PullNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071030E5720000F604A5 /* PullNavigation.swift */; };
+		4BFE071330E5720000F604A5 /* PullNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071030E5720000F604A5 /* PullNavigation.swift */; };
+		4BFE071530E5720000F604A5 /* PullToNavigateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071430E5720000F604A5 /* PullToNavigateController.swift */; };
+		4BFE071630E5720000F604A5 /* PullToNavigateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071430E5720000F604A5 /* PullToNavigateController.swift */; };
+		4BFE071830E5720000F604A5 /* PullNavigationIndicatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFE071730E5720000F604A5 /* PullNavigationIndicatorView.swift */; };
 		4FF4B458CEE44D408514FFEA /* AnVC+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4921EC4B33C46338E59F39B /* AnVC+Search.swift */; };
 		5093291DC9E85B94A5904CCE /* String+TextCleaning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF4EAB1DD225A56B028D45C /* String+TextCleaning.swift */; };
 		5319FEAD9AE94DEEA1F5E1EE /* AnVC+LineMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D7BAF818D3447A9204EB5D /* AnVC+LineMenu.swift */; };
@@ -1176,6 +1184,10 @@
 		4BF392C02EFC9AB800460756 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SearchSidebarVC.xib; sourceTree = "<group>"; };
 		4BF392C22EFC9AB800460756 /* mul */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = mul; path = mul.lproj/SearchSidebarVC.xcstrings; sourceTree = "<group>"; };
 		4BF392EB2EFCC15700460756 /* Localizable.xcstrings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		4BFE070530E56EAD00F604A5 /* PullNavigationIndicatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullNavigationIndicatorView.swift; sourceTree = "<group>"; };
+		4BFE071030E5720000F604A5 /* PullNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullNavigation.swift; sourceTree = "<group>"; };
+		4BFE071430E5720000F604A5 /* PullToNavigateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullToNavigateController.swift; sourceTree = "<group>"; };
+		4BFE071730E5720000F604A5 /* PullNavigationIndicatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullNavigationIndicatorView.swift; sourceTree = "<group>"; };
 		4CF4EAB1DD225A56B028D45C /* String+TextCleaning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+TextCleaning.swift"; sourceTree = "<group>"; };
 		51B39A402BD353F58E642B11 /* BookUpdateMgr+Metadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookUpdateMgr+Metadata.swift"; sourceTree = "<group>"; };
 		52AE316343835CA0B29721BE /* ResultsCRUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsCRUD.swift; sourceTree = "<group>"; };
@@ -1870,6 +1882,7 @@
 				F3F625673040356800887FD7 /* BookListViewController.swift */,
 				F30577802FA463B1005732C6 /* BookListWrapper.swift */,
 				F30577812FA463B1005732C6 /* iOSIbarotTextView.swift */,
+				4BFE071730E5720000F604A5 /* PullNavigationIndicatorView.swift */,
 			);
 			path = Wrappers;
 			sourceTree = "<group>";
@@ -2685,6 +2698,7 @@
 				4B2DCF07307A91C600951BFF /* ReaderAnnotationEvent.swift */,
 				4B2DCF03307A919400951BFF /* ReaderHighlightEvent.swift */,
 				4B03D9D02F42DB5B004E0FDB /* ReaderState.swift */,
+				4BFE071030E5720000F604A5 /* PullNavigation.swift */,
 				FE8000010000000000000001 /* TOC.swift */,
 				FE8100010000000000000001 /* TOCNode.swift */,
 			);
@@ -2770,6 +2784,8 @@
 				F3D122662FF5459900F44E89 /* CachedArabicLayoutFragment.swift */,
 				F36E80AE307154FD00AF8179 /* EnhancedUnderlineRenderer.swift */,
 				4BD728222EE44C5500ACEB7C /* IbarotTextView.swift */,
+				4BFE070530E56EAD00F604A5 /* PullNavigationIndicatorView.swift */,
+				4BFE071430E5720000F604A5 /* PullToNavigateController.swift */,
 			);
 			path = TextView;
 			sourceTree = "<group>";
@@ -3104,6 +3120,9 @@
 				FE5000020000000000000002 /* SearchResultItem.swift in Sources */,
 				FE5100020000000000000002 /* SearchSortKey.swift in Sources */,
 				FE5200020000000000000002 /* SearchResultsSorter.swift in Sources */,
+				4BFE070630E56EAD00F604A5 /* PullNavigationIndicatorView.swift in Sources */,
+				4BFE071130E5720000F604A5 /* PullNavigation.swift in Sources */,
+				4BFE071530E5720000F604A5 /* PullToNavigateController.swift in Sources */,
 				FE0100020000000000000002 /* NSAttributedString+Archiving.swift in Sources */,
 				FE0200020000000000000002 /* NSAttributedString+Trimming.swift in Sources */,
 				FE4000020000000000000002 /* FolderNode.swift in Sources */,
@@ -3405,6 +3424,9 @@
 				FE3100030000000000000003 /* SurahNode.swift in Sources */,
 				FE3200030000000000000003 /* QuranDelegate.swift in Sources */,
 				FE2000030000000000000003 /* Rowi.swift in Sources */,
+				4BFE070730E56EAD00F604A5 /* PullNavigationIndicatorView.swift in Sources */,
+				4BFE071230E5720000F604A5 /* PullNavigation.swift in Sources */,
+				4BFE071630E5720000F604A5 /* PullToNavigateController.swift in Sources */,
 				FE2100030000000000000003 /* TabaqaGroup.swift in Sources */,
 				FE2200030000000000000003 /* TarjamahMen.swift in Sources */,
 				FE2300030000000000000003 /* TarjamahResult.swift in Sources */,
@@ -3756,6 +3778,8 @@
 				F3D02D432FE04D580054807F /* ViewModelProtocols.swift in Sources */,
 				F3D02D442FE04D580054807F /* ReaderViewModel.swift in Sources */,
 				F3D02D472FE04D580054807F /* ViewModelBase.swift in Sources */,
+				4BFE071330E5720000F604A5 /* PullNavigation.swift in Sources */,
+				4BFE071830E5720000F604A5 /* PullNavigationIndicatorView.swift in Sources */,
 				F3B60E2A2FC7CDE600A9EF58 /* ReaderTabItemView.swift in Sources */,
 				F305778D2FA463B1005732C8 /* LibraryViewControllerWrapper.swift in Sources */,
 				F32D4418303CFB8300429664 /* SearchWorker.swift in Sources */,

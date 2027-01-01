@@ -470,87 +470,6 @@ final class IbarotContainerView: UIView {
     }
 }
 
-// MARK: - Pull Navigation Indicator
-
-enum PullDirection {
-    case prev, next
-}
-
-class PullNavigationIndicatorView: UIView {
-    private let chevronView = UIImageView()
-    private let label = UILabel()
-    private let stackView = UIStackView()
-    private let direction: PullDirection
-
-    init(direction: PullDirection) {
-        self.direction = direction
-        super.init(frame: .zero)
-        setupView()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setupView() {
-        let symbolName = direction == .prev ? "chevron.compact.up" : "chevron.compact.down"
-        let config = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
-        chevronView.image = UIImage(systemName: symbolName, withConfiguration: config)
-        chevronView.tintColor = .secondaryLabel
-        chevronView.contentMode = .scaleAspectFit
-
-        label.text = direction == .prev
-            ? String(localized: "Previous Page")
-            : String(localized: "Next Page")
-        label.font = .preferredFont(forTextStyle: .footnote)
-        label.textColor = .secondaryLabel
-        label.textAlignment = .center
-
-        if direction == .prev {
-            stackView.addArrangedSubview(chevronView)
-            stackView.addArrangedSubview(label)
-        } else {
-            stackView.addArrangedSubview(label)
-            stackView.addArrangedSubview(chevronView)
-        }
-        stackView.axis = .vertical
-        stackView.alignment = .center
-        stackView.spacing = 2
-        stackView.translatesAutoresizingMaskIntoConstraints = false
-
-        addSubview(stackView)
-        NSLayoutConstraint.activate([
-            stackView.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stackView.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-
-        alpha = 0
-    }
-
-    func updateProgress(_ progress: CGFloat) {
-        let clamped = min(max(progress, 0), 1)
-        alpha = clamped
-        let scale = 0.8 + 0.2 * clamped
-        transform = CGAffineTransform(scaleX: scale, y: scale)
-
-        if clamped >= 1.0 {
-            chevronView.tintColor = .label
-            label.textColor = .label
-        } else {
-            chevronView.tintColor = .secondaryLabel
-            label.textColor = .secondaryLabel
-        }
-    }
-
-    func reset() {
-        UIView.animate(withDuration: 0.2) {
-            self.alpha = 0
-            self.transform = .identity
-        }
-    }
-}
-
 /// SwiftUI Wrapper for iOSCustomIbarotTextView
 struct iOSIbarotTextView: UIViewRepresentable {
     @Binding var text: String
@@ -611,12 +530,12 @@ struct iOSIbarotTextView: UIViewRepresentable {
             textView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
 
             topIndicator.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            topIndicator.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
-            topIndicator.heightAnchor.constraint(equalToConstant: 44),
+            topIndicator.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: PullNavigationStyle.edgePadding),
+            topIndicator.heightAnchor.constraint(greaterThanOrEqualToConstant: PullNavigationStyle.indicatorHeight),
 
             bottomIndicator.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            bottomIndicator.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -8),
-            bottomIndicator.heightAnchor.constraint(equalToConstant: 44),
+            bottomIndicator.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -PullNavigationStyle.edgePadding),
+            bottomIndicator.heightAnchor.constraint(greaterThanOrEqualToConstant: PullNavigationStyle.indicatorHeight),
         ])
 
         context.coordinator.topIndicator = topIndicator
@@ -979,7 +898,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
         // Pull-to-navigate state
         weak var topIndicator: PullNavigationIndicatorView?
         weak var bottomIndicator: PullNavigationIndicatorView?
-        private let pullThreshold: CGFloat = 80
+        private let pullThreshold: CGFloat = PullNavigationConfig.IOS.threshold
         private var hasTriggeredHaptic = false
         private var activePullDirection: PullDirection?
         private let hapticGenerator = UIImpactFeedbackGenerator(style: .medium)

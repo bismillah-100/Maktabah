@@ -8,6 +8,7 @@
 @preconcurrency import Cocoa
 @preconcurrency import Combine
 import OSLog
+import QuartzCore
 
 class IbarotTextView: NSTextView {
     let state = TextViewState.shared
@@ -17,6 +18,15 @@ class IbarotTextView: NSTextView {
     var onAddAnnotation: ((NSRange, NSColor, AnnotationMode, String) -> Void)?
     var onUpdateAnnotation: ((Annotation) -> Void)?
     var onDeleteAnnotation: ((Int64) -> Void)?
+
+    /// Pull-to-navigate callbacks
+    var onNavigateNext: (() -> Void)? {
+        didSet { pullToNavigate.onNavigateNext = onNavigateNext }
+    }
+
+    var onNavigatePrev: (() -> Void)? {
+        didSet { pullToNavigate.onNavigatePrev = onNavigatePrev }
+    }
 
     var annotations: [Annotation] {
         viewModel?.currentAnnotations ?? []
@@ -33,6 +43,7 @@ class IbarotTextView: NSTextView {
     private let taskQueue = SerialTaskQueue()
     private var loadGeneration = 0
     private var progressOverlayTask: Task<Void, Never>?
+    private lazy var pullToNavigate = PullToNavigateController(textView: self)
 
     override var string: String {
         didSet {
@@ -144,6 +155,20 @@ class IbarotTextView: NSTextView {
         }
 
         op.cleanUp()
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        pullToNavigate.updateSetup()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        pullToNavigate.updateSetup()
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        pullToNavigate.handleScrollWheel(event) { super.scrollWheel(with: $0) }
     }
 
     deinit {
@@ -1081,10 +1106,10 @@ extension IbarotTextView: TextViewRenderable {
         taskQueue.enqueue { @MainActor [weak self] in
             guard let self, !Task.isCancelled,
                   let firstRange = textStorage?.highlightSearchText(
-                    searchText: searchText,
-                    mode: mode,
-                    baseColor: .highlightText,
-                    nearDistance: nearDistance
+                      searchText: searchText,
+                      mode: mode,
+                      baseColor: .highlightText,
+                      nearDistance: nearDistance
                   ).first else { return }
             scrollAndShowFindIndicator(for: firstRange)
         }
