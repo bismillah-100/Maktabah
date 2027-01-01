@@ -963,28 +963,6 @@
         }
       }
     },
-	"Only Start Gesture at Top/Bottom of Page" : {
-	  "localizations" : {
-		"ar" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "ابدأ الإيماءة فقط عند أعلى/أسفل الصفحة"
-		  }
-		},
-		"en" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "Only Start Gesture at Top/Bottom of Page"
-		  }
-		},
-		"id" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "Mulai Gestur hanya di Tepi Atas/Bawah Halaman"
-		  }
-		}
-	  }
-	},
     "appNeedAccess" : {
       "localizations" : {
         "ar" : {
@@ -2799,6 +2777,29 @@
         }
       }
     },
+    "gesture Only at Top/Bottom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ الايماءة عند أعلى/أسفل الصفحة فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Start Gesture at Top/Bottom"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai Gestur hanya di Tepi Atas/Bawah"
+          }
+        }
+      }
+    },
     "Green" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4432,6 +4433,29 @@
         }
       }
     },
+    "Scroll Gesture to Navigate Pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيماءة التمرير للتنقل بين الصفحات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll Gesture to Navigate Pages"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestur Gulir untuk Berpindah Halaman"
+          }
+        }
+      }
+    },
     "Search" : {
       "localizations" : {
         "ar" : {
@@ -4645,28 +4669,6 @@
         }
       }
     },
-	"Scroll Gesture to Navigate Pages" : {
-	  "localizations" : {
-		"ar" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "إيماءة التمرير للتنقل بين الصفحات"
-		  }
-		},
-		"en" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "Scroll Gesture to Navigate Pages"
-		  }
-		},
-		"id" : {
-		  "stringUnit" : {
-			"state" : "translated",
-			"value" : "Gestur Gulir untuk Berpindah Halaman"
-		  }
-		}
-	  }
-	},
     "Search..." : {
       "localizations" : {
         "ar" : {
