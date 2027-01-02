@@ -220,21 +220,15 @@ class ReaderViewModel: ViewModelBase {
 
     // MARK: - Content State Update
 
-    func updateContentState(
-        with content: BookContent,
-        targetScrollOrigin: CGPoint? = nil
-    ) {
+    func updateContentState(with content: BookContent) {
         contentText = content.nash
         #if os(macOS)
-        contentPayload = ContentRenderPayload(
-            bookId: currentBook?.id,
-            text: content.nash,
-            content: content,
-            keepScrollPosition: false,
-            targetScrollOrigin: targetScrollOrigin
-        )
-        onPayloadChanged?(contentPayload)
+        emitContentPayload(for: content, targetScrollOrigin: nil)
         #endif
+        applyContentMetadata(for: content)
+    }
+
+    func applyContentMetadata(for content: BookContent) {
         currentPart = content.part
         currentPage = content.page
         currentID = content.id

@@ -36,6 +36,31 @@ struct ContentRenderPayload: Equatable, Sendable {
 }
 
 extension ReaderViewModel {
+    // MARK: - Content Management
+
+    func updateContentState(
+        with content: BookContent,
+        targetScrollOrigin: CGPoint?
+    ) {
+        contentText = content.nash
+        emitContentPayload(for: content, targetScrollOrigin: targetScrollOrigin)
+        applyContentMetadata(for: content)
+    }
+
+    func emitContentPayload(
+        for content: BookContent,
+        targetScrollOrigin: CGPoint?
+    ) {
+        contentPayload = ContentRenderPayload(
+            bookId: currentBook?.id,
+            text: content.nash,
+            content: content,
+            keepScrollPosition: false,
+            targetScrollOrigin: targetScrollOrigin
+        )
+        onPayloadChanged?(contentPayload)
+    }
+
     // MARK: - State Management
 
     func updateState(_ state: inout ReaderState) {
