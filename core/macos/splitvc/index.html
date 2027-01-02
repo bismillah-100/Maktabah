@@ -4308,7 +4308,7 @@
 <li><strong>Langkah 3 (Teardown Tampilan)</strong>: Mengosongkan teks bacaan (<code>ibarotTextVC.textView.string.removeAll()</code>) dan menghapus seluruh item split kecuali kontainer <em>sidebar</em> persisten.</li>
 <li><strong>Langkah 4 (Setup Mode Baru)</strong>: Memasang <em>child controllers</em> mode baru via <code>setupForMode(newMode)</code> dan memulihkan status <em>collapsed</em> pada <em>sidebar</em> (<code>sidebarItem.isCollapsed</code>).</li>
 <li>
-<p><strong>Langkah 5 (Restorasi Mode Baru Bersyarat)</strong>: Jika parameter <code>restoreState</code> bernilai <code>true</code> (default), <code>stateManager.restoreState(for: mode, components: components(for: mode))</code> dipanggil untuk memulihkan state komponen target. Jika dipicu dari deep link widget (<code>restoreState: false</code>), restorasi diabaikan agar konten deep link dimuat tanpa tertimpa state persisten lama.</p>
+<p><strong>Langkah 5 (Restorasi Mode Baru Bersyarat)</strong>: Jika parameter <code>restoreState</code> bernilai <code>true</code> (default), <code>stateManager.restoreState(for: mode, components: components(for: mode))</code> dipanggil untuk memulihkan state komponen target. Pada mode Viewer, <code>IbarotTextVC.applyDeferredRestore(_:)</code> memaksa layout lebih dulu via <code>splitVC?.view.layoutSubtreeIfNeeded()</code>, lalu <code>ReaderViewModel.restore(from:)</code> meneruskan <code>state.scrollPosition</code> sebagai <code>targetScrollOrigin</code> di <code>ContentRenderPayload</code> agar posisi gulir diterapkan atomik bersamaan dengan render teks pertama. Jika dipicu dari deep link widget (<code>restoreState: false</code>), restorasi diabaikan agar konten deep link dimuat tanpa tertimpa state persisten lama.</p>
 </li>
 <li>
 <p><strong>Persistensi Sesi Tab ke Disk (<code>saveAllTabsSession</code>)</strong></p>
@@ -4331,7 +4331,7 @@
 </span></code></pre></div>
 <ul>
 <li><strong><code>updateState(_ state: inout ReaderState)</code></strong>: Mengisi properti relevan pada objek <code>ReaderState</code> (seperti ID buku, nomor halaman, posisi <em>scroll</em>, rentang seleksi, atau kueri pencarian).</li>
-<li><strong><code>restore(from state: ReaderState)</code></strong>: Membaca nilai dari <code>ReaderState</code> dan menerapkannya kembali ke UI (misalnya membuka kembali kitab, memposisikan <em>scroll</em>, atau merender ulang hasil pencarian).</li>
+<li><strong><code>restore(from state: ReaderState)</code></strong>: Membaca nilai dari <code>ReaderState</code> dan menerapkannya kembali ke UI (misalnya membuka kembali kitab, memposisikan <em>scroll</em> secara atomik melalui <code>targetScrollOrigin</code> pada render pertama, atau merender ulang hasil pencarian).</li>
 <li><strong><code>cleanUpState()</code></strong>: Mengembalikan UI ke kondisi awal saat pengguna mengeksekusi <em>reset</em> melalui menu <em>Reset Current View</em> (<code>AppDelegate.resetCurrentViewState()</code>).</li>
 </ul>
 <h3 id="readerstate-struct">ReaderState (Struct)</h3>
