@@ -106,6 +106,10 @@ stateDiagram-v2
 > **Kepemilikan Closure State:**
 > `Coordinator` mencatat `ownerId` ke `viewModel.stateClosureOwnerId` saat memasang closure `fetchScrollPosition`/`fetchSelectedRange`. Saat `dismantleUIView` atau `viewModel.id` berubah, `flushStateToCurrentViewModel()` mengalirkan posisi gulir dan rentang seleksi lalu closure hanya dikosongkan bila `stateClosureOwnerId == ownerId` aktif, sehingga view pembaca lama tidak menghapus closure milik view baru pada transisi tab.
 
+> [!NOTE]
+> **Format Subtitle Lintas Platform (`makeSubtitle`):**
+> `ReaderViewModel.makeSubtitle(book:page:part:includeAuthor:compact:)` menyusun komponen subtitle berurutan: halaman, juz (`part`), lalu nama pengarang di akhir. Angka dikonversi ke digit Arab. Mode `compact: true` memakai awalan `ص`/`ج`, sedangkan mode panjang memakai `الصفحة`/`الجزء`; nilai `part == -1` diabaikan. Jika tidak ada komponen yang valid, fungsi mengembalikan `صفحة`. `statusSubtitle` memakai format compact untuk iOS, sedangkan subtitle jendela macOS memakai format panjang. Parameter `includeAuthor: false` dipakai tombol navigasi toolbar bawah iOS.
+
 ---
 
 ## 4. Manajemen Status Lembar Anotasi iOS

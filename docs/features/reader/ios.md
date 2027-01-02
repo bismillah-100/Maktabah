@@ -22,7 +22,7 @@ flowchart TD
     TAB --> IRV
     IRV --> TOP_BAR
     TOP_BAR --> TABS_UI
-    IRV --> BOT_TB["iOSReaderBottomToolbarView"]
+    IRV --> BOT_TB["iOSReaderBottomToolbarModifier<br/>.readerBottomToolbar(viewModel:)"]
     IRV --> ITVR["iOSIbarotTextView (UIViewRepresentable)"]
     IRV <-->|"State Binding"| RVM["ReaderViewModel (@Observable)"]
     
@@ -100,7 +100,7 @@ flowchart TD
 ## 3. Bedah Komponen & Logika Antarmuka
 
 ### A. Ekosistem Lembaran Toolbar (*Toolbar Sheets Manager*)
-`iOSReaderView` mengontrol visibilitas tampilan modal melalui variabel `@State` boolean terdedikasi:
+`iOSReaderView` mengontrol lembar modal utama melalui variabel `@State` boolean terdedikasi, sedangkan lembar yang dipicu toolbar bawah (`showingNavigation`, `showingTOC`, `showingAnnotationsList`) dikelola oleh `iOSReaderBottomToolbarModifier`:
 
 | Variabel State | Komponen Sheet | Fungsi Utama |
 | :--- | :--- | :--- |
@@ -118,7 +118,7 @@ flowchart TD
 
 > [!NOTE]
 > **Pembersihan Lembaran saat Ganti ViewModel:**
-> Saat `viewModel.id` berubah, `iOSReaderView` menutup `showingBookInfo`, `showingOptions`, `showingSearch`, `showingAnnotationActionSheet`, dan `tappedAnnotationId`, lalu mengosongkan `isShowingOptionsPopover` serta `isShowingNavigationPopover` milik ViewModel lama. `iOSReaderBottomToolbarView` juga mereset `showingNavigation`, `showingTOC`, dan `showingAnnotationsList` pada perubahan `viewModel.id`. Mekanisme ini mencegah lembar modal atau *popover* tab lama tertinggal saat pengguna berpindah tab.
+> Saat `viewModel.id` berubah, `iOSReaderView` menutup `showingBookInfo`, `showingOptions`, `showingSearch`, `showingAnnotationActionSheet`, dan `tappedAnnotationId`, lalu mengosongkan `isShowingOptionsPopover` serta `isShowingNavigationPopover` milik ViewModel lama. `iOSReaderBottomToolbarModifier` juga mereset `showingNavigation`, `showingTOC`, dan `showingAnnotationsList` pada perubahan `viewModel.id`, serta memasang `.toolbar`, `.sheet`, dan `.onChange` pada konten host. Mekanisme ini mencegah lembar modal atau *popover* tab lama tertinggal saat pengguna berpindah tab.
 
 > [!NOTE]
 > **Sentralisasi Daftar Tab Kompak (`showingTabsList`):**
@@ -130,7 +130,7 @@ Mengintegrasikan `UITextView` UIKit ke dalam arsitektur deklaratif SwiftUI denga
 * **`makeUIView`**: Menginisialisasi `UITextView` kustom (`iOSCustomIbarotTextView`) dengan properti *non-editable*, *selectable*, serta mendukung perpindahan per halaman (*paging mode*) maupun pengguliran kontinu (*continuous scrolling*).
 * **`updateUIView`**: Menerima injeksi `NSAttributedString` baru dari `ReaderViewModel`. Pada metode ini, lapisan warna anotasi dan sorotan kata kunci pencarian diterapkan secara dinamis berdasarkan kalkulasi rentang teks. Mutasi `textAlignment` dan atribut semantik teks diproteksi dengan guard nilai saat ini guna mencegah pembatalan hierarki tata letak TextKit 2 yang berat pada halaman panjang. Penulisan `attributedText` dibungkus guard `isRestoringSelection` agar perubahan teks tidak dianggap seleksi pengguna.
 * **Sinkronisasi Warna Latar Host (`IbarotContainerView.syncHostBackgroundColor()`)**: `applyBackgroundColor(_:to:textView:)` mengatur warna latar `IbarotContainerView` dan `iOSCustomIbarotTextView` langsung dari `state.backgroundColor.nsColor`. Saat warna kontainer berubah dan tampilan terpasang di jendela, `syncHostBackgroundColor()` meneruskan warna tersebut ke `UIViewController` host beserta `topViewController` milik navigation controller agar area *safe area* dan *chrome* sekitarnya ikut selaras. Warna asli host disimpan dan dikembalikan saat host berubah atau tampilan dilepas dari jendela.
-* **Label Toolbar Berikon dan Berteks**: Tombol daftar anotasi dan daftar isi di `iOSReaderBottomToolbarView` memakai `Label` sehingga ikon dan teks tampil bersama; `accessibilityLabel` dan `help` tetap terlokalisasi.
+* **Toolbar Bawah Berikon dan Berteks**: Tombol daftar anotasi dan daftar isi di `iOSReaderBottomToolbarModifier` memakai `Label` sehingga ikon dan teks tampil bersama dengan `help` terlokalisasi. Tombol navigasi menampilkan subtitle hasil `makeSubtitle(..., includeAuthor: false, compact: true)` dengan `lineLimit(1)`, pemotongan ekor, dan lebar maksimum 150pt; pada iOS 26 dengan `horizontalSizeClass == .compact`, tombol ini memakai `Label` berikon saja. Tombol halaman sebelumnya/berikutnya memakai `chevron.up`/`chevron.down` dengan *shortcut* keyboard `upArrow`/`downArrow`.
 * **Isolasi Render Lembar Modal (`_ReaderTextContentView: Equatable`)**: Tampilan pembaca dibungkus dalam *struct* terisolasi yang mengadopsi `Equatable`. Perbandingan memprioritaskan field murah lebih dahulu (`viewModel ===`, `currentContentId`, flag `needsScrollRestore`, event, dan preferensi tampilan) sebelum membandingkan `currentAnnotations` dan `contentText` yang lebih berat. Hal ini mencegah SwiftUI mengevaluasi ulang *Text View* ketika status *sheet* (seperti TOC atau opsi tampilan) dimutasi oleh kontainer induk.
 * **Stabilisasi Posisi Scroll & Caching Coordinator**:
   - **Offset Dokumen Murni**: Posisi gulir dikalkulasi relatif terhadap dokumen aktual (`liveDocY = max(0, contentOffset.y + effectiveTopInset)`), mengompensasi penyesuaian dinamis `adjustedContentInset.top` saat *safe area* berubah.
@@ -145,6 +145,8 @@ Mengintegrasikan `UITextView` UIKit ke dalam arsitektur deklaratif SwiftUI denga
 ### C. Penanganan Toolbar Host & Geometri Layar
 
 * **Mode Toolbar Host (`isReaderTabView`)**: Saat dirender sebagai anak `iOSReaderTabView` (`isReaderTabView == true`), `iOSReaderView` menempatkan `ToolbarItem(placement: .principal)` sendiri: `ReaderTabsView` ditampilkan bila `openTabs.count > 1`, atau judul kitab bila hanya satu tab. Pada mode standalone (`isReaderTabView == false`), tombol jumlah tab di sisi *trailing* membuka `showingTabsList` global, dan `navigationTitle` menampilkan judul kitab.
+* **Subtitle Navigasi Kompak**: Pada iOS 26+, `navigationSubtitleIfAvailable(_:)` menampilkan `viewModel.statusSubtitle` hanya saat `horizontalSizeClass == .compact`; pada `horizontalSizeClass == .regular`, subtitle dikosongkan. `statusSubtitle` memakai `makeSubtitle(book:page:part:compact: true)` dengan urutan halaman, juz, lalu nama pengarang di akhir.
+* **Toolbar Bawah sebagai ViewModifier**: `iOSReaderBottomToolbarModifier` dipasang melalui `.readerBottomToolbar(viewModel:)`. Pada iOS 26+, toolbar disusun dari `ToolbarItem` dan `ToolbarItemGroup` terpisah dengan `ToolbarSpacer(.flexible, placement: .bottomBar)`; sebelum iOS 26 seluruh tombol berada dalam satu `ToolbarItemGroup` dengan `Spacer()`. Spacer awal hanya tampil pada `horizontalSizeClass == .regular`. Modifier ini juga mengelola state sheet/popover dan memasang `.onChange`/`.sheet` pada konten host.
 * **Geometri Layar & Rotasi**: Saat orientasi perangkat diputar (*Portrait* $\leftrightarrow$ *Landscape*), tata letak UIKit menyesuaikan *safe area insets* dan melakukan pemulihan posisi gulir (*scroll position restoration*) serta rentang seleksi agar paragraf yang sedang dibaca tidak bergeser. `iPhoneLayout` juga memakai `readerBinding(for:)` sehingga hanya tab aktif yang dapat mendorong `iOSReaderView`; tab non-aktif tidak boleh menimpa closure bersama pada `ReaderViewModel`.
 
 ### D. Arsitektur Navigasi Multi-Tab iOS (`ReaderTabsView`)
