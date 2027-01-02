@@ -3940,8 +3940,8 @@
     class UI ui;
     class TVS,ATR store;</code></pre>
 <ul>
-<li><strong><code>TextViewState</code></strong>: <em>Singleton</em> yang menyimpan konfigurasi <em>font</em> Arab (KFGQPC Uthmanic, dll.), ukuran <em>font</em>, tema warna, sakelar (<em>toggle</em>) visibilitas harakat, serta preferensi <em>pull-to-navigate</em> (<code>pullToNavigateEnabled</code> dan <code>pullToNavigateRequireEdgeStart</code>, memposting <code>.didChangePullToNavigate</code> saat berubah).</li>
-<li><strong><code>ArabicTextRenderer</code></strong>: Bertugas menghasilkan <code>NSAttributedString</code> dengan mengonversi teks mentah SQLite berdasarkan atribut dari <code>TextViewState</code>, termasuk perataan teks kanan-ke-kiri (RTL) secara <em>native</em>.</li>
+<li><strong><code>TextViewState</code></strong>: <em>Singleton</em> yang menyimpan konfigurasi <em>font</em> Arab (KFGQPC Uthmanic, dll.), ukuran <em>font</em>, tema warna, warna sorotan pembaca (<code>readerHighlightColor</code> dari aset <code>ReaderHighlightColor</code>), sakelar (<em>toggle</em>) visibilitas harakat, serta preferensi <em>pull-to-navigate</em> (<code>pullToNavigateEnabled</code> dan <code>pullToNavigateRequireEdgeStart</code>, memposting <code>.didChangePullToNavigate</code> saat berubah).</li>
+<li><strong><code>ArabicTextRenderer</code></strong>: Bertugas menghasilkan <code>NSAttributedString</code> dengan mengonversi teks mentah SQLite berdasarkan atribut dari <code>TextViewState</code>, termasuk perataan teks kanan-ke-kiri (RTL) secara <em>native</em>. Nilai default <code>highlightColor</code> bersumber dari <code>TextViewState.shared.readerHighlightColor</code>.</li>
 </ul>
 <hr />
 <h2 id="2-pembersihan-pemetaan-teks-stringtextcleaningswift">2. Pembersihan &amp; Pemetaan Teks (<code>String+TextCleaning.swift</code>)</h2>
