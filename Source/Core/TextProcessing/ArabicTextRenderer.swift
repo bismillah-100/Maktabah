@@ -105,7 +105,7 @@ class ArabicTextRenderer: @unchecked Sendable {
         bookId: Int? = nil,
         contentId: Int? = nil,
         text: String,
-        highlightColor: PlatformColor = .header,
+        highlightColor: PlatformColor = TextViewState.shared.readerHighlightColor,
         showHarakat: Bool,
         isMultiLanguage: Bool = false,
         isImported: Bool = false

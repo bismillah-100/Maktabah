@@ -1037,7 +1037,7 @@ extension IbarotTextView: TextViewRenderable {
         let showHarakat = state.showHarakat
         let isMultiLanguage = options.isMultiLanguage ?? false
         let isImported = options.isImported ?? false
-        let highlightColor = options.color ?? .header
+        let highlightColor = options.color ?? state.readerHighlightColor
 
         taskQueue.enqueue { [weak self, weak scrollView] in
             let renderResult: ArabicRenderResult? = if let self, !Task.isCancelled {

@@ -327,10 +327,10 @@ final class NarratorViewModel: ViewModelBase {
             var labelAttr = AttributedString(label)
             #if os(macOS)
             var container = AttributeContainer(TextViewState.shared.boldAttributes)
-            container.appKit.foregroundColor = .header
+            container.appKit.foregroundColor = TextViewState.shared.readerHighlightColor
             labelAttr.mergeAttributes(container)
             #elseif os(iOS)
-            labelAttr.foregroundColor = .header
+            labelAttr.foregroundColor = TextViewState.shared.readerHighlightColor
             #endif
             result.append(labelAttr)
             result.append(renderAttributed(value))
@@ -349,7 +349,7 @@ final class NarratorViewModel: ViewModelBase {
         let state = TextViewState.shared
         let attributed = renderer.render(
             text: text,
-            highlightColor: PlatformColor.header,
+            highlightColor: state.readerHighlightColor,
             showHarakat: state.showHarakat,
             isMultiLanguage: false
         )

@@ -264,7 +264,7 @@ stateDiagram-v2
 
 ### TextViewState (Class)
 
-Manajer pusat dari preferensi tipografi pembacaan (*Line Height*, *Font Size*, Mode Gelap, Harakat Aktif) yang menyinkronkan status *UserDefaults* dengan *Observer* (`@Observable`).
+Manajer pusat dari preferensi tipografi pembacaan (*Line Height*, *Font Size*, Mode Gelap, Harakat Aktif) yang menyinkronkan status *UserDefaults* dengan *Observer* (`@Observable`). Properti `readerHighlightColor` membaca aset `ReaderHighlightColor` (fallback `.labelColor` di macOS atau `.label` di iOS) sebagai warna sorotan dan label judul pembaca.
 
 ```swift
 @Observable
@@ -283,6 +283,7 @@ class TextViewState: @unchecked Sendable {
 
     var backgroundColor: BackgroundColor { BackgroundColor(rawValue: backgroundColorIndex) ?? .white }
     var isDarkMode: Bool { backgroundColor.isDark }
+    var readerHighlightColor: PlatformColor { ... }
     var currentFont: PlatformFont { ... }
     var paragraphStyle: NSParagraphStyle { ... }
     var defaultAttributes: [NSAttributedString.Key: Any] { ... }

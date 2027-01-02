@@ -733,7 +733,7 @@ struct iOSIbarotTextView: UIViewRepresentable {
             bookId: viewModel.currentBook?.id,
             contentId: viewModel.currentContentId,
             text: text,
-            highlightColor: UIColor.header,
+            highlightColor: state.readerHighlightColor,
             showHarakat: state.showHarakat,
             isMultiLanguage: isMultiLanguage,
             isImported: isImported
