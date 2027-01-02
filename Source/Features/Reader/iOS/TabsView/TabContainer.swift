@@ -35,6 +35,7 @@ final class TabContainer: UIView {
     private var savedScrollPositionId: UUID?
     private var savedScrollAnchor: UnitPoint = .center
     private var hasPerformedInitialPositioning = false
+    private var isSyncingScrollLayout = false
 
     private var scrollLeft: NSLayoutConstraint!
     private var contentMinWidth: NSLayoutConstraint!
@@ -66,6 +67,9 @@ final class TabContainer: UIView {
         scrollView.alwaysBounceVertical = false
         scrollView.bounces = true
         scrollView.delaysContentTouches = true
+        scrollView.onLayout = { [weak self] in
+            self?.syncScrollLayoutIfReady()
+        }
 
         if #available(iOS 27, *) {
             scrollView.leftEdgeEffect.style = .soft
@@ -231,12 +235,13 @@ final class TabContainer: UIView {
         setNeedsLayout()
         guard scrollView.bounds.width > 0 else { return }
         layoutIfNeeded()
+        syncScrollLayoutIfReady()
 
-        updateScrollabilityAndClamp()
-
-        if !hasPerformedInitialPositioning {
-            performInitialPositioningIfReady()
-        } else if activeChanged, let activeTabId, let activeView = tabViewsById[activeTabId] {
+        if hasPerformedInitialPositioning,
+           activeChanged,
+           let activeTabId,
+           let activeView = tabViewsById[activeTabId]
+        {
             ensureTabVisible(activeView, animated: true)
         }
     }
@@ -244,10 +249,35 @@ final class TabContainer: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard scrollView.bounds.width > 0 else { return }
+        scrollView.layoutIfNeeded()
+        syncScrollLayoutIfReady()
+    }
+
+    private func syncScrollLayoutIfReady() {
+        guard !isSyncingScrollLayout else { return }
+        isSyncingScrollLayout = true
+        defer { isSyncingScrollLayout = false }
+
+        guard scrollView.bounds.width > 0 else { return }
+
+        contentContainerView.layoutIfNeeded()
+        stackView.layoutIfNeeded()
+
+        // Tunggu sampai contentSize UIScrollView sinkron dengan contentContainerView
+        // agar isScrollEnabled tidak terkunci false dan posisi awal tidak terbuang.
+        if abs(scrollView.contentSize.width - contentContainerView.bounds.width) > Self.tolerance {
+            scrollView.setNeedsLayout()
+            return
+        }
+
+        guard lastTabSignatures.isEmpty ||
+                (scrollView.contentSize.width > Self.tolerance &&
+                 stackView.arrangedSubviews.allSatisfy { $0.isHidden || $0.bounds.width > 0 })
+        else { return }
 
         updateScrollabilityAndClamp()
 
-        if !hasPerformedInitialPositioning {
+        if !hasPerformedInitialPositioning, !lastTabSignatures.isEmpty {
             performInitialPositioningIfReady()
         }
     }
@@ -397,6 +427,13 @@ final class TabContainer: UIView {
 }
 
 final class TabStripScrollView: UIScrollView {
+    var onLayout: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
+
     override func touchesShouldCancel(in view: UIView) -> Bool {
         if view is UIControl {
             return true
