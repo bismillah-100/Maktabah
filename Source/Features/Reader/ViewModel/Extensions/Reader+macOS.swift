@@ -10,23 +10,57 @@ struct ContentRenderPayload: Equatable, Sendable {
     let text: String
     let content: BookContent?
     let keepScrollPosition: Bool
+    let targetScrollOrigin: CGPoint?
 
-    init(bookId: Int? = nil, text: String, content: BookContent? = nil, keepScrollPosition: Bool = false) {
+    init(
+        bookId: Int? = nil,
+        text: String,
+        content: BookContent? = nil,
+        keepScrollPosition: Bool = false,
+        targetScrollOrigin: CGPoint? = nil
+    ) {
         self.bookId = bookId
         self.text = text
         self.content = content
         self.keepScrollPosition = keepScrollPosition
+        self.targetScrollOrigin = targetScrollOrigin
     }
 
     static func == (lhs: ContentRenderPayload, rhs: ContentRenderPayload) -> Bool {
         lhs.bookId == rhs.bookId &&
             lhs.content?.id == rhs.content?.id &&
             lhs.keepScrollPosition == rhs.keepScrollPosition &&
+            lhs.targetScrollOrigin == rhs.targetScrollOrigin &&
             lhs.text == rhs.text
     }
 }
 
 extension ReaderViewModel {
+    // MARK: - Content Management
+
+    func updateContentState(
+        with content: BookContent,
+        targetScrollOrigin: CGPoint?
+    ) {
+        contentText = content.nash
+        emitContentPayload(for: content, targetScrollOrigin: targetScrollOrigin)
+        applyContentMetadata(for: content)
+    }
+
+    func emitContentPayload(
+        for content: BookContent,
+        targetScrollOrigin: CGPoint?
+    ) {
+        contentPayload = ContentRenderPayload(
+            bookId: currentBook?.id,
+            text: content.nash,
+            content: content,
+            keepScrollPosition: false,
+            targetScrollOrigin: targetScrollOrigin
+        )
+        onPayloadChanged?(contentPayload)
+    }
+
     // MARK: - State Management
 
     func updateState(_ state: inout ReaderState) {
@@ -68,7 +102,7 @@ extension ReaderViewModel {
             if let id = state.currentID,
                let content = bookConnection.getContent(bkid: String(book.id), contentId: id)
             {
-                updateContentState(with: content)
+                updateContentState(with: content, targetScrollOrigin: state.scrollPosition)
                 return content
             }
         } catch {

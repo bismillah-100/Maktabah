@@ -294,7 +294,7 @@ Manajemen status antarmuka (seperti kitab aktif, nomor halaman, posisi *scroll*,
    - **Langkah 2 (Persistensi Instan ke Disk)**: Mengeksekusi `stateManager.persistState()` langsung saat pergantian mode agar data tidak hilang apabila aplikasi ditutup mendadak.
    - **Langkah 3 (Teardown Tampilan)**: Mengosongkan teks bacaan (`ibarotTextVC.textView.string.removeAll()`) dan menghapus seluruh item split kecuali kontainer *sidebar* persisten.
    - **Langkah 4 (Setup Mode Baru)**: Memasang *child controllers* mode baru via `setupForMode(newMode)` dan memulihkan status *collapsed* pada *sidebar* (`sidebarItem.isCollapsed`).
-   - **Langkah 5 (Restorasi Mode Baru Bersyarat)**: Jika parameter `restoreState` bernilai `true` (default), `stateManager.restoreState(for: mode, components: components(for: mode))` dipanggil untuk memulihkan state komponen target. Jika dipicu dari deep link widget (`restoreState: false`), restorasi diabaikan agar konten deep link dimuat tanpa tertimpa state persisten lama.
+   - **Langkah 5 (Restorasi Mode Baru Bersyarat)**: Jika parameter `restoreState` bernilai `true` (default), `stateManager.restoreState(for: mode, components: components(for: mode))` dipanggil untuk memulihkan state komponen target. Pada mode Viewer, `IbarotTextVC.applyDeferredRestore(_:)` memaksa layout lebih dulu via `splitVC?.view.layoutSubtreeIfNeeded()`, lalu `ReaderViewModel.restore(from:)` meneruskan `state.scrollPosition` sebagai `targetScrollOrigin` di `ContentRenderPayload` agar posisi gulir diterapkan atomik bersamaan dengan render teks pertama. Jika dipicu dari deep link widget (`restoreState: false`), restorasi diabaikan agar konten deep link dimuat tanpa tertimpa state persisten lama.
 
 3. **Persistensi Sesi Tab ke Disk (`saveAllTabsSession`)**
    - Menggunakan mekanisme *debounced auto-save* (3 detik via Combine `PassthroughSubject`) serta pembanding *in-memory diffing* (`lastSavedSession == session`).
@@ -318,7 +318,7 @@ protocol ReaderStateComponent: AnyObject {
 ```
 
 * **`updateState(_ state: inout ReaderState)`**: Mengisi properti relevan pada objek `ReaderState` (seperti ID buku, nomor halaman, posisi *scroll*, rentang seleksi, atau kueri pencarian).
-* **`restore(from state: ReaderState)`**: Membaca nilai dari `ReaderState` dan menerapkannya kembali ke UI (misalnya membuka kembali kitab, memposisikan *scroll*, atau merender ulang hasil pencarian).
+* **`restore(from state: ReaderState)`**: Membaca nilai dari `ReaderState` dan menerapkannya kembali ke UI (misalnya membuka kembali kitab, memposisikan *scroll* secara atomik melalui `targetScrollOrigin` pada render pertama, atau merender ulang hasil pencarian).
 * **`cleanUpState()`**: Mengembalikan UI ke kondisi awal saat pengguna mengeksekusi *reset* melalui menu *Reset Current View* (`AppDelegate.resetCurrentViewState()`).
 
 ### ReaderState (Struct)

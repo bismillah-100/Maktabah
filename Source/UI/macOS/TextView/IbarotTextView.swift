@@ -1115,6 +1115,18 @@ extension IbarotTextView: TextViewRenderable {
         footnoteRanges = renderResult.footnoteRanges
         let finalAttributedString = NSMutableAttributedString(attributedString: renderResult.attributedString)
 
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        let shouldScrollToTop = options.keepScrollPosition != true
+            && (options.targetScrollOrigin?.y ?? 0) <= 0
+
+        if shouldScrollToTop {
+            let topPoint = NSPoint(x: 0, y: -scrollView.contentView.contentInsets.top)
+            scrollView.contentView.setBoundsOrigin(topPoint)
+        }
+
         textStorage.beginEditing()
         textStorage.setAttributedString(finalAttributedString)
         renderer.applyAnnotations(
@@ -1126,9 +1138,45 @@ extension IbarotTextView: TextViewRenderable {
 
         if options.keepScrollPosition == true {
             scrollView.restoreScrollPosition(percentage: scrollPercentage, originX: visibleRect.origin.x)
+        } else if let targetOrigin = options.targetScrollOrigin, targetOrigin.y > 0 {
+            applyScrollOrigin(targetOrigin, in: scrollView)
         } else {
-            scrollToBeginningOfDocument(nil)
+            let topPoint = NSPoint(x: 0, y: -scrollView.contentView.contentInsets.top)
+            scrollView.contentView.setBoundsOrigin(topPoint)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            textLayoutManager?.textViewportLayoutController.layoutViewport()
         }
+    }
+
+    @MainActor
+    private func applyScrollOrigin(_ targetOrigin: CGPoint, in scrollView: NSScrollView) {
+        let proposedOrigin = NSPoint(x: 0, y: max(0, targetOrigin.y))
+        guard let tlm = textLayoutManager else {
+            scrollView.contentView.setBoundsOrigin(proposedOrigin)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            return
+        }
+
+        let viewportHeight = max(scrollView.contentView.bounds.height, 400)
+        let targetY = proposedOrigin.y + viewportHeight
+        tlm.enumerateTextLayoutFragments(
+            from: tlm.documentRange.location, options: [.ensuresLayout]
+        ) { fragment in
+            fragment.layoutFragmentFrame.maxY < targetY
+        }
+        scrollView.contentView.layoutSubtreeIfNeeded()
+
+        let finalOrigin: NSPoint = if scrollView.contentView.bounds.height > 0 {
+            scrollView.contentView.constrainBoundsRect(
+                NSRect(origin: proposedOrigin, size: scrollView.contentView.bounds.size)
+            ).origin
+        } else {
+            proposedOrigin
+        }
+
+        scrollView.contentView.setBoundsOrigin(finalOrigin)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        tlm.textViewportLayoutController.layoutViewport()
     }
 
     @MainActor
@@ -1180,26 +1228,6 @@ extension IbarotTextView: TextViewRenderable {
                 scrollToBeginningOfDocument(nil)
             }
         }
-    }
-
-    func scrollTo(_ scrollPos: CGPoint) async {
-        await taskQueue.enqueue { @MainActor [weak self] in
-            guard let self, !Task.isCancelled, let scrollView = enclosingScrollView,
-                  scrollPos.y > 0, let tlm = textLayoutManager
-            else { return }
-
-            let viewportHeight = max(scrollView.contentView.bounds.height, 400)
-            let targetY = scrollPos.y + viewportHeight
-            tlm.enumerateTextLayoutFragments(
-                from: tlm.documentRange.location, options: [.ensuresLayout]
-            ) { fragment in
-                fragment.layoutFragmentFrame.maxY < targetY
-            }
-            scrollView.contentView.layoutSubtreeIfNeeded()
-            scrollView.contentView.scroll(to: NSPoint(x: .zero, y: max(0, scrollPos.y)))
-            scrollView.reflectScrolledClipView(scrollView.contentView)
-            tlm.textViewportLayoutController.layoutViewport()
-        }.value
     }
 
     func restoreSelectedRange(_ range: NSRange) async {

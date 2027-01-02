@@ -70,16 +70,20 @@ Dengan menjadikan kombinasi *boolean* ini sebagai kunci *hash*, `BookPageCache` 
 
 ```swift
 struct IbarotTextOptions {
-    var content: BookContent? = nil
-    var color: PlatformColor? = nil        // NSColor di macOS, UIColor di iOS
-    var isMultiLanguage: Bool? = nil
-    var isImported: Bool? = nil
-    var keepScrollPosition: Bool? = nil
+    var content: BookContent?
+    var color: PlatformColor?        // NSColor di macOS, UIColor di iOS
+    var isMultiLanguage: Bool?
+    var isImported: Bool?
+    var keepScrollPosition: Bool?
+    #if os(macOS)
+    var targetScrollOrigin: CGPoint?
+    #endif
 }
 ```
 
 * **`color`**: Warna sorotan teks opsional. Jika tidak diberikan, pembaca memakai `TextViewState.shared.readerHighlightColor` yang membaca aset `ReaderHighlightColor` (fallback `.labelColor` di macOS atau `.label` di iOS).
 * **`keepScrollPosition`**: Menentukan apakah posisi gulir layar (*scroll offset*) dipertahankan saat teks dimuat ulang (*reload*), misalnya ketika pengguna mengubah ukuran font atau visibilitas harakat agar posisi baca tidak melompat ke atas.
+* **`targetScrollOrigin`**: Khusus macOS. Koordinat gulir target yang diterapkan secara atomik pada render halaman pertama, dipakai saat restorasi state antar-mode. Nilai `y > 0` digulir ke origin tersebut; nilai kosong atau `y <= 0` mengembalikan tampilan ke puncak dokumen saat `keepScrollPosition != true`.
 
 ### ContentRenderPayload (Struct)
 
@@ -91,10 +95,11 @@ struct ContentRenderPayload: Equatable, Sendable {
     let text: String
     let content: BookContent?
     let keepScrollPosition: Bool
+    let targetScrollOrigin: CGPoint?
 }
 ```
 
-* **Komparasi Komposit**: Operator `==` mengevaluasi `bookId`, `content?.id`, `keepScrollPosition`, dan `text`. Pengecekan ID buku dan ID baris sebelum teks mencegah terlewatinya pembaruan tampilan ketika berpindah ke halaman yang memiliki teks identik.
+* **Komparasi Komposit**: Operator `==` mengevaluasi `bookId`, `content?.id`, `keepScrollPosition`, `targetScrollOrigin`, dan `text`. Pengecekan ID buku dan ID baris sebelum teks mencegah terlewatinya pembaruan tampilan ketika berpindah ke halaman yang memiliki teks identik.
 
 ---
 
