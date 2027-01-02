@@ -218,12 +218,21 @@ class ReaderViewModel: ViewModelBase {
         }
     }
 
-    // MARK: - Private: Core Update
+    // MARK: - Content State Update
 
-    func updateContentState(with content: BookContent) {
+    func updateContentState(
+        with content: BookContent,
+        targetScrollOrigin: CGPoint? = nil
+    ) {
         contentText = content.nash
         #if os(macOS)
-        contentPayload = ContentRenderPayload(bookId: currentBook?.id, text: content.nash, content: content, keepScrollPosition: false)
+        contentPayload = ContentRenderPayload(
+            bookId: currentBook?.id,
+            text: content.nash,
+            content: content,
+            keepScrollPosition: false,
+            targetScrollOrigin: targetScrollOrigin
+        )
         onPayloadChanged?(contentPayload)
         #endif
         currentPart = content.part

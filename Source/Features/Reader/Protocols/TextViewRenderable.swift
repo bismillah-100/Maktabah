@@ -20,7 +20,6 @@ protocol TextViewRenderable: AnyObject {
     func highlightAndScrollToText(_ searchText: String, mode: SearchMode?, nearDistance: Int) async
     func highlightText(_ text: String, mode: SearchMode?, nearDistance: Int) async
     func scrollToTOC(title: String) async
-    func scrollTo(_ scrollPos: CGPoint) async
     func restoreSelectedRange(_ range: NSRange) async
 }
 

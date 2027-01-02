@@ -27,9 +27,6 @@ protocol TextViewRenderable: AnyObject {
 
     /// Melompat ke judul bab daftar isi (TOC) dan memberikan efek visual sorotan sekilas.
     func scrollToTOC(title: String) async
-
-    /// Melompat ke koordinat spesifik (scroll to offset).
-    func scrollTo(_ scrollPos: CGPoint) async
     
     /// Menggulir dokumen lalu memberi sorotan visual pada rentang teks spesifik.
     func highlightAndScrollToText(_ searchText: String, mode: SearchMode?, nearDistance: Int) async

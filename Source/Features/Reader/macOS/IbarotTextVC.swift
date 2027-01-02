@@ -101,7 +101,8 @@ class IbarotTextVC: NSViewController {
                 color: NSColor.header,
                 isMultiLanguage: viewModel.currentBook?.isMultiLanguage,
                 isImported: viewModel.currentBook?.isImported ?? false,
-                keepScrollPosition: payload.keepScrollPosition
+                keepScrollPosition: payload.keepScrollPosition,
+                targetScrollOrigin: payload.targetScrollOrigin
             )
             textDelegate?.loadIbarotText(payload.text, options: options)
         }
@@ -725,6 +726,7 @@ extension IbarotTextVC: ReaderStateComponent {
         await waitForSearchLayoutSettle()
         guard !Task.isCancelled else { return }
 
+        splitVC?.view.layoutSubtreeIfNeeded()
         viewModel.restore(from: resolvedState)
 
         if let query = resolvedState.searchQuery {
@@ -734,10 +736,6 @@ extension IbarotTextVC: ReaderStateComponent {
         }
 
         guard !Task.isCancelled else { return }
-
-        if let scrollPos = resolvedState.scrollPosition {
-            await textDelegate?.scrollTo(scrollPos)
-        }
 
         if let range = resolvedState.selectedRange {
             await textDelegate?.restoreSelectedRange(range)

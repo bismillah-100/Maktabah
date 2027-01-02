@@ -10,13 +10,16 @@ import UIKit
 #endif
 
 struct IbarotTextOptions {
-    var content: BookContent? = nil
+    var content: BookContent?
     #if canImport(AppKit)
-    var color: NSColor? = nil
+    var color: NSColor?
     #elseif canImport(UIKit)
-    var color: UIColor? = nil
+    var color: UIColor?
     #endif
-    var isMultiLanguage: Bool? = nil
-    var isImported: Bool? = nil
-    var keepScrollPosition: Bool? = nil
+    var isMultiLanguage: Bool?
+    var isImported: Bool?
+    var keepScrollPosition: Bool?
+    #if os(macOS)
+    var targetScrollOrigin: CGPoint?
+    #endif
 }
