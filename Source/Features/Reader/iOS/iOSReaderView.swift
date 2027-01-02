@@ -129,11 +129,8 @@ struct iOSReaderView: View {
             #else
             overflowToolbarItem
             #endif
-
-            ToolbarItemGroup(placement: .bottomBar) {
-                iOSReaderBottomToolbarView(viewModel: viewModel)
-            }
         }
+        .readerBottomToolbar(viewModel: viewModel)
         .onChange(of: showingOptions) { _, newValue in
             viewModel.isShowingOptionsPopover = newValue
         }

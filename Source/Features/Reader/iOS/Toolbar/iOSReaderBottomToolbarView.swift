@@ -7,25 +7,17 @@
 
 import SwiftUI
 
-struct iOSReaderBottomToolbarView: View {
+struct iOSReaderBottomToolbarModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @Bindable var viewModel: ReaderViewModel
-    var textViewState = TextViewState.shared
     @State private var showingNavigation = false
     @State private var showingTOC = false
     @State private var showingAnnotationsList = false
 
-    var isDarkMode: Bool {
-        textViewState.isDarkMode
-    }
-
-    var body: some View {
-        navigationButton
-            .popover(isPresented: $showingNavigation) {
-                iOSReaderNavigationPopoverView(viewModel: viewModel)
-                    .presentationCompactAdaptation(.popover)
-            }
+    func body(content: Content) -> some View {
+        content
+            .toolbar { readerToolbar }
             .onChange(of: showingNavigation) { _, newValue in
                 viewModel.isShowingNavigationPopover = newValue
             }
@@ -34,60 +26,74 @@ struct iOSReaderBottomToolbarView: View {
                 showingTOC = false
                 showingAnnotationsList = false
             }
-
-        if !usesCompactNavigationIcon {
-            Spacer()
-        }
-
-        prevButton
-        nextButton
-
-        Spacer()
-
-        Button(action: {
-            showingAnnotationsList = true
-        }) {
-            Label("Annotations", systemImage: "quote.closing")
-        }
-        .help(String(localized: "Annotations"))
-        .sheet(isPresented: $showingAnnotationsList) {
-            if let book = viewModel.currentBook {
-                iOSBookAnnotationsView(
-                    bookId: book.id,
-                    viewModel: viewModel.bookAnnotationsViewModel,
-                    onSelect: { ann in
-                        viewModel.didSelectAnnotation(ann)
-                        showingAnnotationsList = false
-                    },
-                    onUpdate: { updated in
-                        try viewModel.updateAnnotation(updated)
-                    },
-                    onDelete: { ann in
-                        if let id = ann.id {
-                            try viewModel.deleteAnnotation(id: id)
+            .sheet(isPresented: $showingAnnotationsList) {
+                if let book = viewModel.currentBook {
+                    iOSBookAnnotationsView(
+                        bookId: book.id,
+                        viewModel: viewModel.bookAnnotationsViewModel,
+                        onSelect: { ann in
+                            viewModel.didSelectAnnotation(ann)
+                            showingAnnotationsList = false
+                        },
+                        onUpdate: { updated in
+                            try viewModel.updateAnnotation(updated)
+                        },
+                        onDelete: { ann in
+                            if let id = ann.id {
+                                try viewModel.deleteAnnotation(id: id)
+                            }
                         }
+                    )
+                }
+            }
+            .sheet(isPresented: $showingTOC) {
+                iOSTOCView(
+                    tocViewModel: viewModel.tocViewModel,
+                    selectedId: viewModel.tocViewModel.findNode(
+                        forContentId: viewModel.currentContentId
+                    )?.id,
+                    onSelect: { id, title in
+                        viewModel.didSelectTOCNode(id: id, title: title)
+                        showingTOC = false
                     }
                 )
             }
-        }
+    }
 
-        Button(action: {
-            showingTOC = true
-        }) {
-            Label("Table of Contents", systemImage: "list.bullet")
-        }
-        .help(String(localized: "Table of Contents"))
-        .sheet(isPresented: $showingTOC) {
-            iOSTOCView(
-                tocViewModel: viewModel.tocViewModel,
-                selectedId: viewModel.tocViewModel.findNode(
-                    forContentId: viewModel.currentContentId
-                )?.id,
-                onSelect: { id, title in
-                    viewModel.didSelectTOCNode(id: id, title: title)
-                    showingTOC = false
+    @ToolbarContentBuilder
+    private var readerToolbar: some ToolbarContent {
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: .bottomBar) {
+                navigationButton
+            }
+
+            if horizontalSizeClass == .regular {
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+            }
+
+            ToolbarItemGroup(placement: .bottomBar) {
+                prevButton
+                nextButton
+            }
+
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+
+            ToolbarItemGroup(placement: .bottomBar) {
+                annotationsButton
+                tocButton
+            }
+        } else {
+            ToolbarItemGroup(placement: .bottomBar) {
+                navigationButton
+                if horizontalSizeClass == .regular {
+                    Spacer()
                 }
-            )
+                prevButton
+                nextButton
+                Spacer()
+                annotationsButton
+                tocButton
+            }
         }
     }
 
@@ -100,30 +106,50 @@ struct iOSReaderBottomToolbarView: View {
         return false
     }
 
-    @ViewBuilder
     private var navigationButton: some View {
-        if usesCompactNavigationIcon {
-            Button(action: {
-                showingNavigation.toggle()
-            }) {
+        Button(action: {
+            showingNavigation.toggle()
+        }) {
+            if usesCompactNavigationIcon {
                 Label("Navigation", systemImage: "slider.horizontal.below.rectangle")
+            } else {
+                Text(
+                    viewModel.makeSubtitle(
+                        book: viewModel.currentBook,
+                        page: viewModel.currentPage,
+                        part: viewModel.currentPart,
+                        includeAuthor: false,
+                        compact: true
+                    )
+                )
+                .lineLimit(1)
+                .truncationMode(.tail)
             }
-            .help(String(localized: "Navigation"))
-        } else {
-            Button(
-                viewModel.makeSubtitle(
-                    book: viewModel.currentBook,
-                    page: viewModel.currentPage,
-                    part: viewModel.currentPart,
-                    includeAuthor: horizontalSizeClass != .regular,
-                    compact: true
-                ),
-                action: {
-                    showingNavigation.toggle()
-                }
-            )
-            .frame(maxWidth: 150)
         }
+        .frame(maxWidth: usesCompactNavigationIcon ? nil : 150)
+        .help(String(localized: "Navigation"))
+        .popover(isPresented: $showingNavigation) {
+            iOSReaderNavigationPopoverView(viewModel: viewModel)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var annotationsButton: some View {
+        Button(action: {
+            showingAnnotationsList = true
+        }) {
+            Label("Annotations", systemImage: "quote.closing")
+        }
+        .help(String(localized: "Annotations"))
+    }
+
+    private var tocButton: some View {
+        Button(action: {
+            showingTOC = true
+        }) {
+            Label("Table of Contents", systemImage: "list.bullet")
+        }
+        .help(String(localized: "Table of Contents"))
     }
 
     private var nextButton: some View {
@@ -143,6 +169,12 @@ struct iOSReaderBottomToolbarView: View {
     }
 }
 
+extension View {
+    func readerBottomToolbar(viewModel: ReaderViewModel) -> some View {
+        modifier(iOSReaderBottomToolbarModifier(viewModel: viewModel))
+    }
+}
+
 #Preview {
     let mockBook = BooksData(
         id: 1,
@@ -151,5 +183,8 @@ struct iOSReaderBottomToolbarView: View {
         muallif: 1
     )
     let mockViewModel = ReaderViewModel(book: mockBook)
-    return iOSReaderBottomToolbarView(viewModel: mockViewModel)
+    return NavigationStack {
+        Color.clear
+            .readerBottomToolbar(viewModel: mockViewModel)
+    }
 }
