@@ -98,7 +98,7 @@ class IbarotTextVC: NSViewController {
             guard let self, !payload.text.isEmpty else { return }
             let options = IbarotTextOptions(
                 content: payload.content,
-                color: NSColor.header,
+                color: TextViewState.shared.readerHighlightColor,
                 isMultiLanguage: viewModel.currentBook?.isMultiLanguage,
                 isImported: viewModel.currentBook?.isImported ?? false,
                 keepScrollPosition: payload.keepScrollPosition

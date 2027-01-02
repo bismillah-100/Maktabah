@@ -94,7 +94,7 @@ class QuranNashVC: NSViewController {
         }
         let options = IbarotTextOptions(
             content: content,
-            color: .header,
+            color: TextViewState.shared.readerHighlightColor,
             isMultiLanguage: false,
             isImported: false,
             keepScrollPosition: false

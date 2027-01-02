@@ -23,10 +23,6 @@ extension ReaderViewModel {
             bookConnection.getPrevPage(from: currentBook, contentId: currentId)
         }
 
-        #if os(macOS)
-        onNeedScrollToTop?()
-        #endif
-
         return content
     }
 

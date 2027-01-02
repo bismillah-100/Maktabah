@@ -78,6 +78,7 @@ struct IbarotTextOptions {
 }
 ```
 
+* **`color`**: Warna sorotan teks opsional. Jika tidak diberikan, pembaca memakai `TextViewState.shared.readerHighlightColor` yang membaca aset `ReaderHighlightColor` (fallback `.labelColor` di macOS atau `.label` di iOS).
 * **`keepScrollPosition`**: Menentukan apakah posisi gulir layar (*scroll offset*) dipertahankan saat teks dimuat ulang (*reload*), misalnya ketika pengguna mengubah ukuran font atau visibilitas harakat agar posisi baca tidak melompat ke atas.
 
 ### ContentRenderPayload (Struct)

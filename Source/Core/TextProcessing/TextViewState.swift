@@ -110,6 +110,14 @@ class TextViewState: @unchecked Sendable {
         backgroundColor.isDark
     }
 
+    var readerHighlightColor: PlatformColor {
+        #if os(macOS)
+        return NSColor(named: "ReaderHighlightColor") ?? .labelColor
+        #else
+        return UIColor(named: "ReaderHighlightColor") ?? .label
+        #endif
+    }
+
     var currentFont: PlatformFont {
         PlatformFont(name: fontName, size: fontSize) ?? PlatformFont.systemFont(ofSize: fontSize)
     }
